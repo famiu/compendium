@@ -853,7 +853,7 @@ term_form.py        the form of a term, with pages/term.js; its changes are made
 readings.py         what an agent reads for a form while its page waits
 give.py             the box that gives an agent a job, with pages/give.js
 coursework.py       finding coursework in a folder of the student's
-help_page.py        Help, from pages/help.md
+help_page.py        Help, from pages/help.md, with help.css and the example of a request, help-example.html and .md
 reports.py          the reports of the agent's jobs
 attachments.py      the student's own files in questions
 addresses.py        the addresses, made from the term records

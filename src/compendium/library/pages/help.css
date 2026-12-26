@@ -1,0 +1,11 @@
+@font-face { font-family: "Reenie Beanie"; src: url("{{HAND}}") format("woff2"); }
+/* Notes as written, beside what they become. */
+.before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 2rem; align-items: start; margin: 1.6em 0 2em; }
+.before-after > div { min-width: 0; }
+.before-after p { margin: 0 0 .45em; }
+.before-after .of { margin-bottom: .6rem; color: var(--ink-2); font: 600 var(--fs-ui)/1.4 var(--f-ui); }
+.before-after aside.callout { margin: .75em 0 0; }
+.before-after svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+.before-after text { fill: #223a7b; stroke: #223a7b; stroke-width: .7; font: 74px "Reenie Beanie", cursive; word-spacing: -.12em; white-space: pre; }
+.before-after .pen { fill: none; stroke: #223a7b; stroke-width: 3.1; stroke-linecap: round; }
+@media (max-width: 600px) { .before-after { grid-template-columns: 1fr; } }

@@ -18,7 +18,7 @@ texts, with their copyright notices, are in `licenses/`.
 | `fonts/ibm-plex-sans-*.woff2` | [IBM Plex Sans](https://github.com/IBM/plex), from `@fontsource-variable/ibm-plex-sans` | [SIL OFL 1.1](licenses/ibm-plex-OFL-1.1.txt) |
 | `fonts/jetbrains-mono-*.woff2` | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), from `@fontsource-variable/jetbrains-mono`; `jetbrains-mono-symbols-wght-normal.woff2` is a subset holding the arrows, box-drawing and other symbols outside the Latin and Greek files | [SIL OFL 1.1](licenses/jetbrains-mono-OFL-1.1.txt) |
 | `fonts/stix-two-math.woff2` | [STIX Two Math](https://github.com/stipub/stixfonts), from CTAN `stix2-otf`, converted to WOFF2 | [SIL OFL 1.1](licenses/stix-two-OFL-1.1.txt) |
-| `fonts/reenie-beanie.woff2` | [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), James Grieshaber, converted to WOFF2: the handwriting of the welcome page | [SIL OFL 1.1](licenses/reenie-beanie-OFL-1.1.txt) |
+| `fonts/reenie-beanie.woff2` | [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), James Grieshaber, converted to WOFF2: the handwriting of the welcome and Help pages | [SIL OFL 1.1](licenses/reenie-beanie-OFL-1.1.txt) |
 | `fonts/KaTeX_*.woff2` | The fonts of [KaTeX](https://katex.org), from MathLive, which draws formulas with them as they are written | [SIL OFL 1.1](licenses/katex-fonts-OFL-1.1.txt) |
 | `icons/*.svg` | [Lobe Icons](https://github.com/lobehub/lobe-icons) 1.107.0, LobeHub: the logos of the companies, models and agents named by each file, which are their owners' trademarks, shown beside a model's or an agent's name to say whose it is | [MIT](licenses/lobe-icons-MIT.txt) |
 

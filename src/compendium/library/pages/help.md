@@ -37,6 +37,8 @@ You can write two kinds of request in your class notes. Your agent follows them 
 - **`[@add]`** asks your agent to add something your notes are missing. On its own, it finishes what you left incomplete there, such as a solution. To ask for something specific, name it: `[@add: the circuit from the slides]`.
 - **`[@note: …]`** tells your agent something about the notes around it, such as `[@note: not sure I copied this step right, check it]`.
 
+{{EXAMPLE}}
+
 ### Tell your agent how you like to study
 
 [Choose how you study](/settings/study)

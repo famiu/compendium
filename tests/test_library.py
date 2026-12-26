@@ -1446,6 +1446,14 @@ items:
         for href in links:
             self.assertEqual(self.lib.route(href, "")[0], 200, href)
 
+    def test_help_shows_a_request_in_handwritten_notes_and_what_it_becomes(self):
+        page = self.lib.route("/help", "")[2].decode()
+        before, after = page.split('<div class="before-after">')[1].split(">Transcribed</p>")
+        self.assertIn("[@add]</text>", before)
+        self.assertIn('data-kind="added"', after)
+        self.assertNotIn("EXAMPLE", page)
+        self.assertEqual(self.lib.route(re.search(r'"Reenie Beanie"; src: url\("([^"]+)"', page)[1], "")[0], 200)
+
     def test_reports_lists_every_run_the_latest_first(self):
         reports = self.data / ".compendium/reports"
         reports.mkdir(parents=True)
