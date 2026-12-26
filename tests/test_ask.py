@@ -414,7 +414,7 @@ class Ask(unittest.TestCase):
                                 "codex": f"Which exam?\nThe resit\n\nWhich topics?\nRates, Heat\n\nHow long?\n{left}"}.items():
             with self.subTest(agent=agent):
                 key = self.send(agent, "Ask me")
-                self.wait(key, lambda c: c.left if agent == "codex" else c.asks and "asked" in c.asks)
+                self.wait(key, lambda c: c.left if agent == "codex" else c.asks and "asked" in c.events[-1])
                 if agent == "codex":
                     self.wait(key)
                 asked = next(e for e in self.chats.chats[key].events if "asked" in e)
@@ -436,7 +436,7 @@ class Ask(unittest.TestCase):
 
     def test_an_answer_may_be_about_a_file(self):
         key = self.send("claude", "Ask me")
-        self.wait(key, lambda c: c.asks and "asked" in c.asks)
+        self.wait(key, lambda c: c.asks and "asked" in c.events[-1])
         answers = [{"picked": [1], "typed": ""}, {"picked": [], "typed": "Rates"}, {"picked": [], "typed": ""}]
         self.post("answer", c=key, id=self.chats.chats[key].asks["asked"], answers=answers, about=[{"path": "Notes.md"}])
         events = self.wait(key)
