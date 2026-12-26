@@ -12,6 +12,8 @@ what's due this week or take a practice quiz on what you covered in class.
 > Compendium is in alpha. A new version may store your files differently, and the ones
 > you have may not work with it. Keep a backup of your coursework.
 
+https://github.com/user-attachments/assets/ecc036da-9671-4f09-a3e0-048998c53fbe
+
 ## What you get
 
 Add photos of your handwritten notes or upload typed notes. Your agent works out
