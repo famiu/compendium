@@ -83,7 +83,8 @@ so check important dates and anything that looks off.
 
 Start by asking your agent "Compendium isn't working, please check it". If that doesn't
 help, or you have an idea, [open an issue](https://github.com/famiu/compendium/issues/new/choose).
-To change Compendium yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
+The [roadmap](ROADMAP.md) lists what's planned. To change Compendium
+yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Instructions for AI agents
 
