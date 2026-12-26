@@ -891,6 +891,7 @@ class Server(ThreadingHTTPServer):
     def server_bind(self) -> None:
         """Without the lookup of this computer's name that HTTPServer adds, which can take half a minute on macOS."""
         socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def listening_sockets() -> list[socket.socket]:
