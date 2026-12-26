@@ -30,6 +30,14 @@ In **Ask**, name the course and give the date or change.
 
 Click a marked passage to see the original page and correct the text. Your agent marks places it couldn't read with confidence. For an unmarked mistake, select the text and press **Ask**.
 
+### Leave requests in your notes
+
+Write these where they belong in your notes. Your agent follows them when it transcribes.
+
+- `[@add]` finishes what's missing there, such as the rest of a solution.
+- `[@add: the circuit from the slides]` adds what you name.
+- `[@note: this part is my own work]` explains how to read the notes around it.
+
 ### Tell your agent how you like to study
 
 [Choose how you study](/settings/study)
