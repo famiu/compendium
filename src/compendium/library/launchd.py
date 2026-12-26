@@ -52,7 +52,7 @@ def content(exe: Path, data: Path, port: int) -> bytes:
         "EnvironmentVariables": {"PATH": programs(exe)},
         "RunAtLoad": True,
         "KeepAlive": {"SuccessfulExit": False},
-        "ProcessType": "Background",
+        "ProcessType": "Interactive",  # it answers someone who waits: launchd slows the other kinds down
         "StandardOutPath": str(log_file(port)),
         "StandardErrorPath": str(log_file(port)),
     })

@@ -220,10 +220,10 @@ def here() -> Path:
 def inside(data: Path, file: str) -> str:
     """The path in Inbox/ that a path from the compendium folder names."""
     path = Path(file).expanduser()
-    for inbox in (data / INBOX, (data / INBOX).resolve(), Path(INBOX)):
-        if path.is_relative_to(inbox):
-            path = path.relative_to(inbox)
-            break
+    for p in (path, path.parent.resolve() / path.name):  # its folder may be reached through a link
+        for inbox in (data / INBOX, (data / INBOX).resolve(), Path(INBOX)):
+            if p.is_relative_to(inbox):
+                return p.relative_to(inbox).as_posix()
     return path.as_posix()
 
 

@@ -115,7 +115,7 @@ class Page(Forms):
         status, said = self.post("/settings/study", {"version": version, "lines": ["x"]})
         self.assertEqual((status, self.file.read_bytes()), (409, changed))
         self.assertIn("Reload the page", said["error"])
-        self.file.write_text("New above.\n\n" + BEFORE + SECTION, encoding="utf-8")  # the rest of the file may change
+        self.file.write_bytes(("New above.\n\n" + BEFORE + SECTION).encode())  # the rest of the file may change
         self.assertEqual(self.post("/settings/study", {"version": version, "lines": LINES[:1]})[0], 200)
         self.assertEqual(self.text("AGENTS.md"), "New above.\n\n" + BEFORE + SECTION.replace("- Use a diagram where it helps.\n", ""))
 

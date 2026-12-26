@@ -7,6 +7,7 @@ import math
 import os
 import re
 import shutil
+import sys
 import threading
 import time
 import uuid
@@ -310,6 +311,8 @@ def folders(text: str) -> tuple[Path, ...]:
 
 
 def folder(home: Path, name: str) -> Path | None:
+    if sys.platform == "win32":  # where a name with a full stop after it is the same folder
+        name = name.rstrip(".")
     try:
         path = home / Path(name).expanduser()
         return path if path.is_dir() else None
