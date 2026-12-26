@@ -79,19 +79,19 @@ Compendium stores your files on your computer. If you use a cloud model, its pro
 such as Anthropic or OpenAI, receives what your agent reads. Agents make mistakes,
 so check important dates and anything that looks off.
 
-## Help
-
-Start by asking your agent "Compendium isn't working, please check it". If that doesn't
-help, or you have an idea, [open an issue](https://github.com/famiu/compendium/issues/new/choose).
-The [roadmap](ROADMAP.md) lists what's planned. To change Compendium
-yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
 ## Instructions for AI agents
 
-If someone gave you this link, set Compendium up for them on their computer. You run every
-command and write every file; they only answer questions. Read this section in full, not a
-summary of it, before you run anything. You don't need git or a copy of this repository, and
-its `AGENTS.md` is only for people changing Compendium.
+If someone gave you this link, set Compendium up for them on their computer by following the
+steps below exactly.
+
+<details>
+<summary>Setup steps</summary>
+
+If your web tool summarized this page, get the
+[full text](https://raw.githubusercontent.com/famiu/compendium/main/README.md) first.
+
+You run every command and write every file; they only answer questions. You don't need git
+or a copy of this repository, and its `AGENTS.md` is only for people changing Compendium.
 
 ```sh
 # 1. ASK THE PERSON BEFORE RUNNING THIS, and wait for their yes. Skip it if `uv --version` works.
@@ -114,6 +114,18 @@ compendium skill-path
   use their full paths.
 - If you can't run commands on their computer, say so, point them to "What you need" above, and
   stop.
+
+</details>
+
+## Contributing
+
+You're welcome to contribute, whether you use Compendium or want to work on its code.
+
+- **Report a problem:** ask your agent to check Compendium first. If that doesn't fix it,
+  [open an issue](https://github.com/famiu/compendium/issues/new/choose).
+- **Suggest an idea:** see what's planned in the [roadmap](ROADMAP.md), then
+  [open an issue](https://github.com/famiu/compendium/issues/new/choose).
+- **Change the code:** follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
