@@ -180,7 +180,7 @@ class Agents(Forms):
         self.assertEqual([rows[k]["said"] for k in ("codex", "opencode", "antigravity")],
                          ["Not signed in", "Update OpenCode: run <code>opencode upgrade</code>", "Not installed"])
         self.assertNotIn("terminal", rows["claude"]["steps"])
-        self.assertIn(f"<p>Open {agents_page.TERMINAL} and sign in:</p>", rows["codex"]["steps"])
+        self.assertIn("<p>Open a terminal and sign in:</p>", rows["codex"]["steps"])
         self.assertNotIn("install", rows["codex"]["steps"])
         self.assertIn(f"<p>1. Open {agents_page.TERMINAL} and install it:</p>", rows["antigravity"]["steps"])
         page = self.get("/settings/agents")[1]

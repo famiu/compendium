@@ -47,6 +47,7 @@ import mimetypes
 import os
 import re
 import socket
+import socketserver
 import sys
 import tempfile
 import threading
@@ -886,6 +887,10 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"  # on Windows it would let two servers share the port
+
+    def server_bind(self) -> None:
+        """Without the lookup of this computer's name that HTTPServer adds, which can take half a minute on macOS."""
+        socketserver.TCPServer.server_bind(self)
 
 
 def listening_sockets() -> list[socket.socket]:
