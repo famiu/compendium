@@ -1454,6 +1454,14 @@ items:
         self.assertNotIn("EXAMPLE", page)
         self.assertEqual(self.lib.route(re.search(r'"Reenie Beanie"; src: url\("([^"]+)"', page)[1], "")[0], 200)
 
+    def test_help_draws_its_maths_in_turn(self):
+        def draw(text):
+            self.assertTrue(self.lib.renderer.lock.locked())
+            return render(text)
+        render = document.render_fragment
+        with mock.patch.object(document, "render_fragment", draw):
+            self.assertEqual(self.lib.route("/help", "")[0], 200)
+
     def test_reports_lists_every_run_the_latest_first(self):
         reports = self.data / ".compendium/reports"
         reports.mkdir(parents=True)
