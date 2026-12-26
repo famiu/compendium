@@ -32,11 +32,10 @@ Click a marked passage to see the original page and correct the text. Your agent
 
 ### Leave requests in your notes
 
-Write these where they belong in your notes. Your agent follows them when it transcribes.
+You can write two kinds of request in your class notes. Your agent follows them when it transcribes the notes.
 
-- `[@add]` finishes what's missing there, such as the rest of a solution.
-- `[@add: the circuit from the slides]` adds what you name.
-- `[@note: this part is my own work]` explains how to read the notes around it.
+- **`[@add]`** asks your agent to add something your notes are missing. On its own, it finishes what you left incomplete there, such as a solution. To ask for something specific, name it: `[@add: the circuit from the slides]`.
+- **`[@note: …]`** tells your agent something about the notes around it, such as `[@note: not sure I copied this step right, check it]`.
 
 ### Tell your agent how you like to study
 
