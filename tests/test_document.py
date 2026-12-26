@@ -231,6 +231,25 @@ class Sandbox(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), "2", out.stderr)
 
 
+class Engine(unittest.TestCase):
+    def test_threads_that_draw_at_once_start_one_engine(self):
+        code = ("import threading\n"
+                "from compendium import engine, maths\n"
+                "starts, v8 = [], engine.v8\n"
+                "engine.v8 = lambda: starts.append(1) or v8()\n"
+                "at_once = threading.Barrier(4)\n"
+                "def draw(n):\n"
+                "    at_once.wait()\n"
+                "    maths.render_tex(f'x_{n}', False)\n"
+                "    engine.highlight('x = 1', 'python')\n"
+                "threads = [threading.Thread(target=draw, args=(n,)) for n in range(4)]\n"
+                "for t in threads: t.start()\n"
+                "for t in threads: t.join()\n"
+                "print(len(starts))\n")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual((out.returncode, out.stdout.strip()), (0, "1"), out.stderr[-500:])
+
+
 class FrontMatter(unittest.TestCase):
     def test_a_key_without_a_value_is_left_out(self):
         header = document.render_text("---\ntitle: T\nkind:\nteacher:\nsources:\n---\n\nText.\n")["HEADER"]

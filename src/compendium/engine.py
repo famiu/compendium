@@ -7,7 +7,7 @@ import html
 import os
 import threading
 import time
-from functools import cache
+from functools import cache, wraps
 
 from compendium import ASSETS
 
@@ -42,7 +42,18 @@ def v8():
         loop.close()
 
 
-@cache
+def once(start):
+    """start, run by the first thread to call it while the others wait for what it returns, which is kept."""
+    lock, kept = threading.Lock(), cache(start)
+
+    @wraps(start)
+    def get():
+        with lock:
+            return kept()
+    return get
+
+
+@once
 def engine():
     """One V8 context per process with KaTeX and Graphviz (viz.js) loaded."""
     made = v8()
@@ -80,7 +91,7 @@ def engine():
     return ctx
 
 
-@cache
+@once
 def shiki():
     """The engine with Shiki loaded too, for colouring code; loaded the first
     time a page has code in a language."""
