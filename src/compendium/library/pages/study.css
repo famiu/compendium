@@ -1,0 +1,35 @@
+/* How you study, in Settings and in setup (study_page.py): the list, and the box to say it in. */
+.study .line { font-weight: 400; }
+/* A line is written in where it stands: the field is as high as its text, which ::after repeats. */
+.study .words { position: relative; display: grid; flex: 1; min-width: 0; }
+.study .words > textarea, .study .words::after { grid-area: 1 / 1; width: 100%; margin: 0; padding: 0; border: 0; color: inherit; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.study .words::after { content: attr(data-text) " "; visibility: hidden; }
+.study .words > textarea { overflow: hidden; resize: none; border-radius: var(--r-s); outline-offset: 4px; background: none; cursor: text; }
+.study .words > textarea::placeholder { color: var(--ink-3); opacity: 1; }
+.study .words > textarea:is(:read-only, :disabled) { cursor: default; }
+.study .words > textarea:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+.study .is-gone .words { color: var(--ink-3); text-decoration: line-through; }
+.study .is-gone textarea { text-decoration: line-through; }
+.study .add { padding: .625rem 0; }
+.study .line + .add { border-top: 1px solid var(--rule-soft); }
+.study .add[hidden] { display: none; }
+.study .notice { margin: 0 0 .75rem; }
+.what { display: flex; align-items: baseline; justify-content: space-between; margin: 1.5rem 0 .625rem; font-size: var(--fs-ui); }
+.what b { font-weight: 600; }
+.what button { padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--fs-small)/1.4 var(--f-ui); cursor: pointer; }
+.what button:hover { color: var(--accent); }
+.said :is(.give, .busy) { background: var(--panel); }
+.said textarea { min-height: 4.5rem; }
+/* Clear of the bars at the top and foot of the window. */
+.study > * { scroll-margin-block: 6rem; }
+.study .instead .act { margin-left: 0; }
+.panel + .said { margin-top: 1.25rem; }
+
+@media (max-width: 600px) {
+  .said { margin-inline: calc(-4% / .92); padding: 1rem 4vw; border-block: 1px solid var(--rule); background: var(--panel); }  /* as .panel */
+  .said :is(.give, .busy) { background: var(--paper); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study .line.is-fresh { animation: drop .16s ease-out; }
+  .study .words, .study .words > textarea { transition: color .12s; }
+}

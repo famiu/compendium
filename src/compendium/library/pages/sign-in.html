@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}}</title>
+{{ICON}}
+<script>
+try {
+  const t = localStorage.getItem('compendium.theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
+<style>{{FONTS_CSS}}</style>
+<style>
+{{TOKENS_CSS}}
+{{CONTROLS_CSS}}
+{{LIBRARY_CSS}}
+.sign-in { display: grid; justify-items: center; gap: 1rem; max-width: 24rem; margin: 14vh auto 0; text-align: center; }
+.sign-in > svg { width: 56px; height: 56px; }
+.sign-in form { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 3rem; padding: .25rem .3125rem .25rem .75rem; color: var(--ink-3); }
+.sign-in form:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sign-in form svg { flex: none; }
+.sign-in input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
+.sign-in input::placeholder { color: var(--ink-3); opacity: 1; }
+.sign-in p { color: var(--ink-3); font-size: var(--fs-small); }
+.sign-in code { font-family: var(--f-code); }
+.sign-in .refused { color: var(--red); }
+.refused:empty { display: none; }
+@media (max-width: 600px) { .sign-in { margin-top: 12vh; } }
+</style>
+</head>
+<body>
+<main class="page">
+<div class="sign-in">
+<svg viewBox="5 5 54 54" aria-hidden="true"><path fill="currentColor" d="M53 6H31a26 26 0 0 0 0 52h22V48H31a16 16 0 0 1 0-32h22Z"/><path fill="var(--accent)" d="M59 21H31a11 11 0 0 0 0 22h28l-8-11Z"/></svg>
+<h1>{{NAME}}</h1>
+<form class="input" method="post" action="{{SIGN_IN}}">{{LOCK}}<input type="password" name="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required autofocus><button class="btn btn-primary btn-small">Sign in</button></form>
+<p class="refused" role="alert"></p>
+<p>Forgot your password? Run <code>compendium password --remove</code> in your compendium on the computer running Compendium.</p>
+</div>
+</main>
+<script>
+// This page stands at the address that was asked for, so that loading it again leads there.
+(() => {
+  const form = document.querySelector('form'), field = form.password, button = form.querySelector('button'), said = document.querySelector('.refused');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    said.textContent = '';
+    let reply, data = {};
+    try {
+      reply = await fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: field.value }) });
+      if (reply.ok) { location.reload(); return; }
+      data = await reply.json();
+    } catch {}
+    button.disabled = false;
+    said.textContent = data.error || (reply ? 'Compendium answered with status ' + reply.status + '.' : 'Compendium isn’t responding.');
+    field.select();
+  });
+  addEventListener('pageshow', () => { button.disabled = false; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+/* The Agents page (agents_page.py): a row for each agent, which opens to what is left to do for it. */
+.ags { padding-block: .25rem; }
+.ag + .ag { border-top: 1px solid var(--rule-soft); }
+.ag > summary { display: flex; align-items: center; gap: .75rem; padding: 1rem 0; list-style: none; cursor: pointer; }
+.ag > summary::-webkit-details-marker { display: none; }
+.ag > summary > svg { flex: none; color: var(--ink-2); }
+.ag > summary:hover b { color: var(--accent); }
+.ag[open] > summary > svg { transform: rotate(90deg); }
+.ag-logo { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: var(--r); background: var(--fill); }
+.ag-logo svg { width: 20px; height: 20px; }
+.ag b { display: block; font-size: var(--fs-ui); font-weight: 600; }
+.ag small { color: var(--ink-3); font-size: var(--fs-small); }
+.ag em { display: flex; flex: none; align-items: center; gap: .25rem; margin-left: auto; color: var(--ink-3); font-size: var(--fs-small); font-style: normal; }
+.ag[data-state="ready"] em { color: var(--green); }
+.ag[data-state="other"] em { display: block; flex: 0 1 auto; max-width: 45%; text-align: right; }
+.ag code { font: 400 var(--fs-fine)/1.4 var(--f-code); }
+.ag > div { padding: 0 0 1.25rem 4.625rem; }
+.ag p { margin-top: .875rem; color: var(--ink-2); font-size: var(--fs-small); }
+.ag > div > p:first-child { margin-top: 0; }
+@media (max-width: 600px) { .ag > div { padding-left: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ag > summary > svg { transition: transform .15s; }
+  .ag::details-content { opacity: 0; transition: opacity .22s; }
+  .ag[open]::details-content { opacity: 1; }
+  @supports (interpolate-size: allow-keywords) {
+    .ag::details-content { height: 0; overflow-y: clip; transition: height .22s ease-out, opacity .22s, content-visibility .22s allow-discrete; }
+    .ag[open]::details-content { height: auto; }
+  }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+{{ICON}}
+<script>
+document.documentElement.classList.add('js');
+try {
+  const t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('compendium.theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
+<style>{{FONTS_CSS}}</style>
+<style>
+{{TOKENS_CSS}}
+{{CONTROLS_CSS}}
+{{LIBRARY_CSS}}
+body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+body > .trail { box-sizing: border-box; flex: none; width: min(var(--page-max), 92%); margin: 0 auto; padding: .375rem 0; }
+.pdf-frame { display: block; flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: var(--sheet); }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+{{BAR}}
+</div></header>
+{{TRAIL}}
+{{ASK}}
+<iframe class="pdf-frame" src="{{SRC}}" title="{{TITLE}}"></iframe>
+<script>
+// An address ending in #page=N opens the file at that page.
+if (location.hash) document.querySelector('.pdf-frame').src += location.hash;
+</script>
+</body>
+</html>

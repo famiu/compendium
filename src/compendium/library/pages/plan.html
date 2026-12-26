@@ -1,0 +1,166 @@
+<section class="dg-planner" aria-label="{{WORD}} plan">
+  <div class="dg-tools">
+    <button type="button" class="btn btn-primary" data-act="add-term">Add {{TERM}}</button>
+    <button type="button" class="btn" data-act="copy">Copy as text</button>
+    <button type="button" class="btn" data-act="print">Print</button>
+    <button type="button" class="btn" data-act="clear">Clear</button>
+    <span class="dg-msg" role="status"></span>
+  </div>
+  <noscript><p class="notice">The planner needs JavaScript.</p></noscript>
+  <div class="dg-split">
+    <div>
+      <p class="dg-help">Plans are saved only in this browser when storage is available. The totals assume you pass all current and planned courses.</p>
+      <p class="notice" data-dropped role="status" hidden></p>
+      <p class="notice" data-unsaved role="status" hidden>Your browser blocked saving. Copy the plan as text before you close this page or you’ll lose it.</p>
+      <div class="dg-plan"></div>
+    </div>
+    <aside>
+      <h2>After this plan</h2>
+      <p class="dg-sum" aria-live="polite"></p>
+      <div class="dg-after"></div>
+    </aside>
+  </div>
+</section>
+<template id="cross"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></template>
+<script type="application/json" id="plan-facts">{{DATA}}</script>
+<script>
+{{RULES}}
+</script>
+<script>
+// The planner's page. The plan, a list of terms each a list of course codes, is kept
+// in localStorage alone; degreeRules says what it comes to against the facts of
+// degree_pages.plan_page. It starts with the document read, which has the compendium folder's id.
+document.addEventListener('DOMContentLoaded', () => {
+  const F = JSON.parse(document.getElementById('plan-facts').textContent);
+  const C = F.courses, {fmt} = degreeRules, P = degreeRules.planner(F);
+  let store = null;
+  try { store = localStorage; } catch (e) {}
+  const saved = degreeRules.plans(store, document.body.dataset.dataset, C);
+  const root = document.querySelector('.dg-plan'), q = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) e.append(k);
+    return e;
+  };
+  const cross = () => document.getElementById('cross').content.cloneNode(true);
+  const say = (text) => { q('.dg-msg').textContent = text; clearTimeout(say.t); say.t = setTimeout(() => { q('.dg-msg').textContent = ''; }, 4000); };
+  const credits = (n) => `${fmt(n)} credit${n === 1 ? '' : 's'}`;
+
+  const first = P.clean(saved.load());
+  let terms = first.terms;
+  if (first.dropped.length) {
+    q('[data-dropped]').textContent = 'Compendium removed these courses from your plan: ' + first.dropped.join('; ') + '.';
+    q('[data-dropped]').hidden = false;
+  }
+
+  function row(c, i) {
+    const is = P.issues(terms, c, i);
+    return el('li', {},
+      el('span', {class: 'dg-code', text: c}),
+      el('span', {class: 'dg-name', text: C[c].name}, C[c].core ? el('small', {text: 'Core'}) : null),
+      el('span', {class: 'dg-num', text: fmt(Number(C[c].credits))}),
+      el('button', {type: 'button', class: 'icon-btn dg-rm', 'data-act': 'rm', 'data-term': i, 'data-code': c,
+                    'aria-label': `Take ${c} out of the plan`, title: 'Take it out of the plan'}, cross()),
+      is.length ? el('span', {class: 'dg-issues'}, ...is.map(([k, m]) => el('span', {class: 'is-' + k},
+        el('b', {text: k === 'no' ? 'Blocked' : 'Needs confirmation'}), ` · ${m}`))) : null);
+  }
+
+  const LABELS = {ok: 'Can take then', ask: 'Needs confirmation', no: 'Blocked'};
+  function menu(i) {
+    const add = el('select', {class: 'input plan-add', 'data-picker': 'find', 'data-picker-find': 'Course name or code', 'data-picker-key': `plan-${i}`, 'data-term': i, 'aria-label': `Add a course to ${P.name(i)}`},
+      el('option', {value: '', text: 'Add a course…'}));
+    for (const [k, codes] of Object.entries(P.choices(terms, i))) {
+      if (codes.length) add.append(el('optgroup', {label: LABELS[k]}, ...codes.map((c) =>
+        el('option', {value: c, text: `${c} ${C[c].name} (${fmt(Number(C[c].credits))})${C[c].core ? ' · core' : ''}`}))));
+    }
+    return add;
+  }
+
+  function render() {
+    root.replaceChildren(...terms.map((t, i) => el('section', {class: 'dg-planned', 'aria-label': P.name(i)},
+      el('div', {class: 'dg-planned-head'},
+        el('h2', {text: P.name(i)}), P.numbered(i) ? el('span', {class: 'dg-nth', text: P.numbered(i)}) : null,
+        el('span', {class: 'dg-num', text: credits(P.credits(t))}),
+        !t.length && terms.length > 1 ? el('button', {type: 'button', class: 'icon-btn dg-rm', 'data-act': 'rm-term', 'data-term': i,
+          'aria-label': `Remove ${P.name(i)}`, title: `Remove this ${F.term}`}, cross()) : null),
+      el('ul', {}, ...(t.length ? t.map((c) => row(c, i)) : [el('li', {class: 'is-empty', text: 'No courses yet.'})])),
+      el('div', {class: 'dg-add'}, menu(i)))));
+    if (window.enhancePickers) enhancePickers(root);
+    renderAfter();
+    q('[data-unsaved]').hidden = saved.save(terms);
+  }
+
+  function measure(title, done, need, unit) {
+    const pct = need ? Math.min(100, done * 100 / need) : 0, text = `${fmt(done)} of ${fmt(need)} ${unit}`;
+    return el('div', {class: 'dg-measure'}, el('b', {text: title}), el('span', {class: 'dg-num', text}),
+      el('div', {class: 'dg-meter', role: 'img', 'aria-label': `${title}: ${text}`},
+        el('span', {class: 'm-done', style: `width: ${pct.toFixed(2)}%`})));
+  }
+
+  const group = (title, items) => el('div', {class: 'dg-measures'}, el('h3', {text: title}), ...items);
+
+  function renderAfter() {
+    const a = P.after(terms), n = terms.filter((t) => t.length).length;
+    const parts = [group('Degree', [measure('Credits', a.credits, a.need, 'credits'),
+      ...(a.cores ? [measure('Core courses', a.cores - a.coreLeft.length, a.cores, 'covered')] : [])])];
+    for (const [kind, title] of [['elective pool', 'Elective pools'], ['major', 'Majors'], ['minor', 'Minors']]) {
+      const pools = a.pools.filter((p) => p.kind === kind);
+      const offered = kind !== 'elective pool' && !F.declared[kind].length;
+      if (pools.length) parts.push(group(title + (offered ? ' on offer, none declared' : ''), pools.map((p) => measure(p.name, p.done, p.need, 'credits'))));
+    }
+    if (F.overlap) parts.push(el('p', {class: 'dg-help', text: F.overlap}));
+    // The list stays open while courses are added and taken out.
+    const open = q('.dg-left') && q('.dg-left').open;
+    const left = a.coreLeft.length ? el('details', {class: 'dg-left fold'},
+      el('summary', {text: `${a.coreLeft.length} core course${a.coreLeft.length === 1 ? '' : 's'} not in the plan`}),
+      el('ul', {}, ...a.coreLeft.map((c) => el('li', {}, el('a', {href: `${F.degree}#c-${encodeURIComponent(c)}`}, el('b', {text: c}), ` ${C[c].name}`)))))
+      : a.cores ? el('p', {class: 'dg-help', text: 'Every core course is passed, in progress or in the plan.'}) : null;
+    if (open && left) left.open = true;
+    q('.dg-after').replaceChildren(...parts, ...(left ? [left] : []));
+    q('.dg-sum').textContent = `${n} ${F.term}${n === 1 ? '' : 's'} planned · ${credits(a.planned)}`
+      + (a.blocked ? ` · ${a.blocked} blocked at the planned time but counted as passed` : '');
+  }
+
+  // The menu of term i, or the control shown in its place.
+  function focusMenu(i) {
+    const s = root.querySelector(`select.plan-add[data-term="${i}"]`);
+    s.focus();
+    if (document.activeElement !== s) s.parentElement.querySelector('.picker')?.focus();
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.dg-planner [data-act]');
+    if (!b) return;
+    const i = Number(b.dataset.term);
+    switch (b.dataset.act) {
+      case 'add-term': terms.push([]); render(); focusMenu(terms.length - 1); break;
+      case 'rm-term': terms.splice(i, 1); render(); focusMenu(Math.min(i, terms.length - 1)); break;
+      case 'rm': terms[i] = terms[i].filter((c) => c !== b.dataset.code); render(); focusMenu(i); break;
+      case 'clear':
+        if (!terms.flat().length) { terms = [[]]; render(); }
+        else askNear({ title: 'Clear the whole plan?', note: 'This can’t be undone.', action: 'Clear', danger: true }).then((yes) => { if (yes) { terms = [[]]; render(); } });
+        break;
+      case 'print': window.print(); break;
+      case 'copy':
+        navigator.clipboard.writeText(P.text(terms)).then(() => say('Copied.'), () => say('The browser did not allow copying.'));
+        break;
+    }
+  });
+  root.addEventListener('change', (e) => {
+    const s = e.target.closest('select.plan-add');
+    if (!s || !s.value) return;
+    const i = Number(s.dataset.term);
+    terms[i].push(s.value);
+    render();
+    focusMenu(i);
+  });
+  // The core courses left print whether or not their list is open.
+  let closed = null;
+  addEventListener('beforeprint', () => { closed = q('.dg-left:not([open])'); if (closed) closed.open = true; });
+  addEventListener('afterprint', () => { if (closed) closed.open = false; });
+  render();
+});
+</script>

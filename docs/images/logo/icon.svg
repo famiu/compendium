@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Compendium">
+<rect width="512" height="512" rx="112" fill="#141214"/>
+<g transform="translate(64 64) scale(6)">
+<path fill="#e8e7e8" d="M53 6H31a26 26 0 0 0 0 52h22V48H31a16 16 0 0 1 0-32h22Z"/>
+<path fill="#d8a1db" d="M59 21H31a11 11 0 0 0 0 22h28l-8-11Z"/>
+</g>
+</svg>

@@ -1,0 +1,493 @@
+.bar-progress {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bar-where {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.bar-position {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bar-note {
+  font-size: var(--fs-fine);
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent-fill);
+  animation: track 0.3s ease-out;
+}
+@keyframes track {
+  0% {
+    width: var(--was);
+  }
+}
+.bar-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 0;
+}
+.bar-finish {
+  margin-left: 0.375rem;
+}
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.timer.is-urgent {
+  color: var(--bad);
+}
+.star-btn.is-on {
+  color: var(--star-edge);
+}
+.star-btn.is-on .icon,
+.star-toggle .icon {
+  width: 20px;
+  height: 20px;
+}
+.star-toggle.is-on .icon {
+  fill: var(--star);
+  stroke: var(--star-edge);
+}
+.session {
+  max-width: var(--session-max);
+  margin: 0 auto;
+  padding: clamp(48px, 9vh, 128px) var(--session-gutter) 64px;
+}
+body {
+  --question-col: 840px;
+  --rail-col: 260px;
+}
+.session-bar-in {
+  max-width: min(
+    var(--session-max),
+    calc(var(--question-col) + 2 * var(--session-gutter))
+  );
+}
+body:has(.session.has-rail) .session-bar-in {
+  max-width: min(
+    var(--session-max),
+    calc(var(--question-col) + var(--rail-col) + 72px + 2 * var(--session-gutter))
+  );
+}
+.session-grid,
+.action-bar-in {
+  display: grid;
+  grid-template-columns: minmax(0, var(--question-col));
+  justify-content: center;
+  gap: 72px;
+  align-items: start;
+}
+.session.has-rail .session-grid,
+.session.has-rail + .action-bar .action-bar-in {
+  grid-template-columns: minmax(0, var(--question-col)) var(--rail-col);
+}
+.question {
+  min-width: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.context {
+  margin-top: 24px;
+  padding: 1rem var(--pad);
+  border-left: 2px solid var(--rule-strong);
+  background: var(--sheet);
+  font: 400 calc(16px * var(--reading))/1.6 var(--f-read);
+}
+.context h3 {
+  margin-bottom: 12px;
+  font: 600 var(--fs-ui)/1.4 var(--f-ui);
+}
+.stem {
+  max-width: 64ch;
+  margin: 28px 0 32px;
+  font: 500 calc(21px * var(--reading))/1.5 var(--f-read);
+  letter-spacing: -0.005em;
+}
+.stem:focus-visible {
+  outline: none;
+}
+.options {
+  display: grid;
+  gap: 14px;
+}
+.opt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 16px;
+  width: 100%;
+  padding: 1rem var(--pad);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-l);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  --size: calc(17px * var(--reading));
+  --line: calc(var(--size) * 1.5);
+  font: 400 var(--size)/var(--line) var(--f-read);
+  transition:
+    background-color 0.1s,
+    border-color 0.1s;
+}
+button.opt:hover:not([aria-disabled="true"]) {
+  border-color: var(--accent);
+  background: var(--hl);
+}
+.bubble {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  margin-block: calc((var(--line) - 28px) / 2);
+  translate: 0 calc(var(--size) * 0.05);
+  border: 1.5px solid var(--ink-2);
+  border-radius: 14px;
+  background: var(--paper);
+  font: 600 var(--fs-fine)/1 var(--f-ui);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.opt.is-picked {
+  border-color: var(--accent-fill);
+  background: var(--hl);
+  box-shadow: inset 0 0 0 1px var(--accent-fill);
+}
+.opt.is-picked .bubble {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.opt.is-right {
+  border-color: var(--green-edge);
+  background: var(--good-bg);
+}
+.opt.is-right .bubble {
+  border-color: var(--green-fill);
+  background: var(--green-fill);
+  color: var(--on-fill);
+}
+.opt.is-wrong {
+  border-color: var(--red-edge);
+  background: var(--bad-bg);
+}
+.opt.is-wrong .bubble {
+  border-color: var(--red-fill);
+  background: var(--red-fill);
+  color: var(--on-fill);
+}
+.opt.is-dim {
+  color: var(--ink-2);
+  border-color: var(--rule);
+}
+.opt.is-dim .bubble {
+  border-color: var(--rule-strong);
+  color: var(--ink-3);
+}
+.opt-said {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 600 var(--fs-fine)/1.3 var(--f-ui);
+  white-space: nowrap;
+}
+.opt.is-right .opt-said {
+  color: var(--good);
+}
+.opt.is-wrong .opt-said {
+  color: var(--bad);
+}
+.opt-why {
+  grid-column: 2 / -1;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, currentColor 30%, transparent);
+  font: 400 calc(14.5px * var(--reading))/1.5 var(--f-ui);
+  color: var(--ink-2);
+}
+.source {
+  margin-top: 14px;
+  font: 400 var(--fs-small)/1.5 var(--f-ui);
+  color: var(--ink-3);
+}
+.options.is-static .opt {
+  padding: 12px 16px;
+  --size: calc(16px * var(--reading));
+}
+.guess {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 10px 14px 10px 12px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--r);
+  background: none;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink-2);
+  text-align: left;
+}
+.guess:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+.guess-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: var(--r-s);
+}
+.guess.is-on {
+  border-style: solid;
+  border-color: var(--unsure);
+  background: var(--unsure-bg);
+  color: var(--ink);
+}
+.guess.is-on .guess-box {
+  border-color: var(--amber-fill);
+  background: var(--amber-fill);
+  color: var(--on-fill);
+}
+.feedback {
+  margin-top: 32px;
+  padding: 1rem var(--pad);
+  border-left: 2px solid var(--green-edge);
+  background: var(--good-bg);
+  scroll-margin: 96px 0 104px;
+}
+.feedback.is-wrong {
+  border-left-color: var(--red-edge);
+  background: var(--bad-bg);
+}
+.feedback.is-guess {
+  border-left-color: var(--unsure);
+  background: var(--unsure-bg);
+}
+.feedback:focus-visible {
+  outline: none;
+}
+.feedback-head {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.feedback-text {
+  max-width: 68ch;
+  margin-top: 12px;
+  font: 400 calc(16.5px * var(--reading))/1.6 var(--f-read);
+}
+.feedback-ask {
+  margin-top: 1rem;
+}
+.feedback-note {
+  margin-top: 14px;
+  font-size: var(--fs-fine);
+  color: var(--ink-2);
+}
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+}
+.action-bar-in {
+  max-width: var(--session-max);
+  margin: 0 auto;
+  padding: 16px var(--session-gutter) calc(16px + env(safe-area-inset-bottom));
+}
+.action-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Its label, not its edge, stands on the question's left edge. */
+.action-bar-actions > .btn-quiet:first-child {
+  margin-left: -1rem;
+}
+.action-bar .btn-primary {
+  min-width: 128px;
+}
+.rail {
+  position: sticky;
+  top: 96px;
+}
+.rail h2 {
+  margin-bottom: 0.75rem;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.bubble-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.nav-bubble {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 17px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 var(--fs-fine)/1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+button.nav-bubble:hover {
+  border-color: var(--accent);
+}
+.nav-bubble.is-answered {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.nav-bubble.is-right {
+  border-color: var(--green-fill);
+  background: var(--green-fill);
+  color: var(--on-fill);
+}
+.nav-bubble.is-wrong {
+  border-color: var(--red-fill);
+  background: var(--red-fill);
+  color: var(--on-fill);
+}
+.nav-bubble.is-guess {
+  border-color: var(--amber-fill);
+  background: var(--amber-fill);
+  color: var(--on-fill);
+}
+.nav-bubble.is-skipped {
+  border-color: var(--unsure);
+  background: var(--unsure-bg);
+}
+.nav-bubble.is-retry.is-open,
+.nav-bubble.is-retry.is-skipped {
+  border-style: dashed;
+}
+.nav-bubble.is-flagged:after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--unsure);
+}
+.nav-bubble[aria-current="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.nav-bubble.is-tiny {
+  min-width: 12px;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+}
+.nav-bubble.is-tiny.is-flagged:after {
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-width: 1.5px;
+}
+.nav-bubble.is-label {
+  min-width: 30px;
+  height: 30px;
+  margin-top: calc((17px * var(--reading) * 1.5 - 30px) / 2);
+}
+.nav-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 18px;
+  font-size: var(--fs-fine);
+  color: var(--ink-3);
+}
+.legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (min-width: 1600px) {
+  body {
+    --question-col: 960px;
+    --rail-col: 300px;
+  }
+  .stem {
+    font-size: calc(25px * var(--reading));
+  }
+  .opt {
+    --size: calc(19.5px * var(--reading));
+    padding: 16px 22px;
+  }
+  .feedback-text {
+    font-size: calc(18px * var(--reading));
+  }
+  .stem table {
+    font-size: calc(19px * var(--reading));
+  }
+}
+.question.from-next {
+  animation: from-side 0.2s ease-out;
+}
+.question.from-back {
+  --side: -1.25rem;
+  animation: from-side 0.2s ease-out;
+}
+@keyframes from-side {
+  0% {
+    opacity: 0;
+    translate: var(--side, 1.25rem);
+  }
+}
+.is-told .feedback {
+  animation: rise 0.25s 0.08s ease-out backwards;
+}
+.is-told :is(.opt.is-right, .opt.is-wrong) .bubble {
+  animation: told 0.3s ease-out;
+}
+@keyframes told {
+  50% {
+    scale: 1.2;
+  }
+}

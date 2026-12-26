@@ -1,0 +1,54 @@
+<style>
+figure.diagram .diagram-wait {
+  display: grid; place-items: center; min-height: 12rem; border: 1px dashed var(--rule); border-radius: var(--r-l);
+  font: 500 var(--fs-small)/1.4 var(--f-ui); color: var(--ink-3); background: var(--rule-soft);
+  animation: diagram-wait 1.6s ease-in-out infinite;
+}
+figure.diagram .diagram-wait.is-failed { animation: none; padding: 1rem; color: var(--red); background: var(--red-soft); border-color: var(--red); white-space: pre-wrap; text-align: left; }
+@keyframes diagram-wait { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { figure.diagram .diagram-wait { animation: none; } }
+@media print { figure.diagram .diagram-wait { animation: none; } }
+</style>
+<script>
+(() => {
+  // Each diagram not drawn yet (figure[data-figure]) is asked for, three at a time in
+  // the order of the page, and put in its place as it arrives. Until the reader
+  // scrolls, the place the address names stays in view as the diagrams above it arrive.
+  let moved = false;
+  for (const e of ['wheel', 'touchstart', 'keydown', 'mousedown'])
+    addEventListener(e, () => { moved = true; }, { once: true, passive: true });
+  const keep = () => {
+    if (moved || !location.hash) return;
+    document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  };
+  let todo = [];
+  async function lane() {
+    for (let fig; (fig = todo.shift());) {
+      const box = fig.querySelector('.diagram-box'), wait = box.querySelector('.diagram-wait');
+      let reply = null;
+      try {
+        const r = await fetch(location.pathname + '?figure=' + encodeURIComponent(fig.dataset.figure), { cache: 'no-store' });
+        reply = await r.json();
+      } catch {
+        reply = { error: 'Compendium could not be reached. Reload the page to try again.' };
+      }
+      if (reply.svg) {
+        box.innerHTML = reply.svg;
+        // As the page sets a drawn diagram: no narrower than 40% of its natural size.
+        if (reply.width) box.style.setProperty('--min-w', Math.round(reply.width * 0.4) + 'px');
+        fig.removeAttribute('data-figure');
+      } else {
+        wait.classList.add('is-failed');
+        wait.removeAttribute('role');
+        wait.textContent = reply.error;
+      }
+      keep();
+    }
+  }
+  function fill() {
+    todo = [...document.querySelectorAll('figure.diagram[data-figure]')];
+    for (let i = 0; i < 3; i++) lane();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
+})();
+</script>

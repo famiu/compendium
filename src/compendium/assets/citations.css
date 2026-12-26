@@ -1,0 +1,10 @@
+/* The sources of a section (citations.py), as text under its heading. */
+.citations { margin: 0 0 1.25rem; color: var(--ink-3); font: 400 var(--fs-fine)/1.5 var(--f-ui); }
+.cite + .cite { margin-top: .4rem; }
+.cite-source { margin: 0; color: var(--ink-2); font-weight: 500; overflow-wrap: anywhere; }
+.citations ul { margin: 0; padding: 0; list-style: none; }
+.citations li { display: flex; flex-wrap: wrap; gap: 0 .6rem; margin: 0; }
+.cite-page { font-variant-numeric: tabular-nums; }
+.cite-heading { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cite-relation { font-style: italic; }
+@media print { .citations { break-inside: avoid; } }

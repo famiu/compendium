@@ -1,0 +1,519 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "term.schema.json",
+  "title": "Term.yaml",
+  "description": "The record of one term, or of whatever period the university teaches in (term in Degree.yaml), in Term.yaml in the term's folder in Terms/. Term and course folders are named from it by folders in .compendium/config.yaml (references/config.schema.json). Facts that hold across terms are in Degree.yaml at the root of the compendium folder (references/degree.schema.json). Every value is read as a string, except true and false. Dates are YYYY-MM-DD, times are 24-hour HH:MM in Degree.yaml's timezone. In a {...} entry, quote any value that contains , [ ] { } # or ': '.\n\nHow the parts combine:\n- courses records each course as it was at the first class. Each course the university lists separately is its own entry; a group only says which courses are studied together. changes record standing changes from their date onward and are appended in date order. The schedule of a course on a date is its slots with every change up to that date applied.\n- Classes run from first_class to last_class on the weekdays of the slots in effect, from the course's Added date (if any) and not after its Dropped date. A term without first_class has no classes: it records only the courses taken and their grades, as for a term from before the record was kept. A slot may run every few weeks, and a course may have several slots on one weekday. A course without slots, such as a thesis or internship, has no regular classes.\n- A course's grade is its result in this term. A course taken again in a later term (a higher number) is a retake, and retakes in Degree.yaml determines which grades count (latest by default). A course without a grade has no result yet.\n- Events are announced facts, one per occasion, edited in place when they change. A Closure or Exam period removes the classes of the courses in scope on its dates; other events leave classes as they are. An in_class Assessment happens during that day's class; the class still runs and notes are still expected.\n- Exceptions record what happened to one class, appended in date order. Cancelled removes it; Moved removes it and adds a class on its to date; Extra adds a class; Changed changes its time or room. No notes and No new material mean the class ran but no notes are expected from it; Missed means the class ran without the user, so none of the user's own notes are expected, but someone else's may be filed, and the same class may also have No notes (nobody's notes are coming), No new material or Admin only; Admin only means its notes hold only course admin, so they get no transcript. On a date with several classes of the course, at names the one meant by the time it starts.\n- Class notes are filed by date, so notes of one date count for every class the course has on it.\n- Note events are information only and never appear in the calendar.\n\nTo list classes, schedules or events for a date range, run compendium term (classes, schedule, events) instead of working them out by hand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "number",
+    "courses"
+  ],
+  "dependentRequired": {
+    "last_class": [
+      "first_class"
+    ],
+    "changes": [
+      "first_class"
+    ],
+    "events": [
+      "first_class"
+    ],
+    "exceptions": [
+      "first_class"
+    ]
+  },
+  "properties": {
+    "name": {
+      "description": "The term's name, e.g. Spring 2030.",
+      "type": "string",
+      "minLength": 1
+    },
+    "number": {
+      "description": "The term's number in the program, used to order terms. Teaching and assessment dates determine when a term is active.",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "first_class": {
+      "description": "Date of the first class of the term. Leave it out when the term's classes are not recorded; last_class, changes, events and exceptions need it.",
+      "$ref": "#/$defs/date"
+    },
+    "last_class": {
+      "description": "Date of the last regular class. Classes are listed up to this date; without it the calendar has the term's dated events and no classes.",
+      "$ref": "#/$defs/date"
+    },
+    "courses": {
+      "description": "The courses taken, as at the first class. A course added later gets its entry here plus an Added change. A course the user does not take is not recorded.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/course"
+      }
+    },
+    "changes": {
+      "description": "Standing changes, each effective from its date onward. Append-only, in date order. Leave it out for none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/change"
+      }
+    },
+    "events": {
+      "description": "Announced facts that are not regular classes, in date order. One entry per occasion; edit it in place when it moves, gets a room or is confirmed. Leave it out for none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "exceptions": {
+      "description": "What happened to one class of one course. Append-only, in date order. Leave it out for none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/exception"
+      }
+    }
+  },
+  "$defs": {
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "code": {
+      "description": "Course code, e.g. CHEM102. Where the university gives none, a short one made from the course's name, e.g. ORGCHEM, the same everywhere the course is named.",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "time": {
+      "description": "HH:MM-HH:MM, or a single HH:MM for a moment such as a deadline.",
+      "type": "string",
+      "pattern": "^\\d{2}:\\d{2}(-\\d{2}:\\d{2})?$"
+    },
+    "span": {
+      "description": "HH:MM-HH:MM.",
+      "type": "string",
+      "pattern": "^\\d{2}:\\d{2}-\\d{2}:\\d{2}$"
+    },
+    "room": {
+      "description": "Room, or Online.",
+      "type": "string",
+      "minLength": 1
+    },
+    "slot": {
+      "description": "A weekly class: '<Day> HH:MM-HH:MM @ <room>', e.g. 'Mon 09:40-11:10 @ 3102'. Day is Sun, Mon, Tue, Wed, Thu, Fri or Sat; the room may be Online, and is left out with its @ while it is not known. A class every few weeks says how many and gives the date of its first: 'Fri 14:00-16:00 every 2 weeks from 2030-01-18 @ Lab 4'.",
+      "type": "string",
+      "pattern": "^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \\d{2}:\\d{2}-\\d{2}:\\d{2}( every [2-9] weeks from \\d{4}-\\d{2}-\\d{2})?( @ \\S.*)?$"
+    },
+    "reason": {
+      "description": "Why, as the user said it. Optional; never invented and never asked for.",
+      "type": "string",
+      "minLength": 1
+    },
+    "course": {
+      "description": "A course the user takes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "name"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "name": {
+          "description": "The course's full name, as the university gives it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "group": {
+          "description": "Courses with the same group are studied together, e.g. a theory course and its separately listed lab. Leave it out for a course studied on its own.",
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "description": "The user's current section of the course, as the university gives it. Leave it out when the course has none.",
+          "type": "string",
+          "minLength": 1
+        },
+        "teacher": {
+          "description": "Teacher at the first class; later changes are Teacher changes. Leave it out when not recorded.",
+          "type": "string",
+          "minLength": 1
+        },
+        "slots": {
+          "description": "Weekly classes at the first class. Leave it out for a course without weekly classes.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/slot"
+          }
+        },
+        "grade": {
+          "description": "The course's grade, one that grades or numeric_grades in Degree.yaml gives (references/degree.schema.json), once the result is out. Leave it out until then.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "date",
+        "course",
+        "kind"
+      ],
+      "properties": {
+        "date": {
+          "description": "First date the change applies to.",
+          "$ref": "#/$defs/date"
+        },
+        "course": {
+          "$ref": "#/$defs/code"
+        },
+        "kind": {
+          "enum": [
+            "Slots",
+            "Slot",
+            "Teacher",
+            "Added",
+            "Dropped"
+          ],
+          "description": "Slots: replaces the whole weekly schedule (slots), with [] for no classes from then on. Slot: sets the only slot of a weekday (time and room), adding the weekday if it had none. Teacher: a new teacher (teacher). Added: a course taken from this date; its classes start then. Dropped: the user dropped the course; no classes after this date, and what the record holds of it after this date is left out everywhere. Its course entry, folder and history stay."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Slots"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "slots": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/slot"
+                }
+              }
+            },
+            "required": [
+              "slots"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Slot"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "slot": {
+                "$ref": "#/$defs/slot"
+              }
+            },
+            "required": [
+              "slot"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Teacher"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "teacher": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "teacher"
+            ]
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "scope",
+        "kind",
+        "title"
+      ],
+      "properties": {
+        "date": {
+          "description": "The date, or the first date of a range.",
+          "$ref": "#/$defs/date"
+        },
+        "to": {
+          "description": "Last date of a range. With a time, the event happens at that time on each day.",
+          "$ref": "#/$defs/date"
+        },
+        "scope": {
+          "description": "All (every course) or a list of course codes.",
+          "oneOf": [
+            {
+              "const": "All"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/code"
+              }
+            }
+          ]
+        },
+        "kind": {
+          "description": "Exam: written exams in an exam period (midterm, final). Assessment: quiz, viva, presentation, lab exam, or several at once, as one entry. Deadline: a submission. Admin: a university date such as add/drop, fee payment or evaluation. Exam period: midterm or final exam days, any length; regular classes in scope stop. Closure: a holiday or closure, for All or specific courses; classes in scope stop. Note: course information tied to one date, such as consulting hours on that day; never in the calendar. Information that holds for the whole course or describes how an assessment is marked goes in the course's Course.md.",
+          "enum": [
+            "Exam",
+            "Assessment",
+            "Deadline",
+            "Admin",
+            "Exam period",
+            "Closure",
+            "Note"
+          ]
+        },
+        "title": {
+          "description": "Short text, e.g. Midterm, Quiz 2, Presentation and viva, Assignment.",
+          "type": "string",
+          "minLength": 1
+        },
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "room": {
+          "$ref": "#/$defs/room"
+        },
+        "in_class": {
+          "description": "Assessment only: it happens during that day's class of each course in scope. The calendar shows it as its own entry at the class's time and room (time and room, if given, override them), next to the class entry; the class still runs and notes are still expected. When a course in scope has several classes that day, time says which: it is within that class.",
+          "const": true
+        },
+        "tentative": {
+          "description": "The date (or range) is not confirmed. Remove it once confirmed.",
+          "const": true
+        },
+        "details": {
+          "description": "A short plain-text note the user would want to see on opening the event in their calendar: something easily forgotten or particular to it, such as what to bring. The site shows it under the event.",
+          "type": "string",
+          "minLength": 1
+        },
+        "remind": {
+          "description": "Reminders this many days before, e.g. [3d, 1d]; [] for none. Without it, the kind's default reminders apply.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d+d$"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Exam period",
+                  "Closure"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "time": {
+                "not": {}
+              },
+              "room": {
+                "not": {}
+              },
+              "in_class": {
+                "not": {}
+              },
+              "tentative": {
+                "not": {}
+              },
+              "remind": {
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Note"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "in_class": {
+                "not": {}
+              },
+              "tentative": {
+                "not": {}
+              },
+              "remind": {
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "in_class"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "Assessment"
+              },
+              "scope": {
+                "type": "array"
+              },
+              "to": {
+                "not": {}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "exception": {
+      "type": "object",
+      "required": [
+        "date",
+        "course",
+        "kind"
+      ],
+      "properties": {
+        "date": {
+          "description": "Date of the class. For Moved, its original date.",
+          "$ref": "#/$defs/date"
+        },
+        "course": {
+          "$ref": "#/$defs/code"
+        },
+        "kind": {
+          "enum": [
+            "Cancelled",
+            "Moved",
+            "Extra",
+            "Changed",
+            "Missed",
+            "No notes",
+            "No new material",
+            "Admin only"
+          ],
+          "description": "Moved: the class runs on another date instead. time defaults to the original class's; room to the original class's. Extra: a class besides the scheduled ones. Notes are expected. Without time, on a day with no other class of the course, it is an all-day calendar entry. Changed: this one class has a different time, room or both. Cancelled: the class did not or will not take place. Missed: the user did not attend, whether or not someone else's notes are filed; reason gives what the user says the class covered, if known. No notes: the class ran but the user took no notes or, beside Missed, will get nobody else's. No new material: the class ran but taught nothing new (revision, presentations, an assessment). Admin only: its notes hold only course admin, recorded as events; they get no transcript."
+        },
+        "at": {
+          "description": "When the class starts, HH:MM. Needed when the course has several classes on the date, to say which is meant; not for Extra, whose time says it.",
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "reason": {
+          "$ref": "#/$defs/reason"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Moved"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "to": {
+                "$ref": "#/$defs/date"
+              },
+              "time": {
+                "$ref": "#/$defs/span"
+              },
+              "room": {
+                "$ref": "#/$defs/room"
+              }
+            },
+            "required": [
+              "to"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Extra"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "time": {
+                "$ref": "#/$defs/span"
+              },
+              "room": {
+                "$ref": "#/$defs/room"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "Changed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "time": {
+                "$ref": "#/$defs/span"
+              },
+              "room": {
+                "$ref": "#/$defs/room"
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "time"
+                ]
+              },
+              {
+                "required": [
+                  "room"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

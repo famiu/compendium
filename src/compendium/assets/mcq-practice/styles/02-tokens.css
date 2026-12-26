@@ -1,0 +1,17 @@
+/* This page's roles in the shared palette (shared/tokens.css, which the build puts
+   before this file), and its sizes. Good, bad and unsure mark answers. */
+:root {
+  --hl: var(--accent-soft);
+  --good: var(--green);
+  --good-bg: var(--green-soft);
+  --bad: var(--red);
+  --bad-bg: var(--red-soft);
+  --unsure: var(--amber);
+  --unsure-bg: var(--amber-soft);
+  --star: light-dark(oklch(.8 .16 85), oklch(.83 .11 80));
+  --star-edge: light-dark(oklch(.6 .13 80), oklch(.83 .11 80));
+  --reading: 1;
+  /* A session's own frame: a question and the rail beside it need more than a page has. */
+  --session-max: 1320px;
+  --session-gutter: clamp(15px, 4vw, 48px);
+}

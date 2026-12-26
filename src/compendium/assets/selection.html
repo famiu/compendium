@@ -1,0 +1,197 @@
+<style>
+.selection-tools {
+  position: fixed; z-index: 80; padding: .25rem; border-radius: var(--r-l);
+  background: var(--paper); border: 1px solid var(--rule); box-shadow: var(--shadow-pop);
+}
+@media print { .selection-tools { display: none !important; } }
+</style>
+<div class="selection-tools" hidden><button type="button" class="btn btn-quiet btn-small">Copy</button></div>
+<span class="toast is-fixed selection-status" role="status"></span>
+<script>
+(() => {
+  const article = document.querySelector('article.doc');
+  const title = document.querySelector('h1.doc-title');
+  const site = readerSite;
+  const tools = document.querySelector('.selection-tools');
+  const status = document.querySelector('.selection-status');
+  const plain = tools.querySelector('button');
+  function add(name) {
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: plain.className, textContent: name });
+    tools.append(button);
+    return button;
+  }
+  const extra = site?.reference && add('Copy with context');
+  const ask = site?.reference && window.libraryAsk && add('Ask');
+  if (ask) ask.title = 'Ask about this  ?';
+
+  // Walk the original nodes so even a selection inside a single math or code
+  // token keeps the enclosing formula or code block.
+  function excerpt(range, withContext = false) {
+    let snippet, fenced;
+    function ticks(value, minimum) {
+      const runs = value.match(/`+/g) || [];
+      return '`'.repeat(Math.max(minimum, ...runs.map(run => run.length + 1)));
+    }
+
+    function table(node) {
+      const rows = [];
+      for (const row of node.rows) {
+        if (!range.intersectsNode(row)) continue;
+        const cells = [...row.cells].map(cell => read(cell).trim().replace(/\n/g, '<br>').replace(/\|/g, '\\|'));
+        if (!cells.some(Boolean)) continue;
+        rows.push('| ' + cells.join(' | ') + ' |');
+        if (row.parentElement.matches('thead')) rows.push('| ' + cells.map(() => '---').join(' | ') + ' |');
+      }
+      return rows.join('\n');
+    }
+
+    function read(node) {
+      if (!node || !range.intersectsNode(node)) return '';
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.data.slice(node === range.startContainer ? range.startOffset : 0,
+                               node === range.endContainer ? range.endOffset : undefined);
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE ||
+          node.matches('script, style, button, select, textarea, iframe, svg, [hidden], .rm-ref, .rmark-kind, .hidden-by-filter') ||
+          getComputedStyle(node).display === 'none') return '';
+      if (node.matches('details:not([open])')) return read(node.querySelector('summary'));
+      if (node.matches('br')) return '\n';
+      if (node.hasAttribute('data-tex')) {
+        const tex = node.dataset.tex;
+        return node.matches('.math-display') ? '\n\n$$\n' + tex + '\n$$\n\n' : '$' + tex + '$';
+      }
+      if (node.matches('table')) return table(node);
+      if (node.matches('ul, ol')) {
+        const items = [...node.children].map((li, i) => {
+          const item = read(li).trim();
+          if (!item) return '';
+          if (li.querySelector(':scope > :is(ul, ol)')?.contains(range.commonAncestorContainer)) return item;
+          const marker = node.matches('ol') ? (node.start + i) + '. ' : '- ';
+          return marker + item.replace(/\n/g, '\n' + ' '.repeat(marker.length));
+        });
+        return (node.parentElement.matches('li') ? '' : '\n') + items.filter(Boolean).join('\n') + '\n';
+      }
+      const parts = [...node.childNodes].map(read);
+      if (node.matches('article, section, aside, details, blockquote')) {
+        const blocks = parts.map(s => s.trim()).filter(Boolean).join('\n\n');
+        return blocks && node.matches('blockquote') ? blocks.replace(/^/gm, '> ') : blocks;
+      }
+      const value = parts.join('');
+      if (!value.trim()) return value;
+      if (node.matches('h1, h2, h3, h4, h5, h6')) return '#'.repeat(Number(node.tagName[1])) + ' ' + value.trim();
+      if (node.matches('strong, b')) return '**' + value + '**';
+      if (node.matches('em, i')) return '*' + value + '*';
+      if (node.matches('a[href]')) {
+        const url = node.getAttribute('href');
+        return '[' + value + '](' + (/[\s()]/.test(url) ? '<' + url + '>' : url) + ')';
+      }
+      if (node.matches('code') && !node.closest('pre')) {
+        const tick = ticks(value, 1);
+        const pad = /^`|`$/.test(value) ? ' ' : '';
+        return tick + pad + value + pad + tick;
+      }
+      if (node.matches('pre')) {
+        const fence = ticks(value, 3);
+        snippet = value;
+        fenced = fence + (node.dataset.lang || '') + '\n' + value.replace(/\n$/, '') + '\n' + fence;
+        return '\n\n' + fenced + '\n\n';
+      }
+      if (node.matches('p, figcaption, summary')) return '\n' + value.trim() + '\n';
+      return value;
+    }
+    const text = [read(title), read(article)].filter(Boolean).join('\n\n').trim();
+    // A snippet copied straight into an editor needs no Markdown fence.
+    return !withContext && text === fenced ? snippet : text;
+  }
+
+  function context(range) {
+    const start = range.startContainer;
+    const first = start.childNodes[range.startOffset] || start;
+    const heading = [...article.querySelectorAll('h2[id], h3[id]')].reverse().find(h =>
+      h.contains(first) || range.comparePoint(h, 0) < 0 && h.closest('section.problem')?.contains(first) !== false);
+    const source = heading?.querySelector('.section-ref')?.dataset.reference || site.reference;
+    return [site.course, document.title].filter(Boolean).join(' · ') + '\n' + source;
+  }
+
+  const inDocument = (node, index) => article.contains(node) || title?.contains(node) || node.childNodes[index] === title;
+  function selected() {
+    const selection = getSelection();
+    if (selection.rangeCount !== 1 || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    if (!inDocument(range.startContainer, range.startOffset) || !inDocument(range.endContainer, range.endOffset - 1) ||
+        document.activeElement?.matches('input, textarea, select') || document.activeElement?.isContentEditable) return null;
+    return range;
+  }
+
+  // The browser's Copy command covers the keyboard, context menu and touch menu.
+  document.addEventListener('copy', e => {
+    if (e.defaultPrevented || !e.clipboardData) return;
+    const range = selected();
+    if (!range) return;
+    const text = excerpt(range);
+    if (!text) return;
+    e.clipboardData.setData('text/plain', text);
+    e.preventDefault();
+    dismiss();
+  });
+
+  let timer, notice, current;
+  function dismiss() {
+    clearTimeout(timer);
+    tools.hidden = true;
+    current = null;
+  }
+
+  function show() {
+    const range = selected();
+    if (!range || !range.toString().trim()) return;
+    const box = range.getBoundingClientRect();
+    const top = document.querySelector('.topbar').getBoundingClientRect().bottom + 8;
+    if (box.bottom < top || box.top > innerHeight) return;
+    current = range.cloneRange();
+    tools.hidden = false;
+    const x = (box.left + box.right - tools.offsetWidth) / 2;
+    const y = box.top - tools.offsetHeight - 10;
+    tools.style.left = Math.max(8, Math.min(x, innerWidth - tools.offsetWidth - 8)) + 'px';
+    tools.style.top = (y >= top ? y : Math.min(box.bottom + 10, innerHeight - tools.offsetHeight - 8)) + 'px';
+  }
+
+  tools.addEventListener('mousedown', e => e.preventDefault());
+  tools.addEventListener('click', async e => {
+    if (!current || !e.target.matches('button')) return;
+    const more = e.target === extra, text = excerpt(current, more);
+    const value = more ? context(current) + '\n\n' + text : text;
+    dismiss();
+    if (!text) return;
+    if (e.target === ask) {
+      const problem = libraryAsk.problem(getSelection().getRangeAt(0).startContainer);
+      getSelection().removeAllRanges();
+      libraryAsk.follows([{ path: site.reference, title: site.title, selection: text, problem }]);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      clearTimeout(notice);
+      status.textContent = more ? 'Copied with context' : 'Copied';
+      notice = setTimeout(() => { status.textContent = ''; }, 1600);
+    } catch {
+      window.prompt(e.target.textContent, value);
+    }
+  });
+  document.addEventListener('selectionchange', () => {
+    dismiss();
+    timer = setTimeout(show, 160);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') dismiss();
+    if (e.key === '?' && ask && !tools.hidden && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ask.click(); }
+    if (!tools.hidden && e.key === 'Tab' && !e.shiftKey && !tools.contains(document.activeElement)) {
+      e.preventDefault();
+      plain.focus({preventScroll: true});
+    }
+  });
+  tools.addEventListener('focusout', e => { if (!tools.contains(e.relatedTarget)) dismiss(); });
+  addEventListener('scroll', dismiss, true);
+  addEventListener('resize', dismiss);
+})();
+</script>

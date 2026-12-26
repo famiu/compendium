@@ -1,0 +1,33 @@
+/* The picker, which stands in for a select[data-picker] (picker.js). */
+select.has-picker { display: none; }
+.picker {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: .875rem; min-height: var(--control); max-width: 100%;
+  padding: .4375rem .75rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper); color: var(--ink);
+  font: 500 var(--fs-ui)/1.4 var(--f-ui); text-align: left;
+}
+.picker > span { min-width: 0; overflow-wrap: anywhere; }
+.picker:hover:not(:disabled), .picker[aria-expanded="true"] { background: color-mix(in oklch, var(--paper) 94%, var(--ink)); }
+.picker:disabled { color: var(--ink-3); cursor: default; }
+.picker svg, .picker-menu svg {
+  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.picker[aria-expanded="true"] svg { transform: rotate(180deg); }
+.picker-menu {
+  position: fixed; inset: auto; z-index: 1000; flex-direction: column; margin: 0; padding: .25rem; overflow: hidden;
+  border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--paper); color: var(--ink);
+  box-shadow: var(--shadow-pop); font: 400 var(--fs-ui)/1.4 var(--f-ui); text-align: left;
+}
+.picker-menu:not([hidden]) { display: flex; }
+.picker-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.picker-list [role="option"] {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: var(--control); padding: .5rem .75rem;
+  border-radius: var(--r); cursor: pointer; overflow-wrap: anywhere;
+}
+.picker-list [aria-selected="true"] { font-weight: 600; color: var(--accent); }
+.picker-list [aria-disabled="true"] { color: var(--ink-3); cursor: default; }
+.picker-list .is-at { background: var(--wash); }
+.picker-group, .picker-none { margin: 0; padding: .75rem .75rem .375rem; font-size: var(--fs-fine); font-weight: 600; color: var(--ink-3); }
+/* Its text is in line with the options', and the list is seen to be open without a ring around it. */
+.picker-menu .picker-find { flex: none; margin: 0 .5rem .25rem; padding: .5rem .25rem; border: 0; border-bottom: 1px solid var(--rule-strong); border-radius: 0; outline: 0; background: none; font-size: var(--fs-ui); }
+@media (forced-colors: active) { .picker-list .is-at { outline: 2px solid Highlight; outline-offset: -2px; } }
+@media print { .picker-menu { display: none !important; } }

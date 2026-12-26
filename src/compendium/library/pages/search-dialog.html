@@ -1,0 +1,226 @@
+<style>
+.find-dialog { width: min(46rem, calc(100vw - 2rem)); max-width: none; max-height: min(85dvh, 52rem); margin: 7dvh auto auto; overflow: hidden; }
+.find-dialog[open] { display: flex; flex-direction: column; }
+.find-dialog *, .find-dialog *::before { box-sizing: border-box; }
+.find-dialog .dialog-head { padding-bottom: .25rem; }
+.find-dialog input { flex: none; width: calc(100% - 2 * var(--pad)); margin: .25rem var(--pad) 1rem; font-size: var(--fs-h3); }
+.find-results a:focus-visible { outline-offset: -2px; }
+.find-said { margin: 0; padding: 0 var(--pad) .75rem; font-size: var(--fs-small); color: var(--ink-3); }
+.find-said:empty { display: none; }
+.find-results { min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.find-results:empty { display: none; }
+.find-results li { margin: 0; padding: 0; border-top: 1px solid var(--rule-soft); }
+.find-results li::before { content: none; }
+.find-results .find-part { padding: 1rem var(--pad) .5rem; font-size: var(--fs-small); font-weight: 600; color: var(--ink-2); }
+.find-results a { display: block; padding: .75rem var(--pad); color: inherit; text-decoration: none; }
+.find-results a:hover, .find-results a:focus-visible { background: var(--wash); }
+.find-results :is(b, span) { display: block; overflow-wrap: anywhere; }
+.find-results b { font-size: var(--fs-body); font-weight: 500; line-height: 1.4; color: var(--ink); }
+.find-where { margin-top: 2px; font-size: var(--fs-small); line-height: 1.4; color: var(--ink-3); }
+.find-text { margin-top: .25rem; font-size: var(--fs-small); color: var(--ink-2); }
+.find-results .find-all b { color: var(--accent); }
+@media (max-width: 680px) { .find-dialog { width: calc(100vw - 1rem); margin-top: .5rem; max-height: calc(100dvh - 1rem); } }
+@media print { .find-dialog { display: none !important; } }
+</style>
+<dialog class="dialog find-dialog" aria-labelledby="find-title">
+  <div class="dialog-head"><h2 id="find-title">Search</h2><button type="button" class="icon-btn find-close" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <input type="search" class="input" placeholder="Search" aria-label="Search" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="find-said" role="status"></p>
+  <ol class="find-results"></ol>
+</dialog>
+<script>
+// Search, opened by "/" or by a page's link to /search. It shows the passages the server
+// suggests for what is typed (search.py, suggestions) and, on a page with numbered
+// problems, the problem a number names; before anything is typed, the newest files. Enter opens the first; Back from a result opens
+// the search again as it was.
+(() => {
+  const dialog = document.querySelector('.find-dialog'), input = dialog.querySelector('input');
+  const said = dialog.querySelector('.find-said'), list = dialog.querySelector('.find-results');
+  const KEY = 'librarySearch';  // the query a result was opened from, in its page's history entry
+  let timer = 0, asked = null, shown = '', enter = false;
+
+  const link = () => document.querySelector('a[href="/search"]');
+  const pageField = () => document.querySelector('.search-form input[type="search"]');
+  const el = (tag, name, text) => {
+    const e = document.createElement(tag);
+    if (name) e.className = name;
+    if (text) e.textContent = text;
+    return e;
+  };
+
+  function entry(href, title, where, text) {
+    const li = el('li'), a = el('a');
+    a.href = href;
+    a.append(el('b', '', title));
+    if (where) a.append(el('span', 'find-where', where));
+    if (text) a.append(text);
+    li.append(a);
+    return li;
+  }
+
+  // A number, as 8, p8, #8 or Problem 8, names a problem of the document on this page.
+  function problem(query) {
+    const m = /^(?:problem\s*|p|#)?0*(\d{1,4})$/i.exec(query.trim());
+    const h = m && document.getElementById('p' + m[1]);
+    if (!h || !h.matches('section.problem > h3')) return null;
+    const title = h.cloneNode(true);
+    title.querySelectorAll('.h-num, .rmark, .rm-ref, annotation').forEach(x => x.remove());
+    const li = entry('#' + h.id, 'Go to problem ' + m[1], h.querySelector('.h-num') ? title.textContent.trim() : '');
+    li.firstChild.addEventListener('click', () => {
+      for (const s of [h.closest('section.problem'), h.closest('section.sec')]) if (s) s.classList.remove('hidden-by-filter');
+    });
+    return li;
+  }
+
+  function result(r) {
+    let text = null;
+    if (r.inside) text = el('span', 'find-text', 'Inside ' + r.inside.toLowerCase());
+    else if (r.snippet.length) {
+      text = el('span', 'find-text');
+      for (const [run, marked] of r.snippet) text.append(marked ? el('mark', '', run) : run);
+    }
+    return entry(r.url, r.title, r.where, text);
+  }
+
+  function show(query, found) {
+    const jump = problem(query), rows = jump ? [jump] : [], results = found ? found.results : [];
+    if (!query.trim() && results.length) rows.push(el('li', 'find-part', 'Recent'));
+    results.forEach((r, n) => {
+      if (r.partial && (!n || !results[n - 1].partial)) rows.push(el('li', 'find-part', 'Partial matches'));
+      rows.push(result(r));
+    });
+    if (found && found.total > results.length) {
+      const all = entry(found.more, 'All ' + found.total + ' results');
+      all.firstChild.className = 'find-all';
+      rows.push(all);
+    }
+    list.replaceChildren(...rows);
+    list.scrollTop = 0;
+    said.textContent = !found ? '' : results.length || jump
+      ? (found && found.total ? found.total + (found.total === 1 ? ' result' : ' results') : '') : query.trim() ? 'Nothing matches.' : '';
+  }
+
+  async function ask(query) {
+    const mine = asked = new AbortController();
+    let found;
+    try {
+      const reply = await fetch('/search?' + new URLSearchParams({ suggest: 1, q: query, from: location.pathname }), { signal: mine.signal });
+      if (!reply.ok) throw new Error(reply.status);
+      found = await reply.json();
+    } catch (e) {
+      if (mine !== asked) return;
+      show(query, null);
+      said.textContent = 'The search did not work. Try again.';
+      shown = '';
+      enter = false;
+      return;
+    }
+    if (mine !== asked) return;
+    shown = query;
+    show(query, found);
+    if (enter) { enter = false; open(); }
+  }
+
+  function typed(wait) {
+    const query = input.value;
+    clearTimeout(timer);
+    if (asked) asked.abort();
+    asked = null;
+    shown = '';
+    enter = false;
+    if (problem(query)) show(query, null);
+    timer = setTimeout(ask, wait, query);
+  }
+
+  function open() {
+    const first = list.querySelector('a');
+    if (first) first.click();
+  }
+
+  function start(query) {
+    if (dialog.open) return;
+    input.value = query || '';
+    list.replaceChildren();
+    said.textContent = '';
+    dialog.showModal();
+    input.focus();
+    if (query) input.select();
+    typed(0);
+  }
+
+  function remember(query) {
+    const now = history.state, state = now && typeof now === 'object' ? { ...now } : {};
+    if (query) state[KEY] = query; else if (KEY in state) delete state[KEY]; else return;
+    history.replaceState(state, '');
+  }
+
+  const plainClick = e => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+  function begin() {
+    const field = pageField();
+    if (field) { field.focus(); field.select(); } else start('');
+  }
+
+  input.addEventListener('input', () => typed(120));
+  input.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    // The problem is known at once; what the server finds, once it has answered for this query.
+    if (shown === input.value || problem(input.value)) open(); else if (input.value.trim()) enter = true;
+  });
+  dialog.addEventListener('keydown', e => {
+    e.stopPropagation();  // the page's own shortcuts stay out of it
+    if (e.isComposing) return;
+    if (e.key === 'Escape') { e.preventDefault(); remember(''); dialog.close(); }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const links = [...list.querySelectorAll('a')], at = links.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+    if (!links.length || (document.activeElement === input && e.key === 'ArrowUp')) return;
+    e.preventDefault();
+    if (at < 0) input.focus(); else if (at < links.length) links[at].focus();
+  });
+  dialog.addEventListener('click', e => {
+    if (e.target === dialog || e.target.closest('.find-close')) { remember(''); dialog.close(); return; }
+    if (!e.target.closest('.find-results a') || !plainClick(e)) return;
+    remember(input.value);
+    dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    clearTimeout(timer);
+    if (asked) asked.abort();
+    asked = null;
+    enter = false;
+  });
+
+  // Caught before the page's own handlers: "/" opens one search.
+  addEventListener('keydown', e => {
+    if (e.key !== '/' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!link() || document.querySelector('dialog[open], [popover]:popover-open')) return;
+    const at = e.target instanceof Element ? e.target : null;
+    if (at && (at.isContentEditable || at.closest('input, textarea, select, [role="textbox"], [role="combobox"]'))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) begin();
+  }, true);
+  document.addEventListener('click', e => {
+    const a = e.target instanceof Element && e.target.closest('a[href="/search"]');
+    if (!a || dialog.contains(a) || e.defaultPrevented || !plainClick(e)) return;
+    e.preventDefault();
+    begin();
+  });
+
+  const again = () => {
+    const query = history.state && typeof history.state === 'object' && history.state[KEY];
+    if (typeof query === 'string' && query) start(query);
+  };
+  addEventListener('popstate', again);
+  addEventListener('pageshow', e => {
+    const entry = performance.getEntriesByType('navigation')[0];
+    if (e.persisted || (entry && entry.type === 'back_forward')) again();
+  });
+  const hint = () => document.querySelectorAll('a[href="/search"]').forEach(a => {
+    a.setAttribute('aria-keyshortcuts', '/');
+    if (!a.title.includes('/')) a.title = 'Search (/)';
+  });
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', hint); else hint();
+})();
+</script>

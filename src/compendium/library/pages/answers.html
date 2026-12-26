@@ -1,0 +1,295 @@
+<style>
+/* In each problem or part that is answered in writing, a box for the student's own answer, and what their agent
+   says of it. */
+.an { margin: 1.25em 0 1em; font: 400 var(--fs-ui)/1.5 var(--f-ui); }
+.an [hidden] { display: none; }
+.an-field { border: 1px solid var(--rule-strong); border-radius: var(--r-l); }
+.an-field:is(:focus-within, .is-over) { border-color: var(--accent); }
+.an-field write-box { min-height: 1.75rem; max-height: 60dvh; padding: .75rem .875rem .25rem; font: 400 var(--fs-body)/1.75 var(--f-ui); }
+.an-field .write-keys { padding: 0 .5rem; }
+.an-photos { display: flex; flex-wrap: wrap; gap: .625rem; padding: .5rem .875rem .25rem; }
+.an-photos figure { position: relative; margin: 0; }
+.an-photos a { display: block; }
+.an-photos img { display: block; min-width: 3rem; height: 6.5rem; max-width: 12rem; object-fit: cover; border: 1px solid var(--rule); border-radius: var(--r); }
+.an-photos button { position: absolute; top: .25rem; right: .25rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); cursor: pointer; }
+.an-photos button:hover { color: var(--accent); }
+.an-photos button svg { width: 12px; height: 12px; }
+.an-foot { display: flex; align-items: center; gap: .125rem; min-height: 2.75rem; padding: .25rem .375rem .375rem; }
+.an-foot > span { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-3); font-size: var(--fs-small); text-overflow: ellipsis; }
+.an-foot > span:not(.is-problem) { white-space: nowrap; }
+.an-foot > span:not(:empty) { padding: 0 .25rem 0 .5rem; }
+.an-foot .icon-btn { flex: none; }
+.an-foot .icon-btn svg { width: 18px; height: 18px; }
+@media (max-width: 600px) {
+  .an-foot:has(> .is-problem) { flex-wrap: wrap; }
+  .an-foot > .is-problem { flex-basis: 100%; order: -1; padding-bottom: .25rem; }
+}
+/* What checks, to choose another, and the button that does it. */
+.an-go { display: flex; gap: .5rem; min-width: 0; margin-left: auto; }
+.an-go > :last-child { flex: none; }
+.an-foot > .an-again { margin-left: auto; }
+.an-with b { max-width: 14rem; }
+.an-said { margin-top: .75rem; padding: .875rem 1rem; border-left: 2px solid var(--accent); }
+.an-acts { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .75rem; }
+.an-acts svg { width: 16px; height: 16px; }
+.an-acts .an-clear { margin: 0 -.5rem 0 auto; padding: 0 .5rem; color: var(--ink-3); font-weight: 400; }
+.an-acts .an-clear:hover { background: color-mix(in oklch, var(--red) 10%, var(--paper)); color: var(--red); }
+@media print { .an { display: none; } }
+</style>
+<script>
+(() => {
+  // The answers of a document, by the id of the problem each is to (and of its part, as in traversal/order), are kept in the browser:
+  // text; photos, their names (photos.py); c and n, the conversation that checked it and the event it was asked at; by,
+  // the name of the model that did; and said, what came back.
+  const reader = JSON.parse(document.getElementById('reader-data').textContent), KEY = 'compendium.answers:v1:' + reader.dataset;
+  const page = { path: reader.reference, title: reader.title };
+  const all = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+  const svg = d => `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const PHOTOS = '/_library/ask/photos/', removed = new Map();  // photos and feedback that can be put back still, with what deletes each
+  addEventListener('pagehide', () => removed.forEach(forget => forget()));
+  let using = null, boxes = 0;  // using: what checks the answers, found once there is one to check
+  // Each box is put in as its place arrives (answer_place in document.py).
+  const arrive = records => {
+    for (const { addedNodes } of records) for (const n of addedNodes) if (n.matches?.('article .answer-place')) box(n);
+  };
+  function box(place) {
+    const words = place.closest('section.problem').querySelector('h3').cloneNode(true), problem = libraryAsk.problem(place), part = place.closest('.part')?.dataset, key = problem.id + (part ? '/' + part.id : '');
+    words.querySelectorAll('button').forEach(e => e.remove());
+    const under = words.textContent.replace(/\s+/g, ' ').trim();  // the heading as the page shows it
+    const number = `Problem ${problem.number}${part?.letter || ''}`, before = words.querySelector('.h-num');
+    if (before) before.replaceWith(number + ':'); else words.textContent = number;
+    const name = words.textContent.replace(/\s+/g, ' ').trim();
+    // In an exam the attempt keeps all its answers together, including the conversation of each mark.
+    const exam = place.closest('.exam');
+    let stage = exam ? 'wait' : 'practice', detach, marking, generation = 0;
+    let kept = { text: '', photos: [], ...(exam ? {} : all()[page.path]?.[key]) }, stop = null, adding = 0;
+    const keep = change => {
+      Object.assign(kept, change);
+      if (exam) {
+        box.dispatchEvent(new Event('written-change', { bubbles: true }));
+        return;
+      }
+      const now = all(), mine = now[page.path] ??= {};
+      if (kept.text || kept.photos.length || kept.said) mine[key] = kept; else delete mine[key];
+      try { localStorage.setItem(KEY, JSON.stringify(now)); } catch {}
+    };
+    const field = make('write-box', { placeholder: 'Your answer', value: kept.text });
+    field.setAttribute('aria-label', 'Your answer to ' + name);
+    const status = make('span'), button = make('button', { type: 'button', className: 'btn btn-small' }), pick = make('input', { type: 'file', accept: 'image/*,.pdf,.heic', multiple: true, hidden: true, onchange: () => { add([...pick.files]); pick.value = ''; } });
+    const attach = make('button', { type: 'button', className: 'icon-btn', title: 'Attach from your computer', innerHTML: svg('<path d="m13.2 7.4-5.3 5.3a3.3 3.3 0 0 1-4.7-4.7l5.6-5.6A2.2 2.2 0 0 1 12 5.5l-5.6 5.6a1.1 1.1 0 0 1-1.6-1.6l5.2-5.1"/>'), onclick: () => pick.click() });
+    attach.setAttribute('aria-label', attach.title);
+    const other = make('button', { type: 'button', className: 'ask-using an-with', id: 'an-with-' + ++boxes, hidden: true }), go = make('div', { className: 'an-go' }, button);
+    other.setAttribute('aria-expanded', 'false');
+    const photos = make('div', { className: 'an-photos' }), foot = make('div', { className: 'an-foot' }, attach, ...field.tools, status, go);
+    status.setAttribute('role', 'status');
+    const body = make('div', { className: 'ask-said' }), more = make('div', { className: 'an-acts' }, make('button', { type: 'button', className: 'btn btn-ask btn-small', onclick: () => libraryAsk.show(kept.c) }, document.querySelector('.ask-btn svg').cloneNode(true), 'Continue in Ask'),
+      make('button', { type: 'button', className: 'btn btn-quiet btn-small an-clear', title: 'The next check starts over', innerHTML: svg('<path d="M2.75 4.25h10.5M6.25 4.25v-1.5h3.5v1.5M4 4.25l.6 9h6.8l.6-9M6.75 7v3.75M9.25 7v3.75"/>') + 'Clear feedback', onclick: () => clear() }));
+    const said = make('div', { className: 'an-said', hidden: true }, body, more);
+    const holder = make('div', { className: 'an-field' }, field, photos, field.keys, foot, pick);
+    const box = make('div', { className: 'an' }, holder, said);
+    place.replaceWith(box);
+    const retry = make('button', { type: 'button', className: 'btn btn-small an-again', textContent: 'Try again', hidden: true });
+    if (exam) foot.append(retry);
+    const draw = (message = '') => {
+      if (exam) {
+        message ||= kept.error || '';
+        retry.hidden = stage !== 'done' || !kept.error;
+        foot.hidden = stage === 'done' && !message && !kept.pending;
+        attach.hidden = stage === 'done';
+        field.placeholder = stage === 'done' ? 'Not answered' : 'Your answer';
+        more.querySelector('.an-clear').hidden = stage !== 'practice';
+        for (const x of photos.querySelectorAll('button')) x.hidden = stage === 'done';
+      }
+      go.hidden = stage !== 'practice' || !field.value.trim() && !kept.photos.length && !stop;
+      if (go.hidden || stop) other.remove();
+      else if (!other.isConnected) {
+        go.prepend(other);
+        using ??= libraryAsk.chooser('answer', '.an-with');
+        using.show();
+      }
+      button.disabled = !!adding;
+      photos.hidden = !kept.photos.length;
+      button.textContent = stop ? 'Stop' : 'Check';
+      button.classList.toggle('btn-primary', !stop);
+      status.textContent = message || (adding ? 'Adding' : kept.pending ? 'Marking…' : stop ? 'Checking' + (kept.by ? ' with ' + kept.by : '') : '');
+      status.classList.toggle('is-problem', !!message);
+    };
+    const shown = () => {
+      photos.replaceChildren(...kept.photos.map((photo, i) => {
+        const x = make('button', { type: 'button', title: 'Remove', innerHTML: svg('<path d="m4 4 8 8M12 4l-8 8"/>'), onclick: () => remove(photo, i) });
+        x.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+        return make('figure', {}, make('a', { href: PHOTOS + photo, target: '_blank' }, make('img', { src: PHOTOS + photo, alt: 'Photo ' + (i + 1) + ' of your work' })), x);
+      }));
+      draw();
+    };
+    async function add(files) {
+      if (stage === 'done') return;
+      const current = generation;
+      adding++;
+      draw();
+      let problem = '';
+      for (const file of files) {
+        try {
+          const reply = await fetch('/_library/ask/photo', { method: 'POST', body: file }), data = await reply.json();
+          if (!reply.ok) throw new Error(data.error);
+          if (generation !== current || stage === 'done') break;
+          keep({ photos: [...kept.photos, ...data.photos] });
+          shown();
+        } catch (e) { problem = e instanceof TypeError ? 'Compendium isn’t responding.' : e.message; }
+      }
+      adding--;
+      draw(problem);
+      if (exam) keep({});
+    }
+    function remove(photo, i) {
+      const current = generation;
+      const forget = () => { removed.delete(photo); fetch('/_library/ask/forget', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photo }) }).catch(() => {}); };
+      const timer = setTimeout(forget, 11000);  // a little after it can be undone
+      removed.set(photo, forget);
+      keep({ photos: kept.photos.filter(p => p !== photo) });
+      shown();
+      offerUndo({ text: 'Photo removed', undo: () => { if (generation !== current || stage === 'done') return; clearTimeout(timer); removed.delete(photo); keep({ photos: kept.photos.toSpliced(i, 0, photo) }); shown(); } });
+    }
+
+    // The next check starts a conversation of its own. This one is deleted, unless it went on in Ask.
+    function clear() {
+      const current = generation;
+      const { c, n, by, said: text } = kept;
+      const forget = () => { removed.delete(c); if (libraryAsk.conversations().some(x => x.id === c && !x.listed)) fetch('/_library/ask/delete', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ c }) }).catch(() => {}); };
+      const timer = setTimeout(forget, 11000);
+      removed.set(c, forget);
+      keep({ c: null, n: null, by: '', said: '' });
+      said.hidden = true;
+      draw();
+      offerUndo({ text: 'Feedback cleared', undo: () => {
+        clearTimeout(timer);
+        if (current !== generation || kept.c) { forget(); return; }  // checked again meanwhile
+        removed.delete(c);
+        keep({ c, n, by, said: text });
+        said.hidden = false;
+        draw();
+      } });
+    }
+
+    function follow(grading = false) {
+      const current = generation;
+      body.replaceChildren();
+      more.hidden = true;
+      detach?.();
+      const close = detach = libraryAsk.into(body, kept.c, kept.n, (state, last, text) => {
+        if (generation !== current) return;
+        said.hidden = !text;
+        if (!last) { draw(); return; }
+        stop = null;
+        if (grading) {
+          marking = null;
+          keep(last.end === 'done' && Number.isFinite(last.score)
+            ? { said: text, score: last.score, pending: false }
+            : { c: null, pending: false, error: last.error || 'Marking stopped.' });
+        } else keep(last.end === 'done' ? { said: text } : { c: null });
+        more.hidden = !kept.said;
+        draw(last.error || '');
+      });
+      if (!grading) stop = () => { libraryAsk.stop(kept.c); };
+      addEventListener('pagehide', () => { close(); if (detach === close) marking = null; }, { once: true });
+      draw();
+    }
+    function question() {
+      const text = [`Check my answer to ${name}.`, field.value.trim(), kept.photos.length ? 'The photos show my work, in order.' : ''].filter(Boolean).join('\n\n'), about = [{ ...page, selection: under, problem }, ...kept.photos.map(p => ({ path: '.compendium/photos/' + p, title: 'Photo of your work' }))];
+      return { text, about };
+    }
+    async function check() {
+      if (stage !== 'practice') return;
+      if (stop) { stop(); return; }
+      const current = generation, { text, about } = question();
+      button.disabled = true;
+      const choice = await using.choice(), by = using.name(), chat = libraryAsk.conversations().find(c => c.id === kept.c && c.agent === choice?.agent);  // another agent starts its own
+      try {
+        const { c, n } = await libraryAsk.send(text, about, chat?.id, choice?.agent, { ...choice, aside: 'answer' });
+        if (current !== generation) return;
+        keep({ c, n, by, said: '' });
+        follow();
+      } catch (e) {  // without an agent, the panel has the question to copy and how to connect one
+        if (/Connect an agent/.test(e.message)) libraryAsk.about(about, { fill: text }); else draw(e.message);
+      }
+      button.disabled = false;
+    }
+    if (exam) box.exam = {
+      read: () => ({ ...kept }),
+      // Of an answer that is cleared for a new attempt. What went on in Ask stays, with its photos.
+      discard({ c, photos }) {
+        const chat = libraryAsk.conversations().find(x => x.id === c);
+        if (chat?.listed) return;
+        const tell = (what, about) => fetch('/_library/ask/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(about) }).catch(() => {});
+        if (chat) tell('delete', { c });
+        for (const photo of photos) tell('forget', { photo });
+      },
+      get busy() { return !!adding; },
+      mode(next) {
+        if (stage === next) return;
+        stage = next;
+        const locked = stage === 'up' || stage === 'done';
+        field.inert = locked;
+        if (locked) field.keys.hidden = true;
+        for (const tool of field.tools) tool.hidden = locked;
+        draw();
+      },
+      restore(value) {
+        if (JSON.stringify(kept) === JSON.stringify(value)) return;
+        const change = kept.c !== value.c || kept.attempt !== value.attempt;
+        if (change || !value.text && !value.photos.length) {
+          generation++;
+          detach?.();
+          marking = stop = null;
+        }
+        kept = { ...value };
+        if (field.value !== kept.text) field.value = kept.text;
+        shown();
+        said.hidden = !kept.said;
+        more.hidden = !kept.said;
+        if (kept.said) libraryAsk.render(body, kept.said);
+        else if (change && kept.c && !kept.attempt) follow();
+        else if (change && kept.c && kept.pending) { marking = true; follow(true); }
+      },
+      async mark(marks, choice, attempt) {
+        if (!choice || Number.isFinite(kept.score) || stage !== 'done') return;
+        retry.onclick = () => {
+          kept = { ...kept, error: '', retry: (kept.retry || 0) + 1 };
+          this.mark(marks, choice, attempt);
+        };
+        if (kept.error || marking) return;
+        marking = true;
+        if (kept.c) { follow(true); return; }
+        const current = generation, { text, about } = question();
+        const request = [attempt, key, kept.retry || 0].join(':');
+        keep({ attempt: request, pending: true });
+        draw();
+        try {
+          const { c, n } = await libraryAsk.send(text, about, null, choice.agent, { ...choice, aside: 'answer', marks, attempt: request });
+          if (current !== generation) return;
+          keep({ c, n });
+          follow(true);
+        } catch (e) {
+          if (current !== generation) return;
+          marking = null;
+          keep({ pending: false, error: e.message });
+          draw();
+        }
+      },
+    };
+    button.addEventListener('click', check);
+    field.addEventListener('input', () => { keep({ text: field.value }); draw(); });
+    field.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !go.hidden && !button.disabled && !stop) { e.preventDefault(); check(); } });
+    field.addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); add([...e.clipboardData.files]); } });
+    const over = e => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); holder.classList.toggle('is-over', e.type === 'dragover'); if (e.type === 'drop') add([...e.dataTransfer.files]); };
+    for (const kind of ['dragover', 'dragleave', 'drop']) holder.addEventListener(kind, over);
+    shown();
+    if (kept.said) { said.hidden = false; libraryAsk.render(body, kept.said); } else if (kept.c) follow();
+  }
+
+  const arriving = new MutationObserver(records => arrive(records));
+  arriving.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', () => { arrive(arriving.takeRecords()); arriving.disconnect(); });
+})();
+</script>

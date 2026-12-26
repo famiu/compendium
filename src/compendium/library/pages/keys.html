@@ -1,0 +1,51 @@
+<style>
+.keys-dialog { width: min(28rem, calc(100vw - 2rem)); }
+.keys-dialog h3 { margin: 1.25rem 0 .25rem; color: var(--ink-2); font: 600 var(--fs-small)/1.5 var(--f-ui); }
+.keys-dialog h3:first-child { margin-top: 0; }
+.keys-dialog dl { margin: 0; }
+.keys-dialog dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .4375rem 0; }
+.keys-dialog dl > div + div { border-top: 1px solid var(--rule-soft); }
+.keys-dialog dd { display: flex; flex: none; gap: .25rem; margin: 0; }
+.keys-dialog kbd { min-width: 1.5rem; box-sizing: border-box; padding: 0 .375rem; border: 1px solid var(--rule-strong); border-radius: var(--r); color: var(--ink); font: 500 .8125rem/1.375rem var(--f-ui); text-align: center; }
+</style>
+<dialog class="dialog keys-dialog" aria-labelledby="keys-title">
+  <div class="dialog-head"><h2 id="keys-title">Keyboard shortcuts</h2><button type="button" class="icon-btn" title="Close  Esc" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div>
+  <div class="dialog-body"></div>
+</dialog>
+<script>
+// The shortcuts of the page, opened with Ctrl+/ or from the menu. A group is listed
+// where the page has what it names. An MCQ bank lists its own in its Help.
+document.addEventListener('DOMContentLoaded', () => {
+  const $ = s => document.querySelector(s);
+  if ($('#bank-data')) return;
+  const dialog = $('.keys-dialog'), CTRL = /Mac|iP/.test(navigator.platform) ? '\u2318' : 'Ctrl';
+  const make = (tag, props, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+  const keys = list => list.map(k => make('kbd', { textContent: k }));
+  const groups = () => [
+    ['Any page', true, [['Search', '/'], [$('article.doc') ? 'Ask, about the selected text if there is any' : 'Ask', '?'], ['Undo, while the page offers it', CTRL, 'Z'], ['Keyboard shortcuts', CTRL, '/'], ['Close what is open', 'Esc']]],
+    ['This page', $('article.doc'), [...($('#toc a') ? [['Show or hide the contents', '[']] : []),
+      ...(document.body.classList.contains('has-related') ? [['Show or hide related material', ']']] : [])]],
+    ['Places to check, once one is open', $('article.doc :is(.rmark, .rm-code)'), [['Save and resolve', CTRL, 'Enter'], ['Previous or next mark', 'Alt', '\u2191', '\u2193']]],
+    ['Your answers', $('.an'), [['Check the answer', CTRL, 'Enter']]],
+    ['Writing an answer or a question', true, [['Formula', 'Alt', '='], ['Formula, as you type', '$$'], ['Code, as you type', '```']]],
+    ['Ask', true, [['Send', 'Enter'], ['New line', 'Shift', 'Enter'], ['Pick an answer to the agent\u2019s question', 'Alt', '1\u20139']]],
+  ];
+  function open() {
+    dialog.querySelector('.dialog-body').replaceChildren(...groups().filter(([, there, rows]) => there && rows.length).flatMap(([name, , rows]) => [
+      make('h3', { textContent: name }), make('dl', {}, ...rows.map(([what, ...on]) => make('div', {}, make('dt', { textContent: what }), make('dd', {}, ...keys(on)))))]));
+    dialog.showModal();
+  }
+  dialog.addEventListener('click', e => { if (e.target === dialog || e.target.closest('.dialog-head button')) dialog.close(); });
+  dialog.addEventListener('keydown', e => e.stopPropagation());  // the page's own shortcuts stay out of it
+  // Caught first: a text field and the Ask panel keep other keys to themselves.
+  addEventListener('keydown', e => {
+    if (e.key !== '/' || !(e.ctrlKey || e.metaKey) || e.altKey || $('dialog[open]')) return;
+    e.preventDefault();
+    if (!e.repeat) open();
+  }, true);
+  const entry = $('.site-menu [data-keys]');
+  entry.hidden = false;
+  entry.querySelector('kbd').textContent = CTRL + ' /';
+  entry.addEventListener('click', open);
+});
+</script>

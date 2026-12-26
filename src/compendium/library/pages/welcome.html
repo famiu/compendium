@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to Compendium</title>
+{{ICON}}
+<script>
+try {
+  const t = localStorage.getItem('compendium.theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
+<style>{{FONTS_CSS}}
+@font-face { font-family: "Reenie Beanie"; src: url("{{HAND}}") format("woff2"); }</style>
+<style>
+{{TOKENS_CSS}}
+{{CONTROLS_CSS}}
+{{LIBRARY_CSS}}
+/* The first page of setup: a page of class notes, whose pen also underlines the name. The notes stand at the sides,
+   where a narrow window has no room for them or for the page's lines. */
+.first-page { --pen: color-mix(in oklch, var(--ink) 34%, var(--paper)); position: relative; display: grid; place-items: center; box-sizing: border-box; width: 100%; min-height: 100dvh; padding: 1.5rem; overflow: hidden; isolation: isolate; text-align: center; }
+.first-page > div { display: flex; flex-direction: column; align-items: center; }
+.mark-large { width: 6.5rem; height: 6.5rem; margin-bottom: 1.75rem; overflow: visible; }
+.mark-large path:first-child { fill: none; stroke: var(--ink); stroke-width: 10; }
+.mark-large path:last-child { fill: var(--accent); }
+.first-page h1 { font-size: var(--fs-h1); line-height: 1.15; }
+.first-page h1 > span { display: inline-block; position: relative; color: inherit; font: inherit; }
+.pen-line { position: absolute; top: calc(100% - .125rem); left: 0; width: 100%; overflow: visible; }
+.pen-line path, .notes path { fill: none; stroke: var(--accent); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+/* What Compendium is stands with its name, and what comes next with the button. */
+.first-page .what { max-width: 35rem; margin-top: 2.25rem; color: var(--ink-2); font-size: 1.25rem; line-height: 1.5; text-wrap: balance; }
+.first-page .then { margin-top: 2.75rem; color: var(--ink-3); }
+.first-page .btn { height: 2.75rem; margin-top: 1.125rem; padding: 0 1.5rem; font-size: 1rem; }
+.notes { position: absolute; top: 0; z-index: -1; height: 100%; aspect-ratio: 380 / 800; pointer-events: none; }
+.notes-left { right: calc(50% + 17rem); }
+.notes-right { left: calc(50% + 17rem); }
+.notes path { stroke: var(--pen); }
+.notes text { fill: var(--pen); stroke: var(--pen); stroke-width: .5; font-family: "Reenie Beanie", cursive; }
+.notes .mark { --pen: color-mix(in oklch, var(--accent) 62%, var(--paper)); }
+@media (min-width: 1151px) {
+  .first-page { min-height: max(100dvh, 36rem); }
+  .first-page::before { content: ""; position: absolute; inset: 0; z-index: -2; background: linear-gradient(transparent calc(100% - 1px), var(--rule) 0) 0 0 / 100% 2.5rem; mask-image: radial-gradient(ellipse 24rem 20rem, transparent 60%, #000 140%); }
+}
+@media (min-width: 1500px) { .notes-left { right: calc(50% + 21rem); } .notes-right { left: calc(50% + 21rem); } }
+@media (max-width: 1150px) {
+  .notes { display: none; }
+  .mark-large { width: 6rem; height: 6rem; }
+  .first-page .what { margin-top: 2rem; font-size: 1.125rem; }
+  .first-page .then { margin-top: 2.25rem; }
+}
+/* The mark is drawn and its bookmark put in, the text comes up, and the pen writes: --at is when each stroke begins and
+   --for how long it takes. */
+@media (prefers-reduced-motion: no-preference) {
+  .mark-large path:first-child { stroke-dasharray: 1; animation: stroke .8s cubic-bezier(.6, 0, .2, 1) both; }
+  .mark-large path:last-child { animation: put-in .55s .6s cubic-bezier(.2, 1.3, .4, 1) both; }
+  .first-page > div > :not(svg) { animation: come-up .5s var(--at) ease-out both; }
+  .first-page h1 { --at: .75s; }
+  .first-page .what { --at: .9s; }
+  .first-page .then { --at: 1.05s; }
+  .first-page .btn { --at: 1.2s; }
+  .pen-line path, .notes path { stroke-dasharray: 1 1.1; animation: stroke var(--for) var(--at) ease-in-out both; }
+  .notes text { animation: write var(--for) var(--at) linear both; }
+}
+@keyframes stroke { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+@keyframes put-in { from { opacity: 0; transform: translateX(16px); } }
+@keyframes come-up { from { opacity: 0; transform: translateY(.75rem); } }
+@keyframes write { from { clip-path: inset(-20% 100% -20% 0) fill-box; } to { clip-path: inset(-20% -5% -20% 0) fill-box; } }
+</style>
+</head>
+<body>
+<main class="first-page">
+<svg class="notes notes-left" viewBox="0 0 380 800" aria-hidden="true">
+<text x="44" y="104" font-size="50" transform="rotate(-2 44 104)" style="--at:0.35s;--for:0.46s">k = A e<tspan dy="-16" font-size="34">-Ea/RT</tspan></text>
+<text class="mark" x="112" y="182" font-size="46" transform="rotate(-3 112 182)" style="--at:0.93s;--for:0.42s">USE KELVIN!!</text>
+<path class="mark" pathLength="1" style="--at:1.47s;--for:0.60s" d="M139.7 137.7Q188.1 131.2 214.4 131.2Q240.8 131.1 265.3 133.8Q289.7 136.6 309.1 141.6Q328.5 146.6 339.3 153.1Q350.1 159.7 350.8 167.9Q351.5 176.2 340.9 182.7Q330.3 189.1 311.5 195.2Q292.6 201.4 267.1 203.7Q241.7 206.1 214.5 205.6Q187.4 205.2 162 202.3Q136.6 199.4 116.8 193.5Q97.1 187.6 87.6 180.9Q78.1 174.3 79.3 166.1Q80.5 157.9 93.2 150.5Q105.8 143.1 126.9 137.4Q148.1 131.8 174.5 129.3Q201 126.9 230.1 127.7L259.3 128.5"/>
+<path pathLength="1" style="--at:2.07s;--for:0.70s" d="M106.9 327.6Q139.5 315.4 157.7 315.2Q176 315 192.3 319.6Q208.6 324.2 222 333.9Q235.4 343.6 242.9 355.7Q250.4 367.7 250.9 381.5Q251.3 395.2 243.8 408.8Q236.3 422.4 223 432.1Q209.6 441.8 192.3 447.3Q175 452.9 157.1 452.6Q139.2 452.3 122.2 446.2Q105.2 440.2 92.1 430Q79.1 419.8 72.4 406Q65.8 392.3 67 378.1Q68.1 364 76 350.5Q83.9 336.9 97.8 327.1L111.7 317.3"/>
+<path pathLength="1" style="--at:2.77s;--for:0.40s" d="M155.1 368.7Q166 363 171.4 363.1Q176.8 363.3 181.9 364.8Q187.1 366.4 191.5 369.5Q195.9 372.7 198.2 378Q200.4 383.4 200.6 388Q200.7 392.7 198.7 398.1Q196.7 403.6 192.1 406.8Q187.6 410.1 182.4 412.5Q177.3 415 171.5 414.9Q165.7 414.8 159.6 412.2Q153.4 409.6 149.3 406.2Q145.2 402.7 143.7 396.9Q142.1 391.1 141.7 385.8Q141.2 380.5 143.9 375.8Q146.7 371.1 151.7 367.2Q156.7 363.3 162.1 361.7L167.5 360.1"/>
+<path pathLength="1" style="--at:3.17s;--for:0.20s" d="M167.2 382.7Q171.1 381.8 172.2 381.6Q173.4 381.5 175 381.4Q176.6 381.3 178 383Q179.4 384.6 180 385.9Q180.6 387.2 180.1 388.2Q179.6 389.2 178.8 390.7Q177.9 392.3 176.7 392.7Q175.5 393.1 174.1 393.7Q172.8 394.4 171.3 394.2Q169.8 394.1 168 393.6Q166.2 393.2 165.2 392.3Q164.1 391.5 163.5 390.6Q162.8 389.8 163.5 387.6Q164.2 385.4 164.5 384.3Q164.9 383.2 166.2 381.9Q167.6 380.7 169.7 381.1Q171.8 381.5 173 381.1L174.3 380.7"/>
+<path pathLength="1" style="--at:3.37s;--for:0.30s" d="M102.7 350.7Q117.5 341.2 115.3 350.1Q113.1 358.9 120.8 356.2Q128.5 353.4 125.3 361.2L122.1 368.9"/>
+<path pathLength="1" style="--at:3.67s;--for:0.30s" d="M110.1 410.5Q124.1 405.5 122.6 415.1Q121.2 424.6 129.2 419.1L137.2 413.6"/>
+<path pathLength="1" style="--at:3.97s;--for:0.25s" d="M198.9 376.9Q238.1 352.9 257.8 344L277.5 335.1"/>
+<text x="270" y="330" font-size="36" transform="rotate(-2 270 330)" style="--at:4.21s;--for:0.25s">nucleus</text>
+<text x="48" y="560" font-size="44" transform="rotate(-1 48 560)" style="--at:4.58s;--for:0.46s">mean ≠ median</text>
+<path class="mark" pathLength="1" style="--at:5.16s;--for:0.30s" d="M51 575.6Q121.1 571 161.1 572.9Q201 574.8 226.1 571.4L251.1 568.1"/>
+<text x="66" y="622" font-size="36" transform="rotate(-1 66 622)" style="--at:5.46s;--for:0.35s">(outliers)</text>
+<text x="84" y="730" font-size="42" transform="rotate(-3 84 730)" style="--at:5.92s;--for:0.49s">Bastille: 1789</text>
+</svg>
+<svg class="notes notes-right" viewBox="0 0 380 800" aria-hidden="true">
+<path pathLength="1" style="--at:0.60s;--for:0.30s" d="M95.5 64.5Q92.5 149.3 94.9 203L97.2 256.6"/>
+<path pathLength="1" style="--at:0.90s;--for:0.30s" d="M91.5 249.8Q201.4 255.6 259.4 252.6L317.5 249.6"/>
+<path pathLength="1" style="--at:1.20s;--for:0.40s" d="M109.1 83.1Q121.9 85.5 129 88.8Q136.1 92.1 142.9 94.3Q149.7 96.5 155.8 100.5Q161.9 104.4 167.4 108Q173 111.6 180.7 116.1Q188.5 120.6 194.6 124.7Q200.8 128.9 206.3 134.3Q211.8 139.8 218.5 145.2Q225.2 150.5 232.6 155.4Q240.1 160.4 245.6 167.2Q251.1 174 258.1 178.9Q265 183.8 270.5 190.2Q275.9 196.6 283.6 204.3L291.3 212.1"/>
+<path pathLength="1" style="--at:1.60s;--for:0.40s" d="M108.9 239Q124.4 235.8 129.8 233.1Q135.2 230.5 141.3 226.4Q147.4 222.4 155.2 219.6Q162.9 216.8 168.7 212.9Q174.4 209.1 180.7 204.2Q186.9 199.3 194 193.1Q201 186.9 206.6 181.4Q212.1 176 218.5 170.5Q224.9 165.1 231.3 158.5Q237.8 152 244 146.2Q250.2 140.4 257 132.8Q263.8 125.1 270.6 118.7Q277.4 112.2 283.6 104.7L289.7 97.3"/>
+<text x="302" y="212" font-size="36" style="--at:2.00s;--for:0.04s">D</text>
+<text x="300" y="102" font-size="36" style="--at:2.16s;--for:0.04s">S</text>
+<path pathLength="1" style="--at:2.31s;--for:0.25s" d="M233 162.1Q231.1 204.5 231.9 226.7L232.8 249"/>
+<text x="222" y="290" font-size="34" style="--at:2.56s;--for:0.07s">Q*</text>
+<text x="60" y="84" font-size="34" style="--at:2.75s;--for:0.04s">P</text>
+<text x="44" y="392" font-size="38" transform="rotate(-2 44 392)" style="--at:2.91s;--for:0.74s">why does Hamlet wait?</text>
+<text x="130" y="434" font-size="34" transform="rotate(-2 130 434)" style="--at:3.76s;--for:0.25s">(Act 3)</text>
+<path pathLength="1" style="--at:4.13s;--for:0.30s" d="M38.4 561Q199 557.9 274.8 559L350.7 560.2"/>
+<path pathLength="1" style="--at:4.43s;--for:0.80s" d="M49.8 560Q60.8 539.9 66 531.9Q71.1 523.9 76.5 520Q82 516.1 87.7 517.5Q93.4 518.9 98.7 525Q103.9 531.1 109.5 540.3Q115.1 549.4 120.3 560Q125.5 570.5 130.8 580Q136.2 589.4 141.5 595.3Q146.9 601.2 152.3 602.7Q157.7 604.2 163.2 600.4Q168.7 596.7 174.2 588.4Q179.8 580.2 184.9 570.3Q190.1 560.5 195.6 549.8Q201.2 539.1 206.1 531.4Q211.1 523.7 216.4 519.9Q221.8 516 227.2 517.5Q232.6 519.1 238.4 525.2Q244.2 531.3 249.2 540.5Q254.2 549.7 259.9 559.9Q265.6 570.1 271.1 579.9Q276.6 589.7 281.6 595.7Q286.6 601.7 292.1 602.7Q297.6 603.7 303.3 600.1Q309 596.6 313.9 588.5Q318.8 580.4 324.4 570.1L330 559.8"/>
+<text x="206" y="640" font-size="38" transform="rotate(-1 206 640)" style="--at:5.23s;--for:0.25s">T = 1/f</text>
+<text class="mark" x="104" y="738" font-size="48" transform="rotate(-3 104 738)" style="--at:5.59s;--for:0.46s">quiz Friday!!</text>
+<path class="mark" pathLength="1" style="--at:6.17s;--for:0.25s" d="M103 753.4Q180.7 746.5 235.4 745.1L290.2 743.8"/>
+<path class="mark" pathLength="1" style="--at:6.42s;--for:0.20s" d="M106.5 761.5Q190.4 756 234.5 754.8L278.6 753.6"/>
+</svg>
+<div>
+<svg class="mark-large" viewBox="5 5 54 54" aria-hidden="true"><path pathLength="1" d="M53 11H31a21 21 0 0 0 0 42h22"/><path d="M59 21H31a11 11 0 0 0 0 22h28l-8-11Z"/></svg>
+<h1><span>Welcome to</span> <span>Compendium<svg class="pen-line" viewBox="0 0 220 24" aria-hidden="true"><path pathLength="1" style="--at:1.30s;--for:0.35s" d="M4.3 12.6Q59.5 6.7 94.5 6.5Q129.4 6.3 171.6 7.9L213.7 9.6"/><path pathLength="1" style="--at:1.65s;--for:0.30s" d="M205.9 17.5Q140.4 12.7 110 13.6Q79.6 14.5 54.8 16.9L30.1 19.2"/></svg></span></h1>
+<p class="what">Keep everything for your courses in one place, and study with an AI agent that knows them.</p>
+<p class="then">First, let’s {{FIRST}}.</p>
+<a class="btn btn-primary" href="{{NEXT}}">Get started</a>
+</div>
+</main>
+</body>
+</html>

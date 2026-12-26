@@ -1,0 +1,226 @@
+body[data-screen="session"] #root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+body[data-screen="session"] .session {
+  flex: 1 1 auto;
+  width: 100%;
+}
+@media (max-width: 1000px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .col-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0 40px;
+  }
+  .result-top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "side"
+      "actions";
+    margin-bottom: 0;
+  }
+  .result-top > .result-actions {
+    margin-bottom: 40px;
+  }
+}
+@media (max-width: 760px) {
+  .dialog-wide .builder {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+@media (max-width: 680px) {
+  .study-list {
+    --out: 0.5rem;
+  }
+  .sheet-legend {
+    gap: 2px 0;
+  }
+  .legend-item {
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .study-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 1rem;
+  }
+  .study-name {
+    grid-column: 1;
+  }
+  .study-text {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .study-count {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+  .section-row,
+  .section-row:not(:has(.check)) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.375rem 1rem;
+  }
+  .section-row:not(:has(.check)) .section-name {
+    grid-column: 1 / span 2;
+  }
+  .section-meter {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .section-count {
+    grid-column: 2;
+    grid-row: 3;
+    flex-direction: row;
+    gap: 10px;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .section-row > .btn {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+  }
+  .size-pick > span {
+    display: none;
+  }
+  .session-bar-in {
+    gap: 0.5rem;
+  }
+  .bar-tools {
+    margin-right: 0;
+  }
+  .bar-exit span {
+    display: none;
+  }
+  .bar-exit {
+    padding: 0 8px;
+  }
+  .bar-note {
+    display: none;
+  }
+  .bar-finish {
+    margin-left: 2px;
+  }
+  .session {
+    padding-block: var(--page-top) 2.5rem;
+  }
+  .context {
+    margin-top: 1.125rem;
+  }
+  .stem {
+    font-size: calc(19px * var(--reading));
+    margin: 16px 0 20px;
+  }
+  .options {
+    gap: 10px;
+  }
+  .feedback {
+    margin-top: 1.375rem;
+  }
+  .opt {
+    padding: 0.75rem var(--pad);
+    gap: 0.25rem 0.75rem;
+    --size: calc(16.5px * var(--reading));
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .opt-said {
+    grid-column: 2;
+  }
+  .action-bar-in {
+    padding-block: 0.625rem calc(0.625rem + env(safe-area-inset-bottom));
+  }
+  .action-bar .btn {
+    padding: 0 0.75rem;
+  }
+  .action-bar-actions > .btn-quiet:first-child {
+    margin-left: -0.75rem;
+  }
+  /* In an exam the way on goes below what there is to do with the answer. */
+  .action-bar-actions.is-exam {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .is-exam > .grow {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .is-exam > :is(:first-child, .btn-primary) {
+    order: 2;
+  }
+  .is-exam > .btn-primary {
+    margin-left: auto;
+  }
+  .hide-narrow {
+    display: none;
+  }
+  .q-item > summary {
+    gap: 0.75rem;
+    padding-block: 1rem;
+  }
+  .q-item-body {
+    padding-left: 0;
+  }
+  .browse-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* On a phone the filters would cover too much of the list to stay in view. */
+  .browse-bar {
+    position: static;
+  }
+  .builder-sections {
+    max-height: 210px;
+    padding: 4px 12px 8px;
+  }
+  .check-row {
+    gap: 10px;
+    padding: 6px 0;
+  }
+  .submit-group {
+    margin-top: 16px;
+  }
+  .help h3,
+  .dialog-body h3 {
+    margin: 20px 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .tools,
+  .session-bar,
+  .action-bar,
+  #toasts,
+  .result-actions,
+  .browse-controls,
+  .segmented,
+  .btn,
+  .tb-btn,
+  .icon-btn {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .q-item {
+    break-inside: avoid;
+  }
+  .browse-bar {
+    position: static;
+  }
+}

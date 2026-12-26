@@ -1,0 +1,64 @@
+/* The questions of a document (questions.py): problems that share something, the parts of one, and choices. */
+.problem-set { margin-block: 2em 1.75em; }
+.problem-set + .problem-set, section.problem + .problem-set { padding-top: 1.75em; }
+.problem-set + section.problem, .problem-set + .problem-set, section.problem + .problem-set { border-top: 1px solid var(--rule); }
+.problem-set > .set-range { margin: 0 0 .5em; color: var(--ink-2); font: 600 var(--fs-ui)/1.4 var(--f-ui); }
+.problem-set > .set-title { margin: 0 0 .65em; font: 600 1.2em/1.3 var(--f-read); letter-spacing: -.022em; }
+.problem-set:not(:has(> section.problem:not(.hidden-by-filter))) { display: none; }
+.part { position: relative; margin: 1.5em 0 0; padding-left: 1.75em; }
+.part-letter { position: absolute; left: 0; font-weight: 600; }
+.part-marks { float: right; margin: 0 0 0 .75rem; color: var(--ink-3); font: 500 var(--fs-small)/calc(1.7 * var(--size)) var(--f-ui); }
+.part > .part-marks + p, .part > .part-letter + p { margin-top: 0; }
+
+section.problem:has(> .mcq) { --problem-pad: 1.15em; }
+section.problem:not(.is-untitled):has(> :is(.mcq, .part)) { padding-left: 1.75em; }
+.problem:has(> :is(.mcq, .part)) > h3 .h-num { position: absolute; margin-left: -1.46em; }
+section.problem + section.problem:has(> .mcq) { margin-top: var(--problem-pad); }
+.problem > p:has(+ .mcq), .part > p:has(+ .mcq) { margin-bottom: 0; }
+.mcq { margin: .5rem 0 1rem; font-family: var(--f-ui); clear: right; container-type: inline-size; }
+.mcq .mcq-choices { display: grid; width: fit-content; max-width: 100%; grid-template-columns: minmax(0, 1fr); gap: .125rem .25rem; margin: 0; padding: 0; list-style: none; }
+.mcq-choices[data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mcq-choices[data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mcq .mcq-choice { margin: 0; padding: 0; border-radius: var(--r); }
+.mcq-choice label { display: flex; align-items: baseline; gap: .5rem; padding: .4375rem .625rem; border-radius: var(--r); }
+.mcq-choice label:has(input:enabled) { cursor: pointer; }
+.mcq-choice label:has(input:enabled):hover { background: var(--wash); }
+.mcq-choice input { flex: none; align-self: flex-start; width: 1rem; height: 1rem; margin: calc((1.5 * var(--fs-body) - 1rem) / 2) 0 0; accent-color: var(--accent-fill); }
+.mcq-choice label, .mcq-why { font-size: var(--fs-body); line-height: 1.5; }
+.mcq-letter { flex: none; width: 1rem; color: var(--ink-3); font-size: var(--fs-small); font-weight: 500; }
+.mcq-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mcq-choice label:has(:focus-visible) { outline: 2px solid var(--accent-fill); }
+.mcq-choice pre.code { --code-pad: 0rem; background: none; margin-block: .5rem 0; padding-bottom: 0; }
+.mcq-text > :first-child, .mcq-why > :first-child { margin-top: 0; }
+.mcq-text > :last-child, .mcq-why > :last-child { margin-bottom: 0; }
+.mcq-choice:has(input:checked) { background: var(--accent-soft); }
+.mcq .mcq-choice.is-right { background: var(--green-soft); }
+.mcq .mcq-choice.is-wrong { background: var(--red-soft); }
+.is-right > label .mcq-letter { color: var(--green); }
+.is-wrong > label .mcq-letter { color: var(--red); }
+@media screen and (forced-colors: none) {
+  .mcq.is-checked input { appearance: none; border: 1px solid var(--rule-strong); border-radius: 50%; }
+  .mcq.is-checked input:checked { border: .3125rem solid var(--green); }
+  .mcq.is-checked .is-wrong input:checked { border-color: var(--red); }
+}
+.mcq-why { padding: 0 .625rem .5rem 3.625rem; color: var(--ink-2); font-size: var(--fs-ui); line-height: 1.6; }
+.mcq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; margin-top: .625rem; }
+.mcq [hidden] { display: none; }
+.mcq-said { font-size: var(--fs-ui); font-weight: 600; }
+.mcq.is-checked .mcq-said { color: var(--red); }
+.mcq.is-correct .mcq-said { color: var(--green); }
+/* A numeric answer in a part or set sits on the page like the other answers. */
+:is(.part, .problem-set) .numeric { width: fit-content; max-width: 100%; margin: .75rem 0 1rem; padding: 0; border: 0; background: none; }
+:is(.part, .problem-set) .numeric::before { display: none; }
+:is(.part, .problem-set) .check-row { grid-template-columns: minmax(0, auto) 7rem; }
+:is(.part, .problem-set) .check-actions { margin-top: .625rem; }
+@container (max-width: 36rem) {
+  .mcq-choices[data-columns="2"] { grid-template-columns: minmax(0, 1fr); }
+  .mcq-choices[data-columns="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media print {
+  .mcq { break-inside: avoid; }
+  .mcq-foot, .mcq-why { display: none !important; }
+  .mcq .mcq-choice { background: none !important; }
+  .mcq-choice input { appearance: none; border: 1px solid #000; border-radius: 50%; }
+}

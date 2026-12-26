@@ -1,0 +1,28 @@
+name: Something doesn't work
+description: Setup failed, a result is wrong, or something broke
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Your agent can fill this in for you: ask it to "write a Compendium problem report".
+        **This page is public.** Leave out your name, your ID, your grades and your course's files.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include what you asked your agent for, and any error message.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Which agent and model?
+      placeholder: Claude Code with Sonnet
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Health check
+      description: What `compendium doctor` prints in your compendium. It shows your version and system. Leave it empty if Compendium isn't installed.
+      render: text

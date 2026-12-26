@@ -1,0 +1,147 @@
+/* What the pages that hold a form share: Settings, a semester and setup. A form is a panel of
+   fields, two to a row, and under it what to do with it. */
+.narrow { max-width: 44rem; margin: 0 auto; }
+.narrow .head { margin-bottom: 1.25rem; }
+.lead { max-width: 34rem; margin-top: .5rem; color: var(--ink-2); text-wrap: pretty; }
+.panel { --in: 1.25rem; padding: 1.25rem var(--in); border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--panel); }
+.panel + .panel { margin-top: 1rem; }
+.panel h2 { margin-bottom: .5rem; font-size: var(--fs-ui); font-weight: 600; }
+.panel > p { color: var(--ink-2); font-size: var(--fs-ui); }
+.form-foot { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }
+.form-foot .btn-back { margin-right: auto; padding: 0; }
+
+/* ---------- fields ---------- */
+.fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+.field { grid-column: span 3; min-width: 0; margin: 0; padding: 0; border: 0; }
+.field.is-long { grid-column: span 4; }
+.field.is-short { grid-column: span 2; }
+.field.is-whole { grid-column: 1 / -1; }
+.field > :is(span, legend) { display: block; margin-bottom: .375rem; padding: 0; color: var(--ink-2); font-size: var(--fs-small); font-weight: 500; }
+.field > :is(span, legend) i { color: var(--ink-3); font-style: normal; font-weight: 400; }
+.field > small { display: block; margin-top: .375rem; color: var(--ink-3); font-size: var(--fs-fine); }
+.field > :is(.input, .picker) { width: 100%; font-size: var(--fs-ui); font-weight: 400; }
+.picker .is-none { color: var(--ink-3); }
+/* What is wrong with a field (forms.js). */
+.is-wrong:is(.input, .picker) { border-color: var(--red); }
+.is-wrong:is(.input, .picker):focus { outline-color: var(--red); }
+.days.is-wrong button { color: var(--red); }
+.wrong { margin: .375rem 0 0; color: var(--red); font: 400 var(--fs-fine)/1.5 var(--f-ui); }
+.course .wrong { margin: 0 0 .5rem; }
+.field:has(> .wrong) > small { display: none; }
+/* A choice of a few, side by side. */
+.seg { display: flex; padding: 3px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--paper); }
+.seg > * { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: .375rem; height: 2rem; margin: 0; padding: 0 .375rem; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-2); font: 500 var(--fs-small)/1 var(--f-ui); white-space: nowrap; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg > :hover { color: var(--ink); }
+.seg > :is(:has(:checked), [aria-pressed="true"]) { background: var(--fill); color: var(--ink); }
+.seg > :has(:focus-visible) { outline: 2px solid var(--accent); }
+.seg + .input { margin-top: .5rem; }
+
+/* ---------- choosing a day (forms.js) ---------- */
+input.has-day { display: none; }
+.day-menu { position: fixed; inset: auto; z-index: 1000; width: 17rem; margin: 0; padding: .625rem; border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-pop); font: 400 var(--fs-small)/1.4 var(--f-ui); }
+.day-month { display: flex; align-items: center; justify-content: space-between; padding: 0 0 .375rem .5rem; }
+.day-month b { font-weight: 600; }
+.day-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-variant-numeric: tabular-nums; }
+.day-grid > * { display: grid; place-items: center; height: 2rem; margin: 0; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: var(--ink); font: inherit; font-style: normal; }
+.day-grid > i { color: var(--ink-3); }
+.day-grid button { cursor: pointer; }
+.day-grid button:hover:not(:disabled) { background: var(--wash); }
+.day-grid button:disabled { color: var(--ink-3); opacity: .5; cursor: default; }
+.day-grid [aria-current] { box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.day-grid [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.day-none { display: block; width: 100%; margin-top: .5rem; padding: .5rem; border: 0; border-top: 1px solid var(--rule-soft); background: none; color: var(--ink-2); font: 500 var(--fs-small)/1.4 var(--f-ui); cursor: pointer; }
+.day-none:hover { color: var(--accent); }
+
+/* ---------- the courses of a term (term.js) ---------- */
+.taken > h2 { margin: .5rem 0 .625rem; font-size: var(--fs-h3); }
+.taken > .note { margin: -.375rem 0 1rem; color: var(--ink-3); font-size: var(--fs-small); }
+.taken > .notice { margin: 0 0 .75rem; }
+.course { margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+.course .input { width: 100%; min-height: 0; height: 2rem; padding: 0 .75rem; font-size: var(--fs-small); }
+.names, .time { display: grid; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.names { grid-template-columns: 7rem minmax(0, 1fr); }
+.time { grid-template-columns: auto auto minmax(0, 1fr) 2rem; }
+.time .icon-btn, .planned .icon-btn { width: 2rem; height: 2rem; color: var(--ink-2); }
+.days { display: flex; gap: .1875rem; margin-right: .4375rem; }
+.days button { width: 1.875rem; height: 2rem; padding: 0; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-3); font: 500 var(--fs-small)/1 var(--f-ui); cursor: pointer; }
+.days button:hover:not(:disabled) { color: var(--ink); }
+.days [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.days button:disabled { cursor: default; }
+.span { display: flex; align-items: center; gap: .375rem; }
+.course .span .input { width: 4.75rem; padding: 0; text-align: center; }
+[data-dates$="12-hour"] .course .span .input { width: 5.25rem; }
+.is-gone > :is(.days, .input, .span), .is-gone > p, .is-off :is(.names, .time, .planned, .rhythm) { opacity: .45; }
+.is-gone > p { text-decoration: line-through; }
+.is-off .time .icon-btn, .is-off .planned .icon-btn { visibility: hidden; }
+.rhythm, .planned { margin-bottom: .5rem; color: var(--ink-2); font-size: var(--fs-small); }
+.planned { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.acts { display: flex; align-items: center; justify-content: space-between; }
+.acts[hidden] { display: none; }
+.acts span { display: flex; gap: 1.25rem; }
+/* From when a change applies, and the last day in a course. */
+.since { margin-bottom: .75rem; }
+.choice { display: flex; align-items: center; gap: .625rem; margin-bottom: .375rem; font-size: var(--fs-small); }
+.choice .seg { flex: none; }
+.choice .seg > * { height: 1.625rem; padding: 0 .75rem; font-size: var(--fs-small); }
+.choice .picker { width: auto; min-height: 0; height: 2rem; padding-inline: .75rem; gap: .75rem; font-size: var(--fs-small); }
+.since > p, .last > p { color: var(--ink-3); font-size: var(--fs-small); }
+.last { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .75rem; }
+.last > p { grid-column: 1 / -1; }
+/* What stands in place of a box while an agent works on what was in it (forms.js). */
+.busy { position: relative; padding: .75rem; border: 1px solid var(--rule-strong); border-radius: var(--r-l); background: var(--paper); }
+.instead { margin-top: .875rem; color: var(--ink-3); font-size: var(--fs-small); }
+.instead .act { margin-left: .25rem; }
+.busy { display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-color: transparent; }
+.busy > svg { inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); }
+.busy b { display: block; font-size: var(--fs-ui); font-weight: 600; }
+.busy p { margin-top: .125rem; color: var(--ink-3); font-size: var(--fs-small); }
+.busy .btn { flex: none; }
+.busy .left { stroke-dasharray: 22 78; }
+
+/* ---------- rows of a panel ---------- */
+.lines { padding-block: .375rem; }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .625rem 0; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.line + .line { border-top: 1px solid var(--rule-soft); }
+.line > .btn, .line > svg, .line > .icon-btn { flex: none; }
+.line > svg, .line > .icon-btn { color: var(--ink-2); }
+.line b { display: block; font-weight: 600; }
+.line small { color: var(--ink-3); font-size: var(--fs-small); }
+a.line:hover b, a.line:hover svg { color: var(--accent); }
+/* Something to turn off, with what that does. */
+.panel.is-off { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.panel.is-off p { color: var(--ink-3); font-size: var(--fs-small); }
+.panel.is-off .btn { flex: none; }
+/* A command or an address to copy. */
+.copy { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .375rem; padding: .25rem .25rem .25rem .75rem; border: 1px solid var(--rule); border-radius: var(--r); background: var(--paper); font: 400 var(--fs-fine)/1.5 var(--f-code); }
+.copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .panel { --in: 4vw; margin-inline: calc(-4% / .92); border-inline: 0; border-radius: 0; }  /* as .tabbed */
+  .panel + .panel { margin-top: 0; border-top: 0; }
+  .field.is-long { grid-column: span 4; }
+  .fields :is(.input, .picker) { padding-inline: .625rem; }
+  .fields.is-studies .field:not(.is-long, .is-short) { grid-column: 1 / -1; }
+  .fields.is-studies .field:has(> .picker, > select) { max-width: 15rem; }
+  .seg > * { padding-inline: .25rem; font-size: var(--fs-fine); }
+  .is-term .picker { gap: .25rem; white-space: nowrap; }
+  .course .input { height: 2.25rem; }
+  .names { grid-template-columns: 5.5rem minmax(0, 1fr); }
+  .time { display: flex; flex-wrap: wrap; }
+  .days { flex: 0 0 100%; gap: .25rem; margin: 0; }
+  .days button { width: 2.25rem; height: 2.25rem; }
+  .course .span .input { width: 4.25rem; }
+  .course .room { flex: 0 1 6.5rem; width: 6.5rem; }
+  .choice { flex-wrap: wrap; }
+  .choice > span:first-child { flex-basis: 100%; }
+  .last { align-items: end; }
+  .last .act { padding-bottom: .5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .since, .last, .course.is-fresh, .time.is-fresh { animation: drop .16s ease-out; }
+  .course .input, .time > *, .days button { transition: opacity .15s, background-color .12s, color .12s; }
+  .busy .left { animation: round 3.2s linear infinite; }
+  .day-menu:not([hidden]) { animation: drop .16s ease-out; }
+  .seg > * { transition: background-color .12s, color .12s; }
+}
+@keyframes round { to { stroke-dashoffset: 100; } }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+{{ICON}}
+<script>
+document.documentElement.classList.add('js');
+try {
+  const t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('compendium.theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
+<style>{{FONTS_CSS}}</style>
+<style>
+{{TOKENS_CSS}}
+{{CONTROLS_CSS}}
+{{LIBRARY_CSS}}
+</style>
+</head>
+<body data-dataset="{{DATASET}}">
+<header class="topbar"><div class="topbar-in">
+{{BAR}}
+</div></header>
+<main class="page">
+{{BODY}}
+</main>
+<script>
+// What was opened on the page is open again when the student comes back to it.
+(() => {
+  const folds = () => [...document.querySelectorAll('main details:not(.terms)')], open = history.state?.open, now = folds();  // the Inbox draws its own anew
+  if (open?.length === now.length) now.forEach((d, i) => { d.open = open[i]; });
+  addEventListener('pagehide', () => { try { history.replaceState({ ...history.state, open: folds().map(d => d.open) }, ''); } catch (e) {} });
+})();
+</script>
+{{ASK}}
+{{SEARCH_DIALOG}}
+<script>
+{{SCRIPT}}
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MCQ Practice question bank, version 2",
+  "description": "A bank of multiple-choice questions for MCQ Practice. The schema checks the shape of the file. Four rules cannot be expressed here and are checked with it when the page is built: in a question with `options`, `answer` must repeat one option exactly; the options of a question must all differ; `answer` must not also appear under `wrong`; and every `id` must be unique in the bank.",
+  "type": "object",
+  "required": ["version", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "The format version. Always 2.",
+      "enum": [2, "2"]
+    },
+    "title": {
+      "description": "The name of the bank, shown at the top of the Study screen.",
+      "type": "string"
+    },
+    "subtitle": {
+      "description": "An optional line under the title, for example the course and the chapters covered.",
+      "type": "string"
+    },
+    "sections": {
+      "description": "The sections of the bank, usually one per topic or lecture. Sections can be ticked on and off when studying.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/section" }
+    }
+  },
+  "definitions": {
+    "text": {
+      "description": "Text may use `inline code`, fenced code blocks, **bold**, lists, tables written with |, math between $ signs, and pictures embedded as data: URIs. A blank line starts a new paragraph.",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "scalar": {
+      "anyOf": [
+        { "type": "string", "pattern": "\\S" },
+        { "type": "number" },
+        { "type": "boolean" }
+      ]
+    },
+    "option": {
+      "description": "One option: plain text, or a mapping with `text` and a `why` that is shown under this option once the answer is revealed.",
+      "anyOf": [
+        { "$ref": "#/definitions/scalar" },
+        {
+          "type": "object",
+          "required": ["text"],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "description": "The option as shown to the student.",
+              "$ref": "#/definitions/scalar"
+            },
+            "why": {
+              "description": "Why this particular option is wrong (or right). Shown under the option after answering.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "required": ["questions"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "description": "The section's name. Without one it is shown as “Section 1”, “Section 2” and so on.",
+          "type": "string"
+        },
+        "questions": {
+          "description": "Questions and sets, in the order they appear in the bank.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/entry" }
+        }
+      }
+    },
+    "entry": {
+      "description": "Either one question, or a set: an entry with its own `questions` list.",
+      "type": "object",
+      "if": { "required": ["questions"] },
+      "then": { "$ref": "#/definitions/set" },
+      "else": { "$ref": "#/definitions/question" }
+    },
+    "set": {
+      "description": "Questions that are always asked together, in the order written. Use `context` for a passage, code or data they share; leave it out for questions that simply belong together.",
+      "type": "object",
+      "required": ["questions"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "description": "An optional heading shown above the context.",
+          "type": "string"
+        },
+        "context": {
+          "description": "Text, code or data shown above every question in the set.",
+          "type": "string"
+        },
+        "questions": {
+          "description": "The questions of the set. A set needs at least two, and cannot contain another set.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/definitions/question" }
+        }
+      }
+    },
+    "question": {
+      "description": "A question is written in one of two ways. With `answer` and `wrong`, the options are shuffled every time. With `options` and `answer`, the options are listed in order; add `shuffle: false` to keep that order, for options such as “Both A and B”.",
+      "type": "object",
+      "required": ["question", "answer"],
+      "if": { "required": ["options"] },
+      "then": { "$ref": "#/definitions/listedQuestion" },
+      "else": { "$ref": "#/definitions/shuffledQuestion" }
+    },
+    "shuffledQuestion": {
+      "type": "object",
+      "required": ["question", "answer", "wrong"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "question": { "$ref": "#/definitions/questionText" },
+        "answer": {
+          "description": "The right answer.",
+          "$ref": "#/definitions/scalar"
+        },
+        "wrong": {
+          "description": "The wrong options, in any order. They are shuffled together with the answer every time.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 25,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/option" }
+        },
+        "why": { "$ref": "#/definitions/why" },
+        "source": { "$ref": "#/definitions/source" },
+        "shuffle": {
+          "description": "`answer` with `wrong` is always shuffled. To keep a fixed order, list every option under `options` instead.",
+          "const": true
+        }
+      }
+    },
+    "listedQuestion": {
+      "type": "object",
+      "required": ["question", "answer", "options"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "question": { "$ref": "#/definitions/questionText" },
+        "options": {
+          "description": "Every option, in the order you want. With `shuffle: false` they always appear as A, B, C in this order.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 26,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/option" }
+        },
+        "answer": {
+          "description": "The right answer, repeated exactly as it is written under `options`.",
+          "$ref": "#/definitions/scalar"
+        },
+        "why": { "$ref": "#/definitions/why" },
+        "source": { "$ref": "#/definitions/source" },
+        "shuffle": {
+          "description": "false keeps the options in the order written. Leave it out, or set it to true, to shuffle them.",
+          "type": "boolean"
+        }
+      }
+    },
+    "questionText": {
+      "description": "The question itself.",
+      "$ref": "#/definitions/text"
+    },
+    "id": {
+      "description": "A short name for the question, unique in the bank. Progress is stored under it, so the question can be reworded later without starting fresh. Without an id, progress follows the exact wording of the question and its options.",
+      "anyOf": [
+        { "type": "string", "pattern": "\\S", "maxLength": 80 },
+        { "type": "number" }
+      ]
+    },
+    "why": {
+      "description": "Explains the answer. Shown after every answer, whatever was picked.",
+      "type": "string"
+    },
+    "source": {
+      "description": "Where the question comes from, for example a lecture or a page of the notes. Shown under the explanation.",
+      "type": "string"
+    }
+  }
+}

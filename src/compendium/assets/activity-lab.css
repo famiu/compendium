@@ -1,0 +1,28 @@
+/* What activity-lab.js draws. The drawing scales with the frame, and the script sets the
+   size of its text. */
+.lab { display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+.lab [hidden] { display: none; }
+.lab-drawing { width: 100%; max-width: 600px; user-select: none; -webkit-user-select: none; }
+.lab-drawing text { font-weight: 550; }
+.lab-handle { cursor: grab; touch-action: none; }
+.lab-drawing.is-dragging, .lab-drawing.is-dragging .lab-handle { cursor: grabbing; }
+.lab-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px 20px; }
+.lab-label { display: flex; justify-content: space-between; gap: 12px; font-weight: 500; }
+.lab-label > span { flex: none; color: var(--accent); }
+.lab-controls input { display: block; min-height: 26px; margin: 2px 0 0; accent-color: var(--accent); }
+.lab-choice { grid-column: 1 / -1; }
+.lab-choice > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.lab-choice button { flex: 1 0 auto; }
+.lab-choice button[aria-pressed="true"] { font-weight: 600; }
+.lab-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lab-reset { margin-left: auto; }
+.lab-note { margin: 0; color: var(--ink-2); }
+.lab-readings {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 10px 16px;
+  margin: 0; padding-top: 12px; border-top: 1px solid var(--rule);
+}
+.lab-readings dt { color: var(--ink-3); font-size: var(--fs-fine); }
+.lab-readings dd { margin: 0; font-size: var(--fs-h3); font-weight: 600; }
+@media print {
+  .lab-controls input, .lab-actions, .lab-choice button[aria-pressed="false"] { display: none; }
+}

@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "curriculum.schema.json",
+  "title": "Curriculum.yaml",
+  "description": "The degree program's curriculum, in Curriculum.yaml at the root of the compendium folder, copied from what the university publishes: its courses with their credits and requirements, the credits the degree needs, and its elective pools, majors and minors. Optional; compendium degree needs it. Every course the user takes (each course in a Term.yaml) is in it, so a course the published curriculum does not list, such as an elective, is added when the user takes it. Every value is read as a string, except true and false.\n\nA course can be taken once every condition in its requires holds. Pools (electives, majors, minors) only count progress: they never decide whether a course can be taken; a major or minor condition in requires does. The user's declared majors and minors are in Degree.yaml (references/degree.schema.json). To see what the user can take and how far the degree is, run compendium degree status instead of working it out by hand.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "credits",
+    "courses"
+  ],
+  "properties": {
+    "credits": {
+      "description": "Credits the degree needs.",
+      "$ref": "#/$defs/credits"
+    },
+    "courses": {
+      "description": "Every course of the program, each once.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/course"
+      }
+    },
+    "electives": {
+      "description": "Elective pools: the credits needed from each and the courses that count toward it. Leave it out for none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pool"
+      }
+    },
+    "majors": {
+      "description": "The majors (also called specializations or concentrations) the program offers. Leave it out for none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pool"
+      }
+    },
+    "minors": {
+      "description": "The minors the program offers. Leave it out for none.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pool"
+      }
+    }
+  },
+  "$defs": {
+    "code": {
+      "description": "Course code, e.g. CHEM102.",
+      "type": "string",
+      "pattern": "^\\S+$"
+    },
+    "credits": {
+      "description": "A number of credits, e.g. 3 or 1.5.",
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+)?$"
+    },
+    "course": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "name",
+        "credits"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "name": {
+          "description": "The course's full name, as the university gives it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "credits": {
+          "$ref": "#/$defs/credits"
+        },
+        "core": {
+          "description": "Every student of the program must pass it. Leave it out for any other course.",
+          "const": true
+        },
+        "requires": {
+          "description": "Conditions that must all hold before the course can be taken. Leave it out for none.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/condition"
+          }
+        }
+      }
+    },
+    "condition": {
+      "description": "One condition, a mapping with exactly one key.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "courses"
+          ],
+          "properties": {
+            "courses": {
+              "description": "Every one of these courses is passed.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/code"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "credits"
+          ],
+          "properties": {
+            "credits": {
+              "description": "At least this many credits are passed.",
+              "$ref": "#/$defs/credits"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "major"
+          ],
+          "properties": {
+            "major": {
+              "description": "The user has declared one of these majors.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minor"
+          ],
+          "properties": {
+            "minor": {
+              "description": "The user has declared one of these minors.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "other"
+          ],
+          "properties": {
+            "other": {
+              "description": "Any other condition, as the university states it, such as department approval. It cannot be checked, so the course is never shown as one the user can take for certain. A requirement the university leaves blank is written as one, e.g. other: Not listed on the program page.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "pool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "credits",
+        "courses"
+      ],
+      "properties": {
+        "name": {
+          "description": "The name as the university gives it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "credits": {
+          "description": "Credits of its courses the degree needs.",
+          "$ref": "#/$defs/credits"
+        },
+        "courses": {
+          "description": "Codes of the courses known to count toward it, each in courses. Add a course when it becomes known, such as when the user takes it; [] while none is known.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/code"
+          }
+        }
+      }
+    }
+  }
+}

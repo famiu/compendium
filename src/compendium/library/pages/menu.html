@@ -1,0 +1,80 @@
+<style>
+/* The menu at the end of every page's bar: the coursework's pages that have no place in the bar, then how
+   Compendium looks and works, then help. */
+.menu-btn { order: 1; }
+.menu-btn:has(+ .site-menu:popover-open) { background: var(--wash); color: var(--accent); }
+@media (scripting: none) { .menu-btn { visibility: hidden; } }
+.site-menu { position: fixed; inset: calc(var(--bar) + .375rem) 4vw auto auto; min-width: 14.5rem; margin: 0; padding: .375rem; border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-pop); }
+.site-menu :is(a, button, .menu-size) { display: flex; align-items: center; gap: .75rem; box-sizing: border-box; width: 100%; min-height: 2.375rem; margin: 0; padding: .375rem .625rem; border: 0; border-radius: var(--r); background: none; color: inherit; font: 500 var(--fs-ui)/1.35 var(--f-ui); text-align: left; text-decoration: none; }
+.site-menu button { cursor: pointer; }
+.site-menu :is(a, button):hover:not(:disabled) { background: var(--wash); }
+.site-menu svg { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.site-menu [hidden] { display: none; }
+.site-menu hr { margin: .375rem .625rem; border: 0; border-top: 1px solid var(--rule-soft); }
+.menu-name { max-width: 16rem; margin: 0; padding: .375rem .625rem; overflow-wrap: anywhere; color: var(--ink-3); font: 400 var(--fs-small)/1.5 var(--f-ui); }
+.site-menu kbd { border: 0; background: none; margin-left: auto; padding-left: 1rem; color: var(--ink-3); font: 400 var(--fs-fine)/1 var(--f-ui); }
+.site-menu .menu-size { padding-right: .25rem; }
+.menu-size > i { width: 18px; color: var(--ink-2); font-style: normal; letter-spacing: -.02em; text-align: center; }
+.menu-size > div { display: flex; margin-left: auto; padding-left: .5rem; }
+.site-menu .menu-size button { justify-content: center; width: 2.25rem; padding: 0; }
+.site-menu .menu-size button:disabled { opacity: .45; cursor: default; }
+.site-menu .menu-size button[data-size="0"] { width: 3rem; font-variant-numeric: tabular-nums; }
+.site-menu .prefs-note { max-width: 14rem; margin: .25rem .625rem .5rem; padding: 0; border: 0; }
+@media (max-width: 600px) { .site-menu :is(a, button, .menu-size) { min-height: 2.75rem; } }
+@media (hover: none) { .site-menu [data-keys] { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .site-menu:popover-open { animation: drop .16s ease-out; } }
+@media print { .site-menu { display: none !important; } }
+</style>
+<button type="button" class="tb-btn menu-btn" popovertarget="site-menu" title="Menu" aria-label="Menu"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg></button>
+<div class="site-menu" id="site-menu" popover aria-label="Menu">
+<p class="menu-name" title="This compendium">{{NAME}}</p>
+<hr>
+<a href="/reports"{{REPORTS_CURRENT}}>{{REPORTS_ICON}}Reports</a>
+<hr>
+<div class="menu-size" role="group" aria-label="Text size" hidden><i aria-hidden="true">Aa</i>Text size<div><button type="button" data-size="-1" aria-label="Smaller text"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 8h10"/></svg></button><button type="button" data-size="0" title="Back to 100%" aria-live="polite"></button><button type="button" data-size="1" aria-label="Larger text"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg></button></div></div>
+<button type="button" class="to-theme" data-theme-to><svg class="i-light" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.3v1.6M8 13.1v1.6M1.3 8h1.6M13.1 8h1.6M3.3 3.3l1.1 1.1M11.6 11.6l1.1 1.1M3.3 12.7l1.1-1.1M11.6 4.4l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="i-dark" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.4 9.6A5.8 5.8 0 0 1 6.4 2.6a5.8 5.8 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span></span></button>
+<a href="/settings"{{SETTINGS_CURRENT}}>{{SETTINGS_ICON}}Settings</a>
+<hr>
+<a href="/help"{{HELP_CURRENT}}>{{HELP_ICON}}Help</a>
+<button type="button" data-keys hidden>{{KEYS_ICON}}Keyboard shortcuts<kbd></kbd></button>
+</div>
+<script>
+// The menu. A page whose text has a size of its own, or that has more to do when the theme
+// changes, says so in window.reading: { size: { percent(), can(by), set(by) }, where by is a step,
+// -1 or 1, or 0 for the size it starts at; switchTheme(); note, an element shown under the size }.
+(() => {
+  const menu = document.getElementById('site-menu'), root = document.documentElement, button = document.querySelector('.menu-btn');
+  const size = menu.querySelector('.menu-size'), theme = menu.querySelector('[data-theme-to]'), systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : systemDark.matches;
+  // Light or dark, remembered across pages. A choice that matches the system setting goes back to following it.
+  function switchTheme() {
+    const dark = !isDark();
+    if (dark === systemDark.matches) delete root.dataset.theme; else root.dataset.theme = dark ? 'dark' : 'light';
+    try {
+      if (root.dataset.theme) localStorage.setItem('compendium.theme', root.dataset.theme);
+      else localStorage.removeItem('compendium.theme');
+    } catch {}
+  }
+  function show() {
+    const own = window.reading?.size;
+    theme.querySelector('span').textContent = isDark() ? 'Light theme' : 'Dark theme';
+    size.hidden = !own;
+    if (!own) return;
+    for (const b of size.querySelectorAll('button')) if (b.dataset.size !== '0') b.disabled = !own.can(+b.dataset.size); else b.textContent = own.percent() + '%';
+    if (reading.note) size.after(reading.note);
+  }
+  menu.addEventListener('beforetoggle', e => {
+    if (e.newState !== 'open') return;
+    menu.style.right = root.clientWidth - button.getBoundingClientRect().right + 'px';
+    show();
+  });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.size) reading.size.set(+b.dataset.size);
+    else if (b === theme) (window.reading?.switchTheme || switchTheme)();
+    else menu.hidePopover();
+    show();
+  });
+})();
+</script>

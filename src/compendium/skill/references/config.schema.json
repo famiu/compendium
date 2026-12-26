@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "config.schema.json",
+  "title": "config.yaml",
+  "description": "Tool settings for one compendium folder, in .compendium/config.yaml at its root; the folder that holds .compendium/ is the compendium folder. Every key is optional: a key left out takes the default given here, and an absent file means every default. Read as ordinary YAML: port and idle_minutes are numbers; quote the reminder time (\"09:00\").",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "folders": {
+      "description": "How term and course folders are named, as templates. {field} is replaced by the field's value; {number:2} pads the number with zeros to two digits. A field outside <...> is required. <...> is an optional part, left out when a field in it is empty; it holds at least one field, and optional parts do not nest. '{name}< [{section}]>' gives 'Chemistry 02 [B]', or 'Chemistry 02' for a course without a section.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "term": {
+          "description": "A term's folder in Terms/, from name and number in its Term.yaml. It must hold {number} outside <...>: terms are ordered by it.",
+          "type": "string",
+          "minLength": 1,
+          "default": "{number:2}. {name}"
+        },
+        "course": {
+          "description": "A course's folder in its term's folder, from name, code and section in its Term.yaml entry.",
+          "type": "string",
+          "minLength": 1,
+          "default": "{name}"
+        }
+      }
+    },
+    "site": {
+      "description": "The site, where the user opens Compendium in a browser: it shows transcripts and practice material.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The compendium's name, shown on the site: at the top of its menu, in the titles of its tabs and where it asks for the password. Default: the name of the compendium folder.",
+          "type": "string",
+          "minLength": 1
+        },
+        "dates": {
+          "description": "How the site writes dates and times, and so how to write them for the user: Wed 10 Feb, 14:00; Wed 10 Feb, 2:00 PM; Wed, Feb 10, 14:00; or Wed, Feb 10, 2:00 PM. Files keep YYYY-MM-DD and 24 hours.",
+          "enum": [
+            "day-month 24-hour",
+            "day-month 12-hour",
+            "month-day 24-hour",
+            "month-day 12-hour"
+          ],
+          "default": "day-month 24-hour"
+        },
+        "address": {
+          "description": "The address the site is opened at, without a trailing slash; requests for any other host name are refused. Default: http://localhost:<port>, where the site itself listens. Set it when something else answers at the address and forwards to the port, such as a reverse proxy at http://compendium.localhost.",
+          "type": "string",
+          "pattern": "^https?://[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*(:[0-9]{1,5})?$"
+        },
+        "port": {
+          "description": "Port the site listens on, on this machine only.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 8642
+        },
+        "idle_minutes": {
+          "description": "On Linux, minutes without a request after which the site's server exits; the next request starts it again. On macOS and Windows it runs while the user is logged in.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 10
+        }
+      }
+    },
+    "calendar": {
+      "description": "The published calendar covers the latest two terms with first_class and any others under way. The user can turn it on or off and change it in Settings on the site.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gist": {
+          "description": "Id of the secret gist the calendar is published to, which compendium term publish --init creates and sets here. Without it the calendar is not published.",
+          "type": "string",
+          "pattern": "^[0-9a-f]+$"
+        },
+        "reminders": {
+          "description": "Default reminders for each event kind shown in the calendar, as days before the event (e.g. [3d, 1d]; [] for none), at time on that day. Each key given replaces that key's default; an event's own remind replaces its kind's default.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "time": {
+              "description": "Time of day of every reminder, HH:MM in Degree.yaml's timezone.",
+              "type": "string",
+              "pattern": "^\\d{2}:\\d{2}$",
+              "default": "09:00"
+            },
+            "Exam": {
+              "$ref": "#/$defs/reminders",
+              "default": []
+            },
+            "Assessment": {
+              "$ref": "#/$defs/reminders",
+              "default": [
+                "1d"
+              ]
+            },
+            "Deadline": {
+              "$ref": "#/$defs/reminders",
+              "default": [
+                "3d",
+                "1d"
+              ]
+            },
+            "Admin": {
+              "$ref": "#/$defs/reminders",
+              "default": [
+                "3d",
+                "1d"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "reminders": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\d+d$"
+      }
+    }
+  }
+}

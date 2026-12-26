@@ -1,0 +1,535 @@
+<style>
+html.js article.doc :is(.rmark, .rm-code)[id] { cursor: pointer; }
+html.js article.doc :is(.rmark, .rm-code)[id]:hover { outline: 1px solid var(--mk); outline-offset: 1px; }
+.toc .mlist li { position: relative; }
+/* Picking marks, to ask about or to resolve. On a mark under the mouse, and on every mark while any
+   is picked, the mark's dot (placed by the page) becomes a tick box in the mark's
+   colour, ticked once picked. */
+.toc .mlist .row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.toc .mlist .row .dot::before {
+  box-sizing: border-box; border: 0 solid var(--mk);
+  transition: width .12s, height .12s, border-radius .12s, background-color .12s;
+}
+@media (hover: hover) {
+  .toc .mlist li:hover > .row .dot::before { width: 1em; height: 1em; border-width: 1.5px; border-radius: .29em; background: var(--paper); }
+}
+.toc.rv-picking .mlist .row .dot::before { width: 1em; height: 1em; border-width: 1.5px; border-radius: .29em; background: var(--paper); }
+.toc .mlist li.is-picked > .row { background: var(--accent-soft); }
+.toc .mlist li.is-picked > .row .dot::before { background: var(--mk); }
+/* The tick: aligned like the box and drawn over its centre (its margins bring the pair
+   back to the box's width, so the box stays centred). */
+.toc .mlist li.is-picked > .row .dot::after {
+  content: ""; display: inline-block; vertical-align: middle; box-sizing: border-box; width: .32em; height: .57em;
+  margin: 0 .34em 0 -.66em; border: solid var(--paper); border-width: 0 .125em .125em 0;
+  transform: translateY(-.07em) rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) { .toc .mlist .row .dot::before { transition: none; } }
+/* Under the contents' list of marks, the picks bar, in view however long the list is, with
+   nothing showing under it. */
+.rv-dock { position: sticky; bottom: .75rem; display: grid; gap: .5rem; margin: .75rem 0 0; background: var(--paper); box-shadow: 0 .8rem var(--paper); }
+.rv-dock:not(:has(> :not([hidden]))) { display: none; }
+/* Close together, for the panel is narrow. */
+.rv-dock .pick-bar { gap: 0; box-shadow: none; }
+.rv-dock .rv-n { white-space: nowrap; }
+/* In place of the marks once the last is resolved. */
+.rv-all-done { position: relative; isolation: isolate; display: flex; align-items: center; gap: .5rem; margin: 0; padding: .625rem .75rem; font: 500 var(--fs-ui)/1.4 var(--f-ui); color: var(--green); }
+.rv-all-done::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--r); background: var(--green-soft); animation: rv-spread .7s .3s ease-out backwards; }
+@keyframes rv-spread { from { clip-path: circle(0 at 1.25rem 50%); } to { clip-path: circle(150% at 1.25rem 50%); } }
+@media (prefers-reduced-motion: reduce) { .rv-all-done::before { animation: none; } }
+.rv-dock .rv-all { padding: 0 .375rem; }
+.rv-dock .icon-btn { min-width: 1.875rem; }
+.toc .mlist li:has(> .rv-open) > .row { padding-right: 2.2rem; }
+.rv-open.icon-btn { position: absolute; top: 50%; right: 0; transform: translateY(-50%); opacity: 0; }
+.toc .mlist li:is(:hover, :has(:focus-visible)) > .rv-open { opacity: 1; }
+@media (hover: none) { .rv-open { opacity: 1; } }
+
+.rv, .dialog-ask { --mk: var(--amber); }
+.rv {
+  width: min(46rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto;
+}
+:is(.rv, .dialog-ask) [data-kind="fixed"], .rv[data-kind="fixed"] { --mk: var(--blue); }
+:is(.rv, .dialog-ask) [data-kind="completed"], .rv[data-kind="completed"] { --mk: var(--green); }
+:is(.rv, .dialog-ask) [data-kind="illegible"], .rv[data-kind="illegible"] { --mk: var(--red); }
+.rv .icon-btn { font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.rv .icon-btn:is(.rv-home, .rv-zfit) { padding: 0 .5rem; }
+.rv [hidden], .dialog-ask [hidden] { display: none; }
+
+/* The mark: what it says and its source, to edit. Under the scan, a strip as wide as
+   the page; without the scan, the whole dialog. */
+.rv-body { display: flex; flex-direction: column; gap: .625rem; padding: .75rem var(--pad) var(--pad); }
+.rv-top { display: flex; align-items: flex-start; gap: .5rem; }
+.rv-head { flex: 1; min-width: 0; margin: 0; padding-top: .25rem; }
+.rv-k { font: 600 .6875rem/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--mk); margin-right: .4em; }
+.rv-p { font-weight: 600; color: var(--ink-2); }
+.rv-where { margin-left: .5em; font-size: var(--fs-small); color: var(--ink-3); }
+.rv-grow { display: flex; }
+.rv-nav { display: flex; align-items: center; gap: .125rem; margin-left: -.5rem; font-size: var(--fs-small); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.rv.has-scan .rv-top .rv-x, .rv:not(.has-scan) .rv-sbar .rv-x { display: none; }
+.rv-note { color: var(--ink); }
+.rv-note:not(:empty)::before { content: "—"; margin: 0 .45em; color: var(--ink-3); }
+.rv-text { flex: none; font: 400 var(--fs-small)/1.55 var(--f-code); tab-size: 4; white-space: pre-wrap; }
+.rv-msg { margin: 0; color: var(--red); }
+.rv-msg:empty { display: none; }
+.rv-msg ul { margin: .3rem 0 0; padding-left: 1.2rem; font-size: var(--fs-small); }
+.rv-foot { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.rv-foot .rv-nav { margin-right: auto; }
+@media (max-width: 480px) { .rv-foot { gap: .375rem; justify-content: flex-end; } .rv-foot .btn { padding-inline: .625rem; } .rv-nav .icon-btn { min-width: 1.5rem; padding: 0; } }
+.dialog-ask .rv-p { margin-right: .5em; }
+
+/* The scan, a page at a time. The dialog takes the page's shape: as wide as the page
+   at the height the strip leaves, never narrower than the strip needs (sized by the
+   script). */
+.rv-scan { display: none; }
+.rv.has-scan { max-width: calc(100vw - 2rem); max-height: none; overflow: hidden; }
+.rv.has-scan .rv-scan { display: block; }
+.rv.has-scan .rv-body { box-sizing: border-box; border-top: 1px solid var(--rule); }
+.rv.has-scan .rv-text { flex: 1 1 0; resize: none; }  /* it fills the strip */
+.rv-sbar { box-sizing: border-box; display: flex; align-items: center; gap: .125rem; height: 50px; padding: 0 .5rem; border-bottom: 1px solid var(--rule); font-size: var(--fs-small); color: var(--ink-2); }
+.rv-pno { padding: 0 .3rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rv .rv-home { color: var(--mk); }
+.rv-gap { flex: 1; }
+.rv-view { height: 60dvh; background: var(--sheet); }
+.rv-view img { background: #fff; }
+.rv-view.loading img { opacity: .35; }
+.rv-fail { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; text-align: center; color: var(--ink-3); }
+.rv-fail[hidden] { display: none; }
+</style>
+<dialog class="dialog rv" aria-labelledby="rv-title" data-file="{{FILE}}" data-version="{{VERSION}}" data-scan="{{SCAN}}" data-pages="{{PAGES}}" data-undo="{{UNDO}}">
+  <section class="rv-scan" aria-label="The notes as handed in">
+    <div class="rv-sbar">
+      <button type="button" class="icon-btn rv-prev" aria-label="Previous page" title="Previous page  ←"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
+      <span class="rv-pno" aria-live="polite"></span>
+      <button type="button" class="icon-btn rv-next" aria-label="Next page" title="Next page  →"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>
+      <button type="button" class="icon-btn rv-home" title="Back to the mark's page" hidden></button>
+      <span class="rv-gap"></span>
+      <span class="zoom-btns rv-zoom"></span>
+      <button type="button" class="icon-btn rv-x" aria-label="Close" title="Close  Esc"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <div class="rv-view zoom-view" tabindex="0" aria-label="Page of the notes. Scroll or press plus and minus to zoom, drag to move, arrow keys to turn pages.">
+      <img alt="" draggable="false">
+      <p class="rv-fail" hidden>This page of the notes could not be shown.</p>
+    </div>
+  </section>
+  <div class="rv-body">
+    <div class="rv-top">
+      <p class="rv-head" id="rv-title"><span class="rv-k"></span><span class="rv-p"></span><span class="rv-where"></span><span class="rv-note"></span></p>
+      <div class="rv-grow">
+        <button type="button" class="icon-btn rv-up" aria-label="Edit the block above too" title="Edit the block above too  Alt Shift ↑"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8V1.5m-3 3 3-3 3 3M3 10.5h10M3 13.5h10"/></svg></button>
+        <button type="button" class="icon-btn rv-down" aria-label="Edit the block below too" title="Edit the block below too  Alt Shift ↓"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h10M3 5.5h10M8 8v6.5m-3-3 3 3 3-3"/></svg></button>
+      </div>
+      <button type="button" class="icon-btn rv-x" aria-label="Close" title="Close  Esc"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <textarea class="input rv-text" rows="4" spellcheck="false" aria-label="The notes' source around the mark"></textarea>
+    <div class="rv-msg" role="alert"></div>
+    <div class="rv-foot">
+      <div class="rv-nav">
+        <button type="button" class="icon-btn rv-mprev" aria-label="Previous mark" title="Previous mark  Alt ↑"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 5-5 5 5"/></svg></button>
+        <span class="rv-count"></span>
+        <button type="button" class="icon-btn rv-mnext" aria-label="Next mark" title="Next mark  Alt ↓"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5 5 5-5"/></svg></button>
+      </div>
+      <button type="button" class="btn rv-ask" title="Ask about this mark"></button>
+      <button type="button" class="btn rv-save" title="Save your edit and keep the mark" hidden>Save</button>
+      <button type="button" class="btn btn-primary rv-resolve" title="Remove the mark and save your edit  Ctrl Enter">Resolve</button>
+    </div>
+  </div>
+</dialog>
+<script>
+(() => {
+  // Each review mark in the contents carries where it is in the source (data-mark);
+  // a mark in the text opens the entry that links to it.
+  const dlg = document.currentScript.previousElementSibling;
+  const $ = s => dlg.querySelector(s);
+  const area = $('.rv-text'), msg = $('.rv-msg'), save = $('.rv-save'), resolve = $('.rv-resolve'), askButton = $('.rv-ask');
+  const KINDS = {unsure: 'Unsure', illegible: 'Illegible', fixed: 'Fixed', completed: 'Completed'};
+  const NEXT = 'uni-library.review';  // the mark to open once a save has reloaded the page
+  let rows = [], at = -1, mark = null, original = '', busy = false, loaded = false, markLine = 0, markText = '';
+
+  // ----- questions and messages -----
+  const problem = e => askNear({title: e.message, items: (e.problems || []).map(p => 'Line ' + p)});
+
+  // ----- the scan -----
+  const scanUrl = dlg.dataset.scan, pages = parseInt(dlg.dataset.pages, 10) || 0;
+  const view = $('.rv-view'), img = $('.rv-view img'), fail = $('.rv-fail');
+  dlg.classList.toggle('has-scan', !!(scanUrl && pages));
+  const pageUrl = n => scanUrl + '?page=' + n;
+  let page = 0, markPage = 1;
+  const strip = $('.rv-body');
+  let zoom = null, zooms = null;  // from content.js, once the page has it
+  // The dialog's shape: as tall as the screen allows up to TALLEST rem; under the bar, the
+  // strip takes STRIP of the height, within its bounds, and the page the rest; the dialog
+  // is as wide as the page. A page too narrow for the strip leaves room beside it; a page limited by the
+  // width leaves the strip more. The shape comes from the first page shown (a portrait
+  // page is assumed until then) and stays while the dialog is open, so that it does not
+  // change from page to page or mark to mark.
+  // STRIP: its share, least and most rem; on a short screen, such as a phone turned
+  // sideways, its least is SHORT of the height, but no less than LEAST rem.
+  const TALLEST = 90, STRIP = [.3, 13, 22], SHORT = .35, LEAST = 10, NARROWEST = 32;
+  let shape = 0;
+  function layout() {
+    if (!dlg.open || !dlg.classList.contains('has-scan')) return;
+    const a = shape || .75, rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const room = innerWidth - 2 * rem - 2, high = Math.min(innerHeight - 2 * rem, TALLEST * rem) - 2 - 50;
+    const least = Math.min(STRIP[1] * rem, Math.max(LEAST * rem, high * SHORT));
+    const most = high - Math.min(Math.max(high * STRIP[0], least), STRIP[2] * rem);  // the page's height
+    const w = Math.min(room, Math.max(Math.min(NARROWEST * rem, room), most * a));
+    const h = Math.min(most, w / a);
+    dlg.style.width = w + 'px';
+    view.style.height = h + 'px';
+    strip.style.height = high - h + 'px';
+  }
+  function shown() {
+    view.classList.remove('loading');
+    if (!shape) { shape = img.naturalWidth / img.naturalHeight; layout(); }
+    zoom.show(img.naturalWidth, img.naturalHeight);
+    if (page < pages) new Image().src = pageUrl(page + 1);  // the next page is likely wanted next
+  }
+  function showPage(n) {
+    n = Math.min(Math.max(n, 1), pages);
+    const home = $('.rv-home');
+    home.hidden = n === markPage;
+    home.textContent = '↩ Page ' + markPage;
+    if (n === page && img.naturalWidth) return;
+    page = n;
+    $('.rv-pno').textContent = 'Page ' + page + ' of ' + pages;
+    $('.rv-prev').disabled = page <= 1;
+    $('.rv-next').disabled = page >= pages;
+    fail.hidden = true; img.hidden = false;
+    const src = new URL(pageUrl(page), location.href).href;
+    if (img.src === src && img.complete && img.naturalWidth) { shown(); return; }
+    view.classList.add('loading');
+    img.alt = 'Page ' + page + ' of the notes';
+    img.src = src;
+  }
+  img.addEventListener('load', shown);
+  img.addEventListener('error', () => { view.classList.remove('loading'); img.hidden = true; fail.hidden = false; });
+  addEventListener('resize', () => {
+    if (!dlg.open) return;
+    layout();
+    zoom.refit();
+  });
+  $('.rv-prev').addEventListener('click', () => showPage(page - 1));
+  $('.rv-next').addEventListener('click', () => showPage(page + 1));
+  $('.rv-home').addEventListener('click', () => showPage(markPage));
+  view.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const act = {ArrowLeft: () => showPage(page - 1), ArrowRight: () => showPage(page + 1),
+                 PageUp: () => showPage(page - 1), PageDown: () => showPage(page + 1)}[e.key];
+    if (act) { e.preventDefault(); act(); } else zooms.key(e);
+  });
+  // ----- the mark -----
+  const changed = () => loaded && area.value !== original;
+  const sync = () => {
+    save.hidden = !changed();
+    askButton.hidden = changed();
+    resolve.textContent = changed() ? 'Save and resolve' : 'Resolve';
+    [save, resolve, askButton].forEach(b => b.disabled = busy || !loaded);
+    area.readOnly = busy || !loaded;
+    $('.rv-mprev').disabled = busy || at <= 0;
+    $('.rv-mnext').disabled = busy || at >= rows.length - 1;
+    $('.rv-up').disabled = busy || !loaded || !mark.above.length;
+    $('.rv-down').disabled = busy || !loaded || !mark.below.length;
+  };
+  const setBusy = b => { busy = b; sync(); };
+  const show = e => {
+    msg.textContent = e.message;
+    if (e.problems && e.problems.length) {
+      const ul = document.createElement('ul');
+      e.problems.forEach(p => { const li = document.createElement('li'); li.textContent = 'Line ' + p; ul.append(li); });
+      msg.append(ul);
+    }
+  };
+
+  async function ask(body) {
+    let r, data = {};
+    try {
+      r = await fetch(location.pathname, {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(Object.assign({version: dlg.dataset.version}, mark, body))});
+    } catch (e) { throw new Error('Compendium isn’t responding.'); }
+    try { data = await r.json(); } catch (e) {}
+    if (!r.ok) throw Object.assign(new Error(data.error || 'Compendium answered with status ' + r.status + '.'), {problems: data.problems});
+    return data;
+  }
+
+  // Open mark i, leaving an edit of the open one only when asked to.
+  async function go(i) {
+    if (i < 0 || i >= rows.length || busy || (dlg.open && i === at)) return;
+    if (changed() && !await askNear({title: 'Leave this mark without saving your edit?', action: 'Leave'})) return;
+    open(i);
+  }
+
+  async function open(i) {
+    const row = rows[i];
+    at = i;
+    mark = JSON.parse(row.dataset.mark);
+    loaded = false; original = ''; area.value = ''; msg.textContent = '';
+    const kind = row.dataset.kind, n = parseInt(row.querySelector('.rn').textContent.slice(1), 10);
+    const note = row.querySelector('.rt').textContent;
+    dlg.dataset.kind = kind;
+    $('.rv-k').textContent = KINDS[kind] || kind;
+    $('.rv-p').textContent = 'Page ' + n + ' of the notes';
+    $('.rv-note').textContent = note === KINDS[kind] ? '' : note;
+    $('.rv-count').textContent = (i + 1) + ' of ' + rows.length;
+    showLines();
+    setBusy(true);
+    if (!dlg.open) { page = 0; shape = 0; dlg.showModal(); layout(); }  // a fresh look: the page fits again
+    if (scanUrl && pages) {
+      markPage = Math.min(n, pages);
+      showPage(markPage);
+    }
+    try {
+      const r = await ask({action: 'read'});
+      if (at !== i) return;  // another mark was opened meanwhile
+      original = r.text.replace(/\n$/, '');
+      area.value = original;
+      sizeText();
+      loaded = true;
+      setBusy(false);
+      area.focus();
+      area.setSelectionRange(r.mark[0], r.mark[1]);
+      markText = r.text.slice(r.mark[0], r.mark[1]);
+      markLine = r.line;
+    } catch (e) { if (at === i) { show(e); setBusy(false); } }
+  }
+
+  const showLines = () => {
+    const [a, b] = mark.block;
+    $('.rv-where').textContent = b - a > 1 ? '· lines ' + (a + 1) + '–' + b : '· line ' + (a + 1);
+  };
+  const sizeText = () => { area.rows = Math.min(Math.max(area.value.split('\n').length + 1, 4), 14); };  // with the scan, it fills the strip instead
+
+  // Widen the edit by the block above or below, within the mark's section, keeping
+  // what has been typed.
+  async function grow(down) {
+    const steps = down ? mark.below : mark.above, m = mark;
+    if (busy || !loaded || !steps.length) return;
+    const [a, b] = m.block, wider = down ? [a, steps[0]] : [steps[0], b];
+    msg.textContent = '';
+    setBusy(true);
+    try {
+      const r = await ask({action: 'read', block: wider});
+      if (mark !== m) return;  // another mark was opened meanwhile
+      const all = r.text.replace(/\n$/, '').split('\n');
+      const head = all.slice(0, a - wider[0]).map(l => l + '\n').join(''), tail = all.slice(b - wider[0]).map(l => '\n' + l).join('');
+      const [s, e] = [area.selectionStart, area.selectionEnd];
+      original = head + original + tail;
+      area.value = head + area.value + tail;
+      m.block = wider;
+      steps.shift();
+      showLines();
+      sizeText();
+      setBusy(false);
+      area.focus();
+      area.setSelectionRange(s + head.length, e + head.length);
+    } catch (e) { if (mark === m) { show(e); setBusy(false); } }
+  }
+  $('.rv-up').addEventListener('click', () => grow(false));
+  $('.rv-down').addEventListener('click', () => grow(true));
+
+  const tickIcon = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
+  // Ask about marks, each {line, text}: what a mark says is quoted, and its line tells the agent which it is.
+  const askIcon = document.querySelector('.ask-btn svg').outerHTML.replace(/(width|height)="\d+"/g, '$1="16"');
+  const askAbout = marks => libraryAsk.about(marks.map(m => (
+    { ...libraryAsk.page, selection: m.text.replace(/^\[\S+ p\d+(?:: ([^]*))?\]$/, (all, note) => note || all), mark: m.line })));
+  askButton.innerHTML = askIcon + 'Ask';
+  askButton.addEventListener('click', () => {
+    const line = markLine, text = markText;
+    dlg.close();
+    location.hash = rows[at].getAttribute('href');
+    askAbout([{line, text}]);
+  });
+
+  // A save reloads the page where it was. After "Save", which keeps the mark, the page
+  // opens the mark again; after resolving, it leaves the dialog closed.
+  async function submit(resolveIt) {
+    if (busy || !loaded) return;
+    msg.textContent = '';
+    setBusy(true);
+    try {
+      await ask({action: 'save', text: area.value, resolve: resolveIt, reopen: at});
+      if (!resolveIt) try { sessionStorage.setItem(NEXT, JSON.stringify({path: location.pathname, at})); } catch (e) {}
+      location.reload();
+    } catch (e) { show(e); setBusy(false); }
+  }
+
+  area.addEventListener('input', sync);
+  save.addEventListener('click', () => submit(false));
+  resolve.addEventListener('click', () => submit(true));
+  $('.rv-mprev').addEventListener('click', () => go(at - 1));
+  $('.rv-mnext').addEventListener('click', () => go(at + 1));
+  dlg.querySelectorAll('.rv-x').forEach(b => b.addEventListener('click', () => dlg.close()));
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(true); }
+    if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      if (e.shiftKey) grow(e.key === 'ArrowDown'); else go(at + (e.key === 'ArrowDown' ? 1 : -1));
+    }
+    e.stopPropagation();  // the page's own shortcuts stay out of the dialog
+  });
+  dlg.addEventListener('cancel', async e => {
+    if (!busy && !changed()) return;
+    e.preventDefault();
+    if (!busy && await askNear({title: 'Close without saving your edit?', action: 'Close'})) dlg.close();
+  });
+
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('article.doc :is(.rmark, .rm-code)[id]');
+    if (!el || !getSelection().isCollapsed) return;
+    const i = rows.findIndex(r => r.getAttribute('href') === '#' + el.id);
+    if (i >= 0) { e.preventDefault(); go(i); }
+  });
+  // ----- several marks, picked in the contents: asking about them, or resolving them -----
+  let picked = new Set(), bar = null;
+  function syncPicks() {
+    rows.forEach((row, i) => row.parentElement.classList.toggle('is-picked', picked.has(i)));
+    document.querySelector('.toc').classList.toggle('rv-picking', picked.size > 0);
+    const n = picked.size;
+    bar.hidden = !n;
+    bar.querySelector('.rv-n').textContent = n + ' selected';
+    bar.querySelector('.rv-all').hidden = n === rows.length;
+  }
+  // Pick or unpick mark i; with range, every mark from the last one picked or unpicked
+  // to it, all as mark i becomes.
+  let rangeStart = -1;
+  function pick(i, range) {
+    const on = !picked.has(i), ranged = range && rangeStart >= 0;
+    for (let j = ranged ? Math.min(rangeStart, i) : i; j <= (ranged ? Math.max(rangeStart, i) : i); j++) {
+      if (on) picked.add(j); else picked.delete(j);
+    }
+    rangeStart = i;
+    syncPicks();
+  }
+  async function askPicked() {
+    try {
+      askAbout((await ask({action: 'refer', marks: rows.filter((r, i) => picked.has(i)).map(row => JSON.parse(row.dataset.mark))})).marks);
+    } catch (e) { problem(e); }
+  }
+
+  // Resolving the picked marks reloads the page, which then lists the marks left.
+  async function resolvePicked() {
+    const button = bar.querySelector('.rv-done'), chosen = rows.filter((r, i) => picked.has(i));
+    const span = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
+    const items = chosen.map(row => {
+      const kind = row.dataset.kind, note = row.querySelector('.rt').textContent;
+      const head = span('rv-k', KINDS[kind] || kind);
+      head.dataset.kind = kind;
+      return [head, span('rv-p', row.querySelector('.rn').textContent), note === KINDS[kind] ? '' : note];
+    });
+    const title = chosen.length === 1 ? 'Resolve this mark?' : 'Resolve these ' + chosen.length + ' marks?';
+    if (!await askNear({title, items, note: (chosen.length === 1 ? 'It' : 'They') + ' will be removed from the notes.', action: 'Resolve'})) return;
+    button.disabled = true;
+    try {
+      await ask({action: 'resolve', marks: chosen.map(row => JSON.parse(row.dataset.mark))});
+      location.reload();
+    } catch (e) {
+      problem(e);
+      button.disabled = false;
+    }
+  }
+
+  // ----- undoing the last change that resolved marks -----
+  // While the Library can undo it (data-undo: how many marks it resolved, whether it saved
+  // an edit, the mark to open again once undone, or -1, the seconds left, and of how many).
+  function showUndo() {
+    let offer = null;
+    try { offer = JSON.parse(dlg.dataset.undo); } catch (e) {}
+    if (!offer) return;
+    offerUndo({
+      text: offer.marks > 1 ? offer.marks + ' marks resolved.' : offer.edited ? 'Edit saved and mark resolved.' : 'Mark resolved.',
+      seconds: offer.seconds - 1, of: offer.of,  // a second spare for the request
+      async undo() {
+        await ask({action: 'undo'});
+        try {
+          if (offer.at >= 0) sessionStorage.setItem(NEXT, JSON.stringify({path: location.pathname, at: offer.at}));
+          else sessionStorage.removeItem(NEXT);
+        } catch (e) {}
+        location.reload();
+      },
+    });
+  }
+
+  // Once the last mark is resolved, the contents say so where the marks were.
+  function allChecked() {
+    document.querySelector('.toc-body').insertAdjacentHTML('beforeend',
+      '<p class="toc-label">Places to check</p><p class="rv-all-done">' + tickIcon + 'No marks left</p>');
+  }
+
+  const ready = () => {
+    zoom = zoomable(view, img);
+    zooms = zoomButtons($('.rv-zoom'), [zoom], 'Fit the page');
+    rows = [...document.querySelectorAll('.toc .mlist a.row[data-mark]')];
+    const list = document.querySelector('.toc .mlist');
+    if (list && rows.length) {
+      bar = document.createElement('div');
+      bar.className = 'pick-bar';
+      bar.innerHTML = '<span class="rv-n" role="status"></span><button type="button" class="btn btn-quiet btn-small rv-all" title="Select every mark">All</button>'
+        + '<button type="button" class="icon-btn rv-refs" aria-label="Ask about the selected marks" title="Ask about the selected marks">' + askIcon + '</button>'
+        + '<button type="button" class="icon-btn rv-done" aria-label="Resolve the selected marks" title="Resolve the selected marks: remove them from the notes">' + tickIcon + '</button>'
+        + '<button type="button" class="icon-btn rv-clear" aria-label="Clear the selection" title="Clear the selection"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>';
+      const dock = document.createElement('div');
+      dock.className = 'rv-dock';
+      dock.append(bar);
+      list.after(dock);
+      bar.querySelector('.rv-all').addEventListener('click', () => {
+        picked = new Set(rows.map((r, i) => i));
+        rangeStart = -1;
+        syncPicks();
+      });
+      bar.querySelector('.rv-refs').addEventListener('click', askPicked);
+      bar.querySelector('.rv-done').addEventListener('click', resolvePicked);
+      bar.querySelector('.rv-clear').addEventListener('click', () => { picked.clear(); rangeStart = -1; syncPicks(); });
+      // With a mouse, a click on a mark's tick box (its left end) picks it, and elsewhere
+      // goes to it; Shift and a click on a box, or anywhere on a mark while any is picked,
+      // picks the range from the last mark picked. With a finger, a long press picks a
+      // mark; while any is picked, a tap picks or unpicks, and a long press picks the range. Space on a mark picks it, and
+      // Shift and Space the range.
+      let touch = false, held = null, pressed = false;
+      rows.forEach((row, i) => {
+        const dot = row.querySelector('.dot');
+        if (dot) dot.title = 'Select, to ask about it or resolve it';
+        row.addEventListener('pointerdown', e => {
+          touch = e.pointerType === 'touch';
+          pressed = false;
+          clearTimeout(held);
+          if (touch) held = setTimeout(() => { pressed = true; pick(i, picked.size > 0); }, 500);
+        });
+        const cancel = () => clearTimeout(held);
+        row.addEventListener('pointerup', cancel);
+        row.addEventListener('pointercancel', cancel);
+        row.addEventListener('pointermove', e => { if (e.pointerType === 'touch' && e.movementY) cancel(); });
+        row.addEventListener('contextmenu', e => { if (touch) e.preventDefault(); });
+        row.addEventListener('click', e => {
+          const onBox = !touch && e.clientX < row.querySelector('.dot').getBoundingClientRect().right + 3;  // short of the page number
+          const range = !touch && e.shiftKey;
+          if (!(pressed || onBox || (touch && picked.size) || (range && picked.size))) return;
+          e.preventDefault();  // also keeps Shift from opening the mark in a new window
+          e.stopPropagation();  // the contents stay open
+          if (!pressed) pick(i, range);
+          pressed = false;
+        });
+        row.addEventListener('keydown', e => {
+          if (e.key !== ' ') return;
+          e.preventDefault();
+          pick(i, e.shiftKey);
+        });
+      });
+      syncPicks();
+    }
+    rows.forEach((row, i) => {
+      const open = document.createElement('button');
+      open.type = 'button'; open.className = 'icon-btn rv-open'; open.title = 'Resolve or edit';
+      open.setAttribute('aria-label', 'Resolve or edit this mark');
+      open.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5h-4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-4"/><path d="M11.8 2.2a1.4 1.4 0 0 1 2 2L8 10l-2.5.5L6 8z"/></svg>';
+      open.addEventListener('click', () => go(i));
+      row.after(open);
+    });
+    document.querySelectorAll('article.doc :is(.rmark, .rm-code)[id]').forEach(el => { el.title = 'Resolve or edit'; });
+    showUndo();
+    if (dlg.dataset.undo && !rows.length) allChecked();
+    let next = null;
+    try { next = JSON.parse(sessionStorage.getItem(NEXT)); sessionStorage.removeItem(NEXT); } catch (e) {}
+    if (next && next.path === location.pathname && rows.length) go(Math.min(next.at, rows.length - 1));
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+})();
+</script>

@@ -1,0 +1,19 @@
+/* The steps of setup: the bar has only the mark and how pages look, as the other pages have nothing yet. */
+.lib-nav :is(.tabs, .tb-search, .ask-btn), .site-menu > :is(a, hr, .menu-name) { display: none !important; }
+.brand { pointer-events: none; }
+.without { gap: 1.5rem; justify-content: space-between; }
+.without p { max-width: 24rem; color: var(--ink-2); font-size: var(--fs-ui); text-wrap: pretty; }
+.without .btn { flex: none; }
+.form-foot .btn-quiet { padding-inline: 0; }
+.form-foot .btn-quiet:hover { background: none; color: var(--accent); }
+@media (max-width: 600px) {
+  body { --foot: 0px; }
+  .without { flex-direction: column; align-items: flex-start; gap: .75rem; }
+  /* Skip stands beside the step's number, where a thumb does not take it for the way on. */
+  .narrow { position: relative; }
+  .btn-skip { position: absolute; top: -.625rem; right: 0; }
+}
+.head .kicker { margin-bottom: .5rem; }
+/* The list of how you study is saved, not skipped, and nothing leads away while it is being changed. */
+[data-step="study"]:has(.panel, .busy) .btn-skip, [data-step="study"]:has(.panel):has(.give, .busy) .btn-back { display: none; }
+.results:empty { display: none; }

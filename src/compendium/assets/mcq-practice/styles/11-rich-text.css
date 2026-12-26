@@ -1,0 +1,58 @@
+/* A box of bank text, as bank.py rendered it. The build nests
+   assets/shared/content.css under .rich, before this file: these rules fit
+   that content to this page. */
+.rich {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rich > * {
+  margin: 0.7em 0;
+}
+.rich > :first-child {
+  margin-top: 0;
+}
+.rich > :last-child {
+  margin-bottom: 0;
+}
+.rich strong {
+  font-weight: 600;
+}
+.rich ul,
+.rich ol {
+  padding-left: 1.5em;
+}
+.rich ul {
+  list-style: disc;
+}
+.rich ol {
+  list-style: decimal;
+}
+.rich li + li {
+  margin-top: 0.25em;
+}
+.rich code {
+  letter-spacing: 0;
+}
+.opt.is-right .rich code,
+.opt.is-wrong .rich code,
+.opt.is-picked .rich code,
+.feedback .rich code {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.rich pre.code {
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+}
+.rich pre.code:focus-visible {
+  outline-offset: -2px;
+}
+.rich pre.code code {
+  font-size: calc(13.5px * var(--reading));
+  color: var(--ink);
+}
+.rich img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--r);
+  vertical-align: middle;
+}

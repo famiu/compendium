@@ -1,0 +1,184 @@
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.muted {
+  color: var(--ink-3);
+}
+.grow {
+  flex: 1 1 auto;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+.icon {
+  flex: none;
+  display: block;
+}
+/* This page's own controls, beside those every page has (shared/controls.css). */
+.btn kbd {
+  margin-left: 2px;
+  opacity: 0.7;
+  border-color: currentColor;
+  color: inherit;
+}
+.btn.is-flagged {
+  border-color: var(--unsure);
+  background: var(--unsure-bg);
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 500;
+}
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (hover: none) {
+  .btn kbd,
+  .guess kbd {
+    display: none;
+  }
+}
+.input {
+  width: 100%;
+}
+select.input {
+  appearance: none;
+  padding-right: 2.125rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 12px;
+  text-overflow: ellipsis;
+}
+.input-number {
+  width: 92px;
+}
+.check {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: var(--r-s);
+  background: var(--paper);
+  cursor: pointer;
+}
+.check:before {
+  content: "";
+  width: 10px;
+  height: 5px;
+  margin-top: -2px;
+  border-left: 2px solid var(--on-accent);
+  border-bottom: 2px solid var(--on-accent);
+  transform: rotate(-45deg) scale(0);
+  transition: transform 0.1s;
+}
+.check:checked {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+.check:checked:before {
+  transform: rotate(-45deg) scale(1);
+}
+.check:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* One of a few choices. The wrapping kind has too many for a line. */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-l);
+  background: var(--paper);
+}
+.segment {
+  min-height: var(--control-s);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.segment:hover {
+  background: var(--wash);
+}
+.segment[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.segment:focus-visible {
+  outline-offset: -2px;
+}
+.segmented.is-wrap {
+  background: none;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+}
+.segmented.is-wrap .segment {
+  border: 1px solid var(--rule-strong);
+  border-radius: 99px;
+}
+.segmented.is-wrap .segment[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.chip {
+  overflow-wrap: anywhere;
+}
+.chip.is-unsure {
+  background: var(--unsure-bg);
+  color: var(--unsure);
+}
+.state {
+  font-weight: 600;
+}
+.state.is-right,
+.state.is-solid {
+  color: var(--good);
+}
+.state.is-wrong,
+.state.is-weak {
+  color: var(--bad);
+}
+.state.is-guess {
+  color: var(--unsure);
+}
+.state.is-open,
+.state.is-new,
+.state.is-learning,
+.state.is-star {
+  color: var(--ink-2);
+}
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+.notice.is-bad {
+  background: var(--bad-bg);
+}

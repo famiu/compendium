@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "degree.schema.json",
+  "title": "Degree.yaml",
+  "description": "The user's degree: the university, the program, the student and how the degree is graded, in Degree.yaml at the root of the compendium folder. The program's courses and requirements are in Curriculum.yaml (references/curriculum.schema.json), and each term's courses and grades in its Term.yaml. Every value is read as a string, except true and false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "university",
+    "university_short",
+    "program",
+    "timezone"
+  ],
+  "properties": {
+    "university": {
+      "description": "Full name of the university.",
+      "type": "string",
+      "minLength": 1
+    },
+    "university_short": {
+      "description": "Short name or abbreviation of the university.",
+      "type": "string",
+      "minLength": 1
+    },
+    "program": {
+      "description": "Full name of the degree program.",
+      "type": "string",
+      "minLength": 1
+    },
+    "term": {
+      "description": "What the university calls a term, the period it teaches in and Term.yaml records, in the singular and lower case, e.g. quarter, trimester or term: the site uses it. Leave it out for semester.",
+      "type": "string",
+      "minLength": 1
+    },
+    "terms": {
+      "description": "The names of one academic year's terms, in the order they are taught, as the university writes them, with each year in them as {yyyy} or {yy} for the year the academic year starts in, or {yyyy+1} or {yy+1} for the one after: [\"Fall {yyyy}-{yy+1}\", \"Spring {yyyy}-{yy+1}\"] for Fall 2030-31 and Spring 2030-31, [\"Fall {yyyy}\", \"Winter {yyyy+1}\", \"Spring {yyyy+1}\"] for Fall 2030, Winter 2031 and Spring 2031. Where the year in the names is the calendar year, start with the first term of that year instead. Include terms a student can skip, such as a summer term. The planner names the terms ahead from it, and the latest Term.yaml's name must fit one of them. Leave it out when the names hold no year, such as Semester 3: the planner then numbers them.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[^{}]*(\\{yy(yy)?(\\+1)?\\}[^{}]*)+$"
+      }
+    },
+    "student": {
+      "description": "The student's details. Leave it out, or any key in it, when unknown.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Full name, written as on submissions.",
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "description": "Student ID.",
+          "type": "string",
+          "minLength": 1
+        },
+        "email": {
+          "description": "Email address the user writes to teachers from.",
+          "type": "string",
+          "minLength": 1
+        },
+        "majors": {
+          "description": "The majors the student has declared, each a name from majors in Curriculum.yaml. Leave it out while none is declared.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "minors": {
+          "description": "The minors the student has declared, each a name from minors in Curriculum.yaml. Leave it out while none is declared.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "numeric_grades": {
+      "description": "A scale whose grades are numbers, such as percentages, marks out of 20 or 1.0 to 5.0: a course's grade is then a number from worst to best, and the mean of the grades takes the place of the GPA. Leave it out for a scale of named grades (grades). A university that gives a few courses a named grade as well, such as a pass without a mark, has both.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["best", "worst", "pass"],
+      "properties": {
+        "best": {"$ref": "#/$defs/number", "description": "The best grade, e.g. 100, or 1.0 where lower is better."},
+        "worst": {"$ref": "#/$defs/number", "description": "The worst grade, e.g. 0, or 5.0 where lower is better."},
+        "pass": {"$ref": "#/$defs/number", "description": "The lowest grade that passes a course, e.g. 40 or 4.0."}
+      }
+    },
+    "grades": {
+      "description": "The named grades a course can get, each with its grade points. A grade without points, such as a withdrawal, does not count toward the GPA. Leave it out until a grade is recorded.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "grade"
+        ],
+        "properties": {
+          "grade": {
+            "description": "The grade as the university writes it, e.g. A or B+.",
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "description": "Grade points, e.g. 4.00.",
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d+)?$"
+          },
+          "pass": {
+            "description": "false for a grade that does not pass the course. Leave it out for a passing grade.",
+            "const": false
+          }
+        }
+      }
+    },
+    "retakes": {
+      "description": "Which grades of a course taken more than once count toward the CGPA or overall average: the latest, even when it is lower; the best; or all of them. With best or all, a course passed once stays passed. Leave it out for latest.",
+      "enum": ["latest", "best", "all"]
+    },
+    "timezone": {
+      "description": "IANA time zone of the university, e.g. Europe/London. All times in Term.yaml are in this zone.",
+      "type": "string",
+      "pattern": "^[A-Za-z_]+(/[A-Za-z0-9_+-]+)+$|^UTC$"
+    }
+  },
+  "$defs": {
+    "number": {
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+)?$"
+    }
+  }
+}

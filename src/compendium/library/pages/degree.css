@@ -1,0 +1,185 @@
+/* The Degree page and the planner. Every rule is under .degree, and the classes are
+   their own (dg-), so nothing here reaches another page of the Library. Amber (--uncertain)
+   marks only what needs confirmation. */
+.degree { font-variant-numeric: tabular-nums; }
+.degree [hidden] { display: none !important; }
+.degree :is(h1, h2, h3, h4, p, ul, ol) { margin: 0; padding: 0; }
+.degree :is(h2, h3, h4) { font-weight: 600; color: var(--ink); text-wrap: balance; }
+.degree :is(h2, .dg-big) { font-size: var(--fs-h2); line-height: 1.35; letter-spacing: -.025em; }
+.degree h3:not(.dg-big) { font-size: var(--fs-h3); line-height: 1.35; letter-spacing: -.015em; }
+.degree a { transition: color .12s; }
+.degree a:hover { color: var(--accent); }
+.dg-find { width: min(22rem, 100%); }
+.dg-help { color: var(--ink-2); font-size: var(--fs-small); }
+.dg-num, .dg-code { font-size: var(--fs-small); color: var(--ink-2); }
+.dg-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.dg-name small { margin-left: 0.625rem; font-size: var(--fs-fine); font-weight: 400; color: var(--ink-3); }
+.degree .notice { margin: 0 0 1.5rem; padding: .75rem var(--pad); }
+.degree :is(.dg-ask, .dg-issues .is-ask) { color: var(--uncertain); }
+
+/* ---------- the head ---------- */
+.dg-line { display: flex; align-items: flex-start; gap: 0 1rem; margin-top: 0.625rem; }
+.degree .dg-line .act { color: var(--accent); font-size: var(--fs-small); font-weight: 500; line-height: 1.5; }
+.dg-program { font-size: var(--fs-small); color: var(--ink-2); }
+.dg-update { margin-bottom: 1.5rem; }
+.dg-update > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .375rem; }
+.degree .dg-update h2 { font-size: var(--fs-ui); letter-spacing: 0; }
+.dg-update .btn-quiet { margin-right: -.75rem; }
+@media (min-width: 601px) { .dg-update .give { background: var(--panel); } }
+.degree .dg-program p { margin-top: 0.375rem; }
+.degree .dg-program .meta { margin-left: -1.6em; }
+.degree .tabbed { padding-block: 1.25rem; }
+/* With one section shown at a time the tab names it, and its heading is for screen readers. */
+.degree .tabbed > section > h2 { margin-bottom: 1.25rem; }
+.degree.is-tabbed .tabbed > section { margin-top: 0; scroll-margin-top: 100vh; }
+.degree.is-tabbed .tabbed > section > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.degree :is(.dg-split, aside) { min-width: 0; }
+.dg-split { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(18.75rem, 1fr); gap: clamp(2.25rem, 6vw, 5.5rem); }
+
+/* ---------- progress ---------- */
+.degree .dg-total { margin: 0.375rem 0 0.625rem; font-size: 2.75rem; line-height: 1.3; letter-spacing: -.035em; font-weight: 600; }
+.dg-total span { font-size: var(--fs-h2); font-weight: 400; letter-spacing: -.02em; color: var(--ink-2); }
+.dg-meter { display: flex; height: 0.4375rem; overflow: hidden; border-radius: 99px; background: var(--rule); }
+.dg-total + .dg-meter { height: 0.75rem; }
+.dg-meter .m-done, .dg-legend .is-done::before { background: var(--accent-fill); }
+.dg-meter .m-doing, .dg-legend .is-doing::before { background: linear-gradient(to bottom right, var(--ink-3) 25%, var(--rule) 25% 50%, var(--ink-3) 50% 75%, var(--rule) 75%) 0 0 / 5px 8px; }  /* a tile, as Firefox draws so fine a repeating gradient as specks */
+.dg-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.125rem; font-size: var(--fs-small); color: var(--ink-2); }
+.degree .dg-legend { margin: 0.875rem 0 0; }
+.dg-legend span::before { content: ""; display: inline-block; width: 0.5625rem; height: 0.5625rem; margin-right: 0.4375rem; border-radius: 2px; background: var(--rule); }
+.degree .dg-legend ~ .dg-help { margin-top: 0.625rem; }
+.degree .dg-help a { color: var(--accent); font-weight: 500; }
+.dg-help a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.degree .dg-needs { margin-top: var(--section); }
+.dg-measure { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.375rem 1rem; margin: 1.125rem 0; }
+.degree .dg-measure b { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.dg-measure .dg-meter { flex: 0 0 100%; }
+.dg-measures { margin-top: 1.5rem; padding-top: 1.125rem; border-top: 1px solid var(--rule); }
+.degree .dg-measures :is(h3, h4) { font-size: var(--fs-body); letter-spacing: 0; }
+.degree .dg-measures + .dg-help { padding-top: 1rem; border-top: 1px solid var(--rule); }
+.degree .dg-states { margin-top: 0.75rem; }
+.dg-states > li { border-top: 1px solid var(--rule); }
+.dg-states > li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto 1rem; gap: 0.875rem; padding: var(--row) 0; }
+.dg-states > li > span { color: var(--ink-3); }
+.dg-states a::after { content: "→"; color: var(--ink-3); }
+.dg-states a:hover::after { color: var(--accent); }
+.degree .dg-states + h3 { margin-top: var(--section); }
+.degree aside > h3 + .dg-help { margin-top: 0.5rem; }
+.degree .chain { margin-top: 1.125rem; }
+.degree .chain li { position: relative; padding: 0 0 1rem 1.4375rem; }
+.degree .chain li::before { content: ""; position: absolute; top: 0.375rem; left: 0; width: 0.5rem; height: 0.5rem; border: 1.5px solid var(--accent); border-radius: 50%; }
+.degree .chain li:not(:last-child)::after { content: ""; position: absolute; top: 1.1875rem; left: 0.25rem; height: calc(100% - 1rem); border-left: 1px solid var(--rule); }
+.degree .chain a { display: block; line-height: 1.4; }
+.degree .chain :is(b, span) { display: block; }
+.degree .chain b { font-size: var(--fs-fine); color: var(--ink-2); }
+.degree .chain span { font-size: var(--fs-ui); font-weight: 500; color: var(--ink); }
+.degree .chain a:hover :is(b, span) { color: var(--accent); }
+
+/* ---------- grades ---------- */
+.dg-forecast { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.125rem; color: var(--ink-2); font-size: var(--fs-ui); }
+.dg-forecast p { flex: 1; min-width: 9.375rem; }
+.dg-term { margin-top: 1.25rem; }
+.dg-term + .dg-term { margin-top: var(--section); }
+.dg-term-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.125rem; padding-bottom: 0.375rem; }
+.dg-stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.dg-stats b { color: var(--ink); }
+.dg-projected { font-size: var(--fs-small); font-weight: 500; color: var(--accent); }
+.dg-grades { width: 100%; border-collapse: collapse; text-align: left; }
+.dg-grades :is(th, td) { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--rule-soft); vertical-align: middle; overflow-wrap: anywhere; }
+.dg-grades tbody tr:last-child td { border-bottom: 0; }
+.dg-grades th { font-size: var(--fs-small); font-weight: 500; color: var(--ink-2); }
+.dg-grades :is(th, td):first-child { width: 7.1875rem; padding-left: 0; }
+.dg-grades :is(th, td):nth-child(3) { width: 5.3125rem; text-align: right; }
+.dg-grades :is(th, td):last-child { width: 6.625rem; padding-right: 0; text-align: right; white-space: nowrap; }
+.dg-unit { display: none; }
+.dg-grade { font-weight: 600; }
+.degree .missing { font-size: var(--fs-small); font-weight: 400; color: var(--ink-3); }
+.degree .what-if { min-width: 5.3125rem; }
+.dg-grades .picker { min-width: 5.3125rem; }
+.dg-terms + .dg-help { margin-top: 1.75rem; max-width: 44rem; }
+
+/* ---------- eligible courses ---------- */
+.dg-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+.dg-group { margin-bottom: 2.5rem; }
+.degree .dg-group > h3 { margin-bottom: 0.75rem; }
+.degree .dg-group > .dg-help { margin: -0.375rem 0 0.75rem; }
+.dg-opt { border-top: 1px solid var(--rule); }
+.dg-opt > summary {
+  display: grid; grid-template-columns: 1rem 5.625rem minmax(0, 1fr) 5.625rem 6.25rem; align-items: baseline; gap: 0.25rem 0.75rem;
+  padding: var(--row) 0;
+}
+.dg-opt > summary::before { margin-right: 0; }
+.dg-opt .dg-num { text-align: right; }
+.dg-whys { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: var(--fs-small); color: var(--ink-2); }
+.dg-opt[open] .dg-whys { display: none; }  /* what it requires is below */
+.dg-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; padding: 0.375rem 0 1.375rem 1.75rem; font-size: var(--fs-ui); }
+.degree .dg-more h4 { margin-bottom: 0.5rem; font-size: var(--fs-ui); }
+.dg-more li { margin: 0.5rem 0; overflow-wrap: anywhere; }
+.dg-more li small { display: block; font-size: var(--fs-small); color: var(--ink-2); }
+.dg-more a b { color: var(--accent); }
+
+/* ---------- the plan ---------- */
+.dg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+@media (max-width: 680px) { .dg-tools .btn { padding: 0 0.625rem; font-size: var(--fs-small); } }
+.dg-msg { margin-left: 0.5rem; font-size: var(--fs-small); color: var(--ink-2); }
+.degree .dg-help + .notice, .degree .notice + .notice { margin: 1rem 0 0; }
+.degree .dg-planned { margin-top: 2rem; }
+.dg-planned-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--rule); }
+.degree .dg-planned-head h2 { font-size: var(--fs-h3); letter-spacing: -.015em; }
+.dg-nth { font-size: var(--fs-small); color: var(--ink-2); }
+.dg-planned-head .dg-num { margin-left: auto; }
+.dg-planned li { display: grid; grid-template-columns: 4.875rem minmax(0, 1fr) auto 2rem; align-items: baseline; gap: 0.375rem 0.5rem; padding: var(--row) 0; border-bottom: 1px solid var(--rule-soft); }
+.dg-planned li.is-empty { display: block; font-size: var(--fs-ui); color: var(--ink-3); }
+.dg-issues { grid-column: 2 / -1; font-size: var(--fs-small); color: var(--ink-2); }
+.dg-issues > span { display: block; }
+.dg-planned li .dg-rm { align-self: center; margin: -0.5rem 0; }
+.degree .dg-add { margin: 1rem 0 0; }
+.degree .dg-add :is(select, .picker) { width: 100%; }
+.degree .dg-sum { margin-top: 0.5rem; font-size: var(--fs-small); color: var(--ink-2); }
+.dg-left { border-top: 1px solid var(--rule); }
+.dg-left summary { padding: var(--row) 0; font-weight: 500; }
+.dg-left li { margin: 0 0 0.5rem 1.375rem; font-size: var(--fs-small); }
+.degree .dg-after > .dg-help { padding-top: 0.875rem; border-top: 1px solid var(--rule); }
+.degree .dg-after > .dg-help + .dg-left { margin-top: 0.875rem; }
+@media (min-width: 841px) and (min-height: 700px) {
+  .dg-planner aside { position: sticky; top: calc(var(--bar) + 1.5rem); align-self: start; }
+}
+
+/* ---------- narrow ---------- */
+@media (max-width: 840px) {
+  .dg-split { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+  .dg-opt > summary { grid-template-columns: 0.75rem minmax(0, 1fr) auto; gap: 0.375rem 0.5625rem; }
+  .dg-opt .dg-name { grid-column: 2; grid-row: 2; }
+  .dg-opt .dg-opens { grid-column: 3; grid-row: 2; }
+  .dg-whys { grid-column: 2 / -1; }
+  .dg-more { grid-template-columns: minmax(0, 1fr); padding-left: 1.3125rem; }
+}
+@media (max-width: 600px) {
+  .degree .dg-grades, .dg-grades tbody { display: block; }
+  .dg-grades thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dg-grades tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3125rem 0.5rem; padding: 0.75rem 0; border-bottom: 1px solid var(--rule); }
+  .dg-grades tbody tr:last-child { border-bottom: 0; }
+  .degree .dg-grades td:nth-child(n) { display: block; width: auto; padding: 0; border: 0; text-align: left; }
+  .dg-grades td:nth-child(2) { grid-row: 2; font-weight: 500; line-height: 1.4; }
+  .dg-grades td:nth-child(3) { grid-row: 3; }
+  .dg-unit { display: inline; }
+  .dg-grades td:last-child { grid-column: 2; grid-row: 1 / 4; align-self: center; }
+  .dg-planned li { grid-template-columns: minmax(0, 1fr) auto 2rem; }
+  .dg-planned .dg-code, .dg-issues { grid-column: 1 / -1; }
+}
+
+/* ---------- print ---------- */
+/* The section shown prints, or the plan, without what is for changing it. */
+@media print {
+  .dg-tools, .dg-add, .dg-rm, .dg-forecast button, .dg-filters { display: none !important; }
+  .dg-split { display: block; }
+  .dg-split aside { margin-top: 2rem; }
+  .dg-planned, .dg-term, .dg-measures { break-inside: avoid; }
+  .dg-meter, .dg-legend span::before { print-color-adjust: exact; }
+}
+
+/* A tab's section fades in, and its bars fill. */
+@media (prefers-reduced-motion: no-preference) {
+  .degree.is-tabbed .tabbed > section { animation: fade .2s; }
+  .dg-meter .m-done { animation: dg-fill .6s .1s ease-out backwards; }
+}
+@keyframes dg-fill { from { flex-grow: 0; width: 0; } }

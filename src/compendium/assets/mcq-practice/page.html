@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- Made with Compendium, https://github.com/famiu/compendium (AGPL-3.0-or-later). You may use, share and
+     license this page as you like: see LICENSE-EXCEPTIONS.md there. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>{{title}}</title>
+{{file shared/icon.html}}
+<style id="style-base">
+{{file mcq-practice/styles/01-fonts.css}}
+{{file shared/tokens.css}}
+{{file shared/controls.css}}
+{{file mcq-practice/styles/02-tokens.css}}
+{{file mcq-practice/styles/03-elements.css}}
+{{file mcq-practice/styles/04-controls.css}}
+{{file mcq-practice/styles/05-layout.css}}
+{{file mcq-practice/styles/06-study.css}}
+{{file mcq-practice/styles/07-dialogs.css}}
+{{file mcq-practice/styles/08-session.css}}
+{{file mcq-practice/styles/09-results.css}}
+{{file mcq-practice/styles/10-browse.css}}
+:where(.rich) {
+{{file shared/content.css}}
+}
+{{file mcq-practice/styles/11-rich-text.css}}
+{{file mcq-practice/styles/12-responsive.css}}
+</style>
+<style id="bank-fonts">{{bank-fonts}}</style>
+</head>
+<body>
+{{nav}}<div id="root"></div>
+<script type="application/json" id="bank-data">{{bank-data}}</script>
+<script type="application/json" id="bank-html">{{bank-html}}</script>
+<script id="code-content">
+{{file shared/dates.js}}
+{{file shared/content.js}}
+{{file shared/near.js}}
+</script>
+<script id="code-core">
+(() => {
+"use strict";
+{{file mcq-practice/scripts/dom.js}}
+{{file mcq-practice/scripts/util.js}}
+{{file mcq-practice/scripts/state.js}}
+{{file mcq-practice/scripts/bank/deck.js}}
+{{file mcq-practice/scripts/bank/question.js}}
+{{file mcq-practice/scripts/render/rich-text.js}}
+{{file mcq-practice/scripts/progress/records.js}}
+{{file mcq-practice/scripts/session/pick.js}}
+{{file mcq-practice/scripts/session/entries.js}}
+{{file mcq-practice/scripts/progress/save.js}}
+{{file mcq-practice/scripts/session/session.js}}
+{{file mcq-practice/scripts/progress/backup.js}}
+{{file mcq-practice/scripts/bank/open.js}}
+{{file mcq-practice/scripts/ui/overlays.js}}
+{{file mcq-practice/scripts/progress/actions.js}}
+{{file mcq-practice/scripts/ui/help.js}}
+{{file mcq-practice/scripts/ui/head.js}}
+{{file mcq-practice/scripts/ui/router.js}}
+{{file mcq-practice/scripts/ui/prefs.js}}
+{{file mcq-practice/scripts/session/presets.js}}
+{{file mcq-practice/scripts/screens/session-builder.js}}
+{{file mcq-practice/scripts/screens/study.js}}
+{{file mcq-practice/scripts/session/clock-and-keys.js}}
+{{file mcq-practice/scripts/session/actions.js}}
+{{file mcq-practice/scripts/screens/session.js}}
+{{file mcq-practice/scripts/ui/question-parts.js}}
+{{file mcq-practice/scripts/screens/results.js}}
+{{file mcq-practice/scripts/screens/browse.js}}
+{{file mcq-practice/scripts/boot.js}}
+boot();
+})();
+</script>
+</body>
+</html>

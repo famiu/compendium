@@ -1,0 +1,49 @@
+[project]
+name = "compendium"
+version = "0.1.0a1"
+description = "Turn an AI coding agent into your university study assistant: it files notes and slides, tracks classes, deadlines and grades, and makes study material."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "LICENSE-EXCEPTIONS.md"]  # those of bundled files are in assets/
+authors = [{ name = "Famiu Haque" }]
+keywords = ["university", "coursework", "study", "notes", "agent-skill"]
+classifiers = [
+    "Private :: Do Not Upload",  # releases are on GitHub: see "Releases" in AGENTS.md
+    "Intended Audience :: Education",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Education",
+]
+dependencies = [
+    "brotli",
+    "fonttools",
+    "jsonschema",
+    "markdown-it-py",
+    "matplotlib",
+    "mdit-py-plugins",
+    "mini-racer",
+    "numpy",
+    "pillow",
+    "pillow-heif",
+    "pypdfium2",
+    "python-docx",
+    "python-pptx",
+    "pyyaml",
+    "resvg-py",
+    "schemdraw",
+    "tzdata; sys_platform == 'win32'",
+]
+
+[project.urls]
+Homepage = "https://github.com/famiu/compendium"
+Guide = "https://github.com/famiu/compendium/blob/main/docs/guide.md"
+Issues = "https://github.com/famiu/compendium/issues"
+
+[project.scripts]
+compendium = "compendium.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

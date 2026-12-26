@@ -1,0 +1,38 @@
+/* The form of a `numeric` block (numeric.py): its blanks, and what the check says of them. */
+.numeric { margin: 1.75rem 0; padding: var(--pad); border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--sheet); font: 400 var(--fs-body)/1.5 var(--f-ui); }
+/* Once every value is right the form turns green, from the button outwards. */
+.numeric { position: relative; isolation: isolate; transition: border-color .4s; }
+.numeric::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--r-l) - 1px); background: var(--green-soft);
+  clip-path: circle(0 at 5rem calc(100% - 2.5rem));
+}
+.numeric.is-right { border-color: var(--green-edge); }
+.numeric.is-right::before { clip-path: circle(150% at 5rem calc(100% - 2.5rem)); transition: clip-path .7s ease-out; }
+.check-row input.is-right { border-color: var(--green-edge); }
+.numeric p { margin: 0; }
+.numeric > .check-title { margin-bottom: 1rem; font: 600 var(--fs-h3)/1.35 var(--f-ui); letter-spacing: -.015em; }
+.check-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 32%); align-items: center; gap: .3rem 1rem; margin: .6rem 0; }
+.check-row input { width: 100%; font-variant-numeric: tabular-nums; }
+/* The row of the value to look at again is tinted red, a little past its edges, with the clue in it. */
+.check-row { position: relative; }
+.check-row::before {
+  content: ""; position: absolute; inset: -.5rem -.625rem; z-index: -1; border-radius: var(--r); opacity: 0; transition: opacity .25s;
+  background: var(--red-soft);
+}
+.check-row:has([aria-invalid="true"])::before { opacity: 1; }
+.check-row:has([aria-invalid="true"]) { margin-block: 1.1rem; }
+.check-row input[aria-invalid="true"] { border-color: var(--red-edge); outline-color: var(--red-edge); }
+.check-clue { grid-column: 1 / -1; color: var(--red); font-size: var(--fs-ui); }
+.check-clue:empty { display: none; }
+.check-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 1rem; }
+.check-actions[hidden] { display: none; }
+.numeric.is-right .btn { padding-inline: 0; background: none; color: var(--green); }
+.numeric.is-right .btn::before { content: ""; width: .375rem; height: .75rem; margin: -.1875rem .125rem 0 .25rem; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.check-actions output, .check-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .numeric, .numeric.is-right::before, .check-row::before { transition: none; } }
+@media print {
+  .numeric::before, .check-row::before { display: none; }
+  .numeric { break-inside: avoid; background: none; }
+  .check-actions, .check-clue { display: none !important; }
+  .check-row input { border: 0; border-bottom: 1px solid #000; border-radius: 0; background: none; color: transparent; }
+}

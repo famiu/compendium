@@ -1,0 +1,89 @@
+/* The look of what a document is written in besides code, maths and tables (content.css):
+   text and lists, solutions, figures and callouts. A document uses these rules as they are;
+   the Ask panel nests both files under its answers. */
+
+/* ---------- text ---------- */
+p { margin: 0 0 1em; }
+p, li { text-wrap: pretty; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.go-to { text-decoration: none; }
+.go-to:hover { text-decoration: underline; }
+.go-to svg { width: 1em; height: 1em; vertical-align: -.125em; }
+strong, b { font-weight: 650; }
+ul, ol { margin: 0 0 1em; padding-left: 1.4em; }
+li { margin: .25em 0; }
+li > ul, li > ol { margin: .25em 0 0; }
+li > p { margin-bottom: .5em; }
+ul > li::marker { color: var(--ink-3); }
+ol > li::marker { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 2.5em 0; }
+/* A section's heading already separates it from the one before. */
+:is(section, .lead) > hr:last-child { display: none; }
+
+/* ---------- hints and solutions ---------- */
+details.reveal { margin: 1.1em 0; padding: 0 var(--pad); border: 1px solid var(--rule); border-radius: var(--r-l); }
+details.reveal[open] { border-color: var(--rule-strong); }
+details.reveal > summary {
+  margin: 0 calc(-1 * var(--pad)); padding: var(--row) var(--pad); border-radius: var(--r-l);
+  font: 600 var(--fs-body)/1.35 var(--f-ui); color: var(--accent); user-select: none;
+}
+details.reveal > summary:hover { background: var(--wash); }
+details.reveal > .details-body { padding: .2rem 0 1rem; }
+/* Spacing inside a block comes from its own padding, not from its first and last children. */
+:is(.details-body, blockquote, li, td) > :first-child { margin-top: 0; }
+.details-body > :last-child { margin-bottom: 0; }
+
+/* figures: a diagram, and a diagram with a title or caption, an activity or a group of
+   diagrams in a panel: the title above, the caption under a rule */
+blockquote { margin: 1.5rem 0; padding: .1rem 0 .1rem 1.15rem; border-left: 2px solid var(--rule-strong); color: var(--ink-2); }
+blockquote > :last-child { margin-bottom: 0; }
+figure { margin: 1.6em 0; }
+figure.diagram > .diagram-box { text-align: center; }
+figure.diagram svg { display: inline-block; vertical-align: top; max-width: 100%; height: auto; min-width: var(--min-w, 0); }
+figure.panel { --inset: var(--pad); min-width: 0; border: 1px solid var(--rule); border-radius: var(--r-l); }
+.panel > .figure-title { margin: 0; padding: var(--inset) var(--inset) 0; font: 600 var(--fs-h3)/1.35 var(--f-ui); letter-spacing: -.015em; color: var(--ink); }
+.panel > .diagram-box { padding: var(--inset); }
+.panel > figcaption {
+  margin: 0 var(--inset); padding: var(--row) 0 var(--inset); border-top: 1px solid var(--rule);
+  font: 400 var(--fs-body)/1.5 var(--f-ui); color: var(--ink-2);
+}
+/* An activity's page fills the panel's width and is as tall as its content says. The page
+   pads its content by 4px for focus rings (activity-frame.html), so the frame is set out by as much. */
+.activity-frame { display: block; width: calc(100% - 2 * var(--inset) + 8px); height: 12rem; margin: calc(var(--inset) - 4px); border: 0; }
+/* A group's diagrams share a row while each has room, and stack when it has not. */
+.figure-panels {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.5rem;
+  padding: var(--inset);
+}
+.figure-panels > figure { margin: 0; min-width: 0; border: 0; border-radius: 0; background: none; }
+.figure-panels > figure > .figure-title { padding: 0 0 .5rem; text-align: center; font-size: var(--fs-small); letter-spacing: 0; }
+.figure-panels > figure > .diagram-box { padding: 0; }
+.figure-panels > figure > figcaption { margin: .5rem 0 0; padding: 0; border: 0; text-align: center; font-size: var(--fs-small); letter-spacing: 0; }
+
+/* callouts */
+aside.callout {
+  --mark: var(--accent); position: relative; margin: 1.4em 0; padding: 1rem var(--pad); border-left: 2px solid var(--mark);
+  background: var(--sheet); --sx-bg: var(--sheet); --d-paper: var(--sheet); font-size: .94em;
+}
+aside.callout > :last-child { margin-bottom: 0; }
+.callout-title { margin: 0 0 .4rem; font: 600 var(--fs-ui)/1.4 var(--f-ui); color: var(--mark); }
+aside.callout code { background: var(--paper); }
+aside.callout pre.code { background: var(--paper); }
+aside.callout pre.code code { background: none; }
+aside.callout[data-kind="formula"] .math-display { margin: .5em 0; }
+aside.callout[data-kind="key"] { --mark: var(--ink); font-weight: 550; }
+aside.callout[data-kind="note"] { --mark: var(--rule-strong); }
+aside.callout[data-kind="note"] > .callout-title { color: var(--ink-2); }
+aside.callout[data-kind="note"]:not(:has(> .callout-title)) > p:first-child::before { content: "Note"; font: 600 14px/1 var(--f-ui); color: var(--ink-3); margin-right: .6em; }
+aside.callout[data-kind="warning"] { --mark: var(--amber); }
+aside.callout[data-kind="tip"] { --mark: var(--green); }
+aside.callout[data-kind="added"] { --mark: var(--rule-strong); border-left-style: dashed; }
+aside.callout[data-kind="added"] > .callout-title { color: var(--ink-2); }
+aside.callout[data-kind="added"] > .callout-title::before { content: "Added · "; }
+aside.callout[data-kind] > :is(:first-child, .callout-title + *) { margin-top: 0; }
+
+/* symbols in text */
+.sym { white-space: nowrap; font-family: var(--f-ui); }
+.sym-star { color: var(--ink-2); }
+.sym-warn { color: var(--amber); }
+.sym-ok { color: var(--green); }

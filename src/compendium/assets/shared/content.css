@@ -1,0 +1,110 @@
+/* The look of rendered content: code, maths and tables, as build_html.py writes
+   them. The document page uses these rules as they are; the MCQ Practice page
+   nests them under its content boxes. Colours and fonts are the page's tokens. */
+code {
+  font: 450 .8em/1 var(--f-code); font-variant-ligatures: none;
+  background: var(--sheet); border-radius: 3px; padding: .14em .32em;
+  letter-spacing: -.01em; overflow-wrap: anywhere;
+}
+code.nw { white-space: nowrap; }
+/* A block wider than the text column is fitted by fitContent in content.js: it reaches into the free space right of the column, then a table tightens
+   and maths shrinks, and only what still does not fit scrolls sideways. A soft
+   shadow at an edge shows that more lies beyond it. The shadow is covered where
+   the block's background, --sx-bg, is the colour behind it: a page or a box sets
+   --sx-bg to its own background, and without one it is transparent. */
+.scroll-x {
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--rule-strong) transparent;
+  background:
+    linear-gradient(to right, var(--sx-bg, transparent) 50%, transparent) left / 2.2rem 100% no-repeat local,
+    linear-gradient(to left, var(--sx-bg, transparent) 50%, transparent) right / 2.2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--shade), transparent) left / 1rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--shade), transparent) right / 1rem 100% no-repeat scroll;
+  background-color: var(--sx-bg, transparent);
+}
+.scroll-x.fits { background-image: none; }
+pre.code {
+  --code-pad: 1.15rem; margin: 1.2em 0; padding: .95rem var(--code-pad); border-radius: 6px; tab-size: 4; background: var(--sheet);
+}
+pre.code code { font-size: .84rem; line-height: 1.65; background: none; padding: 0; white-space: pre; display: block; overflow-x: auto; overflow-wrap: normal; }
+
+/* maths (MathML) */
+math { font-family: var(--f-math); font-size: 1.12em; }
+.math-display { margin: 1em 0; padding: .3em .15em; text-align: center; }
+.math-display math[display="block"] { display: block math; margin: 0 auto; }
+/* A display formula in pieces (flow_points in build_html.py) stays on one centred
+   line while it fits. Too wide, its groups take a line each (.mf-stack, set by
+   fitContent in content.js); a group still too wide wraps before a relation,
+   then inside a chunk before a binary operator. The lines share a left edge, a
+   continuation line of a group or chunk is indented and its lines are of even
+   length, and the whole is centred. */
+.math-flow { display: inline-block; max-width: 100%; text-align: left; text-wrap: balance; line-height: 1.5; }
+.math-flow.mf-stack { display: inline-flex; flex-direction: column; align-items: flex-start; row-gap: .2em; }
+.mf-group, .mf-chunk {
+  display: inline-block; box-sizing: border-box; max-width: 100%; vertical-align: baseline;
+  padding-left: 1.4em; text-indent: -1.4em;
+}
+/* Each piece is a box, so its padding keeps the lines of a wrapped formula apart;
+   the flow's margin takes that padding back off the outside. */
+.mf-piece { display: inline-block; text-indent: 0; padding: .32em 0; }
+.math-flow { margin: -.32em 0; }
+/* The gap between groups is the space between them. */
+.mf-q { word-spacing: .85em; }
+.mf-qq { word-spacing: 1.95em; }
+/* A run of display equations reads as one derivation: centred as a whole, its
+   lines sharing a left edge. */
+.math-run { width: fit-content; max-width: 100%; margin-inline: auto; }
+.math-run > .math-display { text-align: left; }
+.math-run math[display="block"] { margin-left: 0; text-align: left; }
+.math-display + .math-display { margin-top: -.55em; }
+/* \dfrac and other display-size pieces inside running text keep the line steady. */
+p math mstyle[displaystyle="true"], li math mstyle[displaystyle="true"] { font-size: .86em; }
+td math, th math { font-size: 1.08em; }
+/* Column alignment for browsers that ignore MathML's columnalign attribute. */
+mtable[columnalign^="right left"] > mtr > mtd:nth-child(odd) { text-align: right; }
+mtable[columnalign^="right left"] > mtr > mtd:nth-child(even) { text-align: left; }
+mtable[columnalign^="left"] > mtr > mtd { text-align: left; }
+mtable[columnspacing="0em"] > mtr > mtd { padding-left: 0; padding-right: 0; }
+td mstyle[displaystyle="true"] { font-size: 1em; }
+/* \boxed and \fbox (boxes in maths.py). */
+mrow.boxed { border: 1px solid currentColor; padding: .2em .35em; }
+
+/* tables: horizontal rules only */
+.table-wrap { margin: 1.3em 0; }
+table { border-collapse: collapse; font: .9em/1.5 var(--f-ui); font-variant-numeric: tabular-nums lining-nums; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+/* Short cells stay on one line; a cell with a phrase or more of text (.long) wraps. */
+th, td { padding: .62rem 1.1rem; text-align: left; vertical-align: baseline; white-space: nowrap; }
+th:first-child, td:first-child { padding-left: .15rem; }
+th:last-child, td:last-child { padding-right: .15rem; }
+/* Headers keep their case: a column named i or A[i] must read as written. */
+thead th { font-weight: 600; border-bottom: 1px solid var(--rule-strong); vertical-align: bottom; }
+thead th:empty { padding: 0; }
+tbody tr + tr td { border-top: 1px solid var(--rule-soft); }
+tbody tr:has(mfrac) td { padding-top: .75rem; padding-bottom: .75rem; }
+td code, th code { background: none; padding: 0; font-size: .86em; overflow-wrap: normal; }
+:is(td, th).long { white-space: normal; min-width: 12rem; }
+/* A table too wide even with the free space beside the column: every cell wraps. */
+.fit-tight table { font-size: .84em; }
+.fit-tight :is(th, td) { white-space: normal; padding: .5rem .55rem; }
+.fit-tight :is(th, td):first-child { padding-left: .15rem; }
+.fit-tight :is(th, td):last-child { padding-right: .15rem; }
+.fit-tight :is(td, th).long { min-width: 9rem; }
+
+/* A Graphviz diagram's labels are text, in the page's font. */
+svg.diagram-dot text { font-family: var(--f-ui); }
+
+/* What opens the larger view (content.js): at the top right of a figure, and of a table that
+   scrolls sideways, where it stays as the table scrolls. */
+.larger { color: var(--ink-3); }
+figure:has(> .larger) { position: relative; }
+figure > .larger { position: absolute; top: .375rem; right: .375rem; }
+/* Without a frame there is no room beside the drawing, so it goes above it. */
+figure.diagram:not(.panel, .figure-panels *, .larger-view *, .opt *) { padding-top: var(--control-s); }
+figure.diagram:not(.panel) > .larger { top: 0; right: 0; }
+figure:has(> .larger) > .figure-title { padding-right: 3rem; }
+.table-wrap > .larger { position: sticky; left: calc(100% - var(--control-s)); display: flex; margin: 0; }
+:is(.table-wrap.fits, .figure-panels, figure[data-figure], .larger-view, .opt) .larger { display: none; }
+.larger-view :is(figure, .table-wrap) { margin: 0; border: 0; }
+.larger-view figure.diagram > .diagram-box { margin: 0; padding: 0; background: none; }
+.larger-view figure.diagram > .diagram-box > svg { max-width: none; min-width: 0; }
+@media print { .larger { display: none; } }
+@media (scripting: none) { .larger { display: none; } }

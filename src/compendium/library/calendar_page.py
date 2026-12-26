@@ -1,0 +1,214 @@
+"""Calendar: the term's classes, exams and deadlines at a secret address of the student's GitHub account,
+which a phone's calendar subscribes to. It is in Settings and the last step of setup.
+
+What the page asks for (save()) goes to GitHub, so it runs without lib.writing and takes it only to write a file."""
+from __future__ import annotations
+
+import re
+import threading
+from functools import lru_cache
+
+from compendium import config, edits, ical, resolve, term_edit
+from compendium.dates import time
+from compendium.library.forms import Refused, copied
+from compendium.library.views import esc, listing, part
+from compendium.resolve import Term
+
+TITLE = "Calendar"
+LEAD = "Your classes, exams and deadlines in your phone’s calendar."
+ADDRESS = "/settings/calendar"
+KINDS = {"Assessment": "Quizzes and assessments", "Deadline": "Assignments and deadlines", "Exam": "Exams"}
+DAYS = ((), (1,), (2,), (3,), (7,), (3, 1), (7, 1))  # before an event, to choose from
+TIMES = tuple(f"{hour:02}:00" for hour in range(6, 23))
+busy = threading.Lock()  # one change of the published calendar at a time
+BEHIND = "The calendar on your phone is not up to date."
+
+
+def summary(lib) -> str:
+    return "On" if config.read(lib.data)[0].get("calendar", {}).get("gist") else "Off"
+
+
+def script() -> str:
+    return part("calendar.js")
+
+
+def form(lib, setup: bool = False) -> str:
+    """In setup it is not said how to turn it off."""
+    gist = config.read(lib.data)[0].get("calendar", {}).get("gist")
+    return f'<style>\n{part("calendar.css")}\n</style>\n<div data-calendar="{ADDRESS}">{on(lib, gist, setup) if gist else off()}</div>'
+
+
+# ---------------------------------------------------------------- while it is off
+
+def off() -> str:
+    """How to turn it on, without the steps that are done."""
+    state = ical.gh_state()
+    steps = {"missing": '<p>1. Install it: <a class="act" href="https://cli.github.com" target="_blank" rel="noopener">cli.github.com</a></p><p>2. Open a terminal and sign in:</p>',
+             "signed out": "<p>Open a terminal and sign in:</p>"}.get(state, "")
+    kept = "Compendium saves your calendar at a secret address in your GitHub account."
+    button = '<button type="button" class="btn btn-primary" data-on{}>Turn on</button>'
+    if not steps:
+        return f'<div class="panel is-off cal-ready"><p>{kept}</p>{button.format("")}</div>'
+    needs = " You’ll need the GitHub CLI." if state == "missing" else ""
+    return (f'<div class="panel cal-off"><p>{kept}{needs}</p>{steps}{copied("gh auth login")}'
+            f'<div class="cal-turn"><span role="status">Not signed in yet</span>{button.format(" disabled")}</div></div>')
+
+
+# ---------------------------------------------------------------- while it is on
+
+@lru_cache(maxsize=16)
+def address(gist: str) -> str:
+    """The address to subscribe to, which GitHub is asked for once."""
+    return ical.raw_url(gist)
+
+
+def on(lib, gist: str, setup: bool = False) -> str:
+    try:
+        where = copied(address(gist))
+    except ical.CalendarError as e:
+        where = f'<p class="cal-fault">{esc(plain(lib, e))}</p>'
+    if lib.calendar_fault:
+        where += f'<p class="cal-fault">{BEHIND} {esc(lib.calendar_fault)}</p>'
+        republish(lib)
+    rem = ical.reminders(config.read(lib.data)[0])
+    rows = "".join(picker(name, kind, choices(sorted_days(rem[kind]))) for kind, name in KINDS.items())
+    clock = [(t, time(t), t == rem["time"]) for t in sorted({*TIMES, rem["time"]})]
+    return ('<div class="panel"><h2>Add it to your phone</h2><p>Subscribe to this address in your calendar app. Anyone with the address can see your calendar, so keep it private.</p>'
+            f'{where}{note(lib)}</div>'
+            f'<div class="panel cal-remind"><h2>Reminders</h2>{rows}{picker("Time of day", "time", clock)}</div>' + ("" if setup else
+            '<div class="panel is-off"><div><h2>Turn off calendar</h2><p>The calendar on your phone stops updating.</p></div>'
+            '<button type="button" class="btn btn-small" data-off>Turn off</button></div>'))
+
+
+def picker(name: str, kind: str, options: list[tuple[str, str, bool]]) -> str:
+    listed = "".join(f'<option value="{value}"{" selected" if chosen else ""}>{text}</option>' for value, text, chosen in options)
+    return f'<label class="line"><span>{name}</span><select class="input" name="{kind}" data-picker data-picker-align="end">{listed}</select></label>'
+
+
+def sorted_days(remind: list[str]) -> tuple[int, ...]:
+    return tuple(sorted({int(r[:-1]) for r in remind}, reverse=True))
+
+
+def choices(now: tuple[int, ...]) -> list[tuple[str, str, bool]]:
+    """What a kind's reminders can be, and what they are when that is something else."""
+    return [(" ".join(f"{n}d" for n in days), words(days), days == now) for days in (*DAYS, *(() if now in DAYS else (now,)))]
+
+
+def words(days: tuple[int, ...]) -> str:
+    """3 days and 1 day before."""
+    def said(n: int) -> str:
+        count, unit = (n // 7, "week") if n and n % 7 == 0 else (n, "day")
+        return f"{count} {unit}{'' if count == 1 else 's'}"
+    before = [said(n) for n in days if n]
+    out = listing(before) + " before" if before else ""
+    return " and ".join(filter(None, (out, "on the day" if 0 in days else ""))).capitalize() or "None"
+
+
+def note(lib) -> str:
+    """That a term's classes are not in the calendar yet, with the way to add its last day."""
+    waiting = ical.without_last_day(lib.data)
+    if not waiting:
+        return ""
+    term = waiting[0]
+    first = term.first_class + resolve.dt.timedelta(days=1)
+    near = max([first, resolve.today_in(lib.data), *(e.end for e in term.events)])
+    return ('<p class="cal-note">Your calendar includes exams and deadlines. To include classes, enter the last day of classes. '
+            f'<button type="button" class="act" data-last="{esc(term.dir.name)}" data-min="{first}" data-near="{near}" aria-haspopup="dialog" aria-expanded="false">Add date</button></p>')
+
+
+def save_last_day(lib, term: Term, day: resolve.dt.date) -> None:
+    try:
+        term_edit.set_last_day(lib.data, term, day)
+    except term_edit.Refused as e:
+        raise Refused(str(e)) from None
+
+
+# ---------------------------------------------------------------- what the page asks for
+
+def plain(lib, e: ical.CalendarError) -> str:
+    """What went wrong with the calendar, for the student."""
+    said = str(e).replace(str(lib.data), "").lstrip("/\\")
+    if isinstance(e, ical.GitHubError):
+        if "not installed" in said:
+            return "Install the GitHub CLI from cli.github.com."
+        if "another GitHub account" in said:
+            return "Your calendar belongs to a different GitHub account. Use gh auth login to sign in to the account that owns it."
+        if "in time" in said or re.search(r"error connecting|dial tcp|lookup|timeout|HTTP 5\d\d", said):
+            return "GitHub could not be reached. Try again later."
+        if re.search(r"HTTP 40[13]|auth login|authentication", said):
+            return "GitHub did not accept your sign-in. Open a terminal and sign in again with gh auth login."
+        if "HTTP 404" in said:
+            return "GitHub no longer has this calendar. Turn it off and on again to get a new address."
+        return "The GitHub CLI failed: " + said.splitlines()[0].partition("failed: ")[2].rstrip(".") + "."
+    return f"There is a problem to fix first: {said.splitlines()[0].rstrip('.')}."
+
+
+def save(lib, sent: dict) -> dict:
+    """What the page asks for, by "do", and what it is told: "check" for whether it can be turned on, "on",
+    "off", "remind" with a "kind" and its "value", or "last" with a "term" and its last "day". Raises Refused."""
+    do = sent.get("do")
+    if do == "check":
+        return {"ready": ical.gh_state() == "ready"}
+    with busy:
+        try:
+            if do == "on":
+                if not ical.calendar_gist(lib.data):
+                    ical.turn_on(lib.data, lib.writing)
+                return {}
+            if do == "off":
+                ical.turn_off(lib.data, lib.writing)
+                return {}
+        except ical.CalendarError as e:
+            raise Refused(plain(lib, e)) from None
+        with lib.writing:
+            if do == "remind":
+                save_reminders(lib, sent.get("kind"), sent.get("value"))
+            elif do == "last":
+                term = next((s for s in ical.without_last_day(lib.data) if s.dir.name == sent.get("term")), None)
+                try:
+                    day = resolve.date(sent["day"])
+                except (KeyError, TypeError, ValueError):
+                    day = None
+                if not term or not day:
+                    raise Refused("Compendium couldn’t read the request.")
+                save_last_day(lib, term, day)
+            else:
+                raise Refused("Compendium couldn’t read the request.")
+        update(lib)
+        return {"note": note(lib)} | ({"fault": f"Saved, but the calendar on your phone is not up to date. {lib.calendar_fault}"} if lib.calendar_fault else {})
+
+
+def update(lib) -> None:
+    """Publish the calendar if it is on and has changed. lib.calendar_fault is then what went wrong, "" for nothing."""
+    try:
+        if ical.calendar_gist(lib.data):
+            ical.publish(lib.data)
+        lib.calendar_fault = ""
+    except ical.CalendarError as e:
+        lib.calendar_fault = plain(lib, e)
+
+
+def republish(lib) -> None:
+    """update() in the background, after a change to what the calendar is made from."""
+    def run():
+        with busy:
+            update(lib)
+    if config.read(lib.data)[0].get("calendar", {}).get("gist"):
+        threading.Thread(target=run, daemon=True).start()
+
+
+def save_reminders(lib, kind, value) -> None:
+    """Set the reminders of a kind of event, or their time, unless they are so already."""
+    if not isinstance(value, str) or kind not in (*KINDS, "time") or \
+            not (re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value) if kind == "time" else re.fullmatch(r"(\d+d( \d+d)*)?", value)):
+        raise Refused("Compendium couldn’t read the request.")
+    had = config.read(lib.data)[0]
+    new, now = value if kind == "time" else value.split(), ical.reminders(had)[kind]
+    if (new == now) if kind == "time" else sorted_days(new) == sorted_days(now):
+        return
+    try:
+        config.change(lib.data, calendar={"reminders": had.get("calendar", {}).get("reminders", {}) | {kind: new}})
+    except (edits.Unchanged, edits.Changed):
+        raise
+    except ValueError as e:
+        raise Refused(f"There is a problem to fix first: {str(e).splitlines()[0]}.") from None

@@ -1,0 +1,109 @@
+/* Fonts, the palette and the sizes of every page: the Library's, documents and MCQ Practice.
+   Each colour is light-dark(<light>, <dark>), so it follows color-scheme: a page is
+   dark when the system is and it has no data-theme, or when its data-theme is "dark",
+   and always light in print. The light theme is neutral, the dark one a faintly plum
+   charcoal; plum itself, the accent, marks only links, focus and what is selected. */
+:root {
+  color-scheme: light;
+  accent-color: var(--accent-fill);
+  --f-read: "IBM Plex Sans", "STIX Two Math", ui-sans-serif, system-ui, sans-serif;
+  --f-ui: var(--f-read);
+  --f-code: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --f-math: "STIX Two Math", math;
+
+  /* Sizes. Text is 400; controls, links and the titles of rows 500; headings and what is
+     selected 600. A heading is --fs-h1 to --fs-h3, a row's title --fs-body, a control
+     --fs-ui, the line under a title --fs-small, and codes and captions --fs-fine. A document's
+     article alone has a scale of its own, which the reader sets. */
+  --fs-h1: clamp(2rem, 3.3vw, 2.75rem);
+  --fs-h2: 1.375rem;
+  --fs-h3: 1.125rem;
+  --fs-body: 1rem;
+  --fs-ui: .9375rem;
+  --fs-small: .875rem;
+  --fs-fine: .8125rem;
+  --page-max: 66.25rem;  /* the width of a page's content */
+  --gutter: max(4%, (100% - var(--page-max)) / 2);  /* what is left at each side of it */
+  --page-top: 2.75rem;   /* from the bar to the page's first line */
+  --bar: 3.875rem;       /* the top bar's height */
+  --section: 3rem;       /* between sections */
+  --row: .875rem;        /* above and below a row of a list */
+  --pad: 1.25rem;        /* inside a panel or a dialog */
+  --control: 2.5rem;     /* the height of a control */
+  --control-s: 2rem;     /* of one within a row, a panel or a dialog's head */
+  --r-s: 4px;            /* corners: marks, thumbnails and tick boxes */
+  --r: 6px;              /* controls and code */
+  --r-l: 10px;           /* panels, menus and dialogs */
+
+  /* Surfaces: the page, raised panels (cards, code, figures), and the bars and sidebar. */
+  --paper: light-dark(oklch(.99 0 0), oklch(.185 .006 325));
+  --sheet: light-dark(oklch(.955 0 0), oklch(.225 .006 325));
+  --panel: light-dark(oklch(.99 0 0), oklch(.225 .006 325));  /* under a page's tabs */
+  --inset: light-dark(oklch(.955 0 0), oklch(.185 .006 325));  /* a box in it */
+  --nav: light-dark(oklch(.94 0 0), oklch(.145 .006 325));
+  --rule: light-dark(oklch(.875 0 0), oklch(.285 .006 325));
+  --rule-soft: light-dark(oklch(.92 0 0), oklch(.245 .006 325));
+  --rule-strong: light-dark(oklch(.62 0 0), oklch(.52 .008 325));  /* 3:1 on every surface: the edges of fields and of Search */
+  --wash: color-mix(in oklch, var(--ink) 6%, transparent);
+  --fill: color-mix(in oklch, var(--ink) 10%, transparent);  /* a button, on any surface */
+  --fill-hover: color-mix(in oklch, var(--ink) 16%, transparent);
+  --veil: light-dark(oklch(.21 0 0 / .32), oklch(.08 .006 325 / .64));
+  --shade: light-dark(oklch(.21 0 0 / .26), oklch(.93 .002 325 / .22));  /* the edge of what scrolls */
+  --shadow-pop: 0 8px 28px light-dark(oklch(0 0 0 / .14), oklch(0 0 0 / .5));  /* menus, toolbars, toasts */
+  --shadow-dialog: 0 20px 64px light-dark(oklch(0 0 0 / .22), oklch(0 0 0 / .65));  /* dialogs and drawers */
+
+  --ink: light-dark(oklch(.21 0 0), oklch(.93 .002 325));
+  --ink-2: light-dark(oklch(.36 0 0), oklch(.82 .003 325));
+  --ink-3: light-dark(oklch(.47 0 0), oklch(.67 .004 325));
+  --accent: light-dark(oklch(.42 .105 330), oklch(.78 .1 325));
+  --accent-fill: light-dark(oklch(.5 .115 330), oklch(.78 .1 325));  /* a button, a bar or a circle, lighter than text needs */
+  --accent-soft: light-dark(oklch(.95 .015 330), oklch(.28 .04 325));
+  --on-accent: light-dark(oklch(1 0 0), oklch(.2 .03 325));
+
+  /* Status: amber needs attention, green is done, red is an exam or cannot be done,
+     blue was fixed. Each -soft is its background. What marks an answer right, wrong or a guess
+     also has an -edge, around that background, and a -fill, a circle with --on-fill on it. */
+  --amber: light-dark(oklch(.48 .11 70), oklch(.83 .11 80));
+  --amber-soft: light-dark(oklch(.955 .035 85), oklch(.245 .03 80));
+  --amber-fill: light-dark(oklch(.55 .11 70), oklch(.79 .1 80));
+  --on-fill: light-dark(oklch(1 0 0), oklch(.2 .02 325));
+  --green: light-dark(oklch(.47 .11 155), oklch(.8 .1 155));
+  --green-soft: light-dark(oklch(.95 .026 155), oklch(.24 .022 155));
+  --green-edge: light-dark(oklch(.72 .08 155), oklch(.52 .06 155));
+  --green-fill: light-dark(oklch(.54 .1 155), oklch(.76 .09 155));
+  --red: light-dark(oklch(.5 .17 28), oklch(.76 .11 25));
+  --red-soft: light-dark(oklch(.95 .022 28), oklch(.24 .026 25));
+  --red-edge: light-dark(oklch(.73 .1 28), oklch(.52 .08 25));
+  --red-fill: light-dark(oklch(.57 .14 28), oklch(.73 .1 25));
+  --blue: light-dark(oklch(.47 .13 260), oklch(.78 .09 258));
+  --blue-soft: light-dark(oklch(.94 .03 260), oklch(.25 .035 258));
+
+  /* Diagrams (diagrams.py, PALETTE): ink, the ground they are drawn on, the grey of a
+     plot's axes, and five hues. */
+  --d-ink: var(--ink);
+  --d-paper: var(--paper);
+  --d-muted: var(--rule-strong);
+  --d-blue: light-dark(oklch(.5 .19 262), oklch(.7 .14 258));
+  --d-red: light-dark(oklch(.52 .19 27), oklch(.7 .16 25));
+  --d-green: light-dark(oklch(.52 .14 150), oklch(.75 .14 155));
+  --d-orange: light-dark(oklch(.55 .15 48), oklch(.77 .13 60));
+  --d-purple: light-dark(oklch(.5 .2 305), oklch(.72 .15 305));
+}
+@media (max-width: 680px) {
+  :root { --pad: 1rem; --page-top: 1.625rem; --section: 2.375rem; }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+}
+@media screen {
+  :root[data-theme="dark"] { color-scheme: dark; }
+}
+/* Code tokens (highlight in engine.py), in the diagram colours, which keep 4.5:1 on --sheet
+   in both themes. */
+.token.comment { color: var(--ink-3); }
+.token.keyword { color: var(--d-purple); }
+.token.string { color: var(--d-green); }
+.token:is(.number, .class-name) { color: var(--d-orange); }
+.token.function { color: var(--d-blue); }
+.token.variable { color: var(--d-red); }
+.token.punctuation { color: var(--ink-2); }
