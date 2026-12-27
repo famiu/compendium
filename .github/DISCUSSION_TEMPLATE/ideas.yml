@@ -1,0 +1,10 @@
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: >-
+        If your university or notes work differently from what Compendium expects, say how.
+        This page is public. Leave out your name, your ID, your grades and your course's files.
+    validations:
+      required: true

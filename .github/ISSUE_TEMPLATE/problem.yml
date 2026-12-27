@@ -1,5 +1,6 @@
 name: Something doesn't work
 description: Setup failed, a result is wrong, or something broke
+labels: [unconfirmed]
 body:
   - type: markdown
     attributes:
