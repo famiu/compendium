@@ -1,4 +1,5 @@
 """Authoring checks for teaching documents."""
+
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,12 +21,16 @@ fields:
   - ["Rectangle", 15, "Multiply."]
   - ["Triangle", 7.5, "Halve it."]
 """
-CHECK = "```numeric Areas\n" + FIELDS + """```
+CHECK = (
+    "```numeric Areas\n"
+    + FIELDS
+    + """```
 
 <solution>
 Half of 15 is 7.5.
 </solution>
 """
+)
 REF = '```references\n{"source":1,"page":2,"aliases":["half the area"]}\n```\n'
 FIGURE = """```activity Scale
 <script>lab.draw(g => g.dot(0, 0));</script>
@@ -54,10 +59,16 @@ class Teaching(unittest.TestCase):
         result = document.render_text(HEADER + REF + CHECK)
         self.assertEqual(result["shortcuts"][0]["title"], "Triangles")
         self.assertEqual(result["references"][0]["source_name"], "2030-03-11")
-        for bad in [HEADER + CHECK.split("<solution>")[0], HEADER + "Body\n\n" + REF,
-                    HEADER + REF.replace('"page":2', '"page":0'), HEADER + REF.replace('"source":1', '"source":2'),
-                    HEADER + "## Triangles", HEADER.replace("[Triangles]", "[[Triangles]]"),
-                    HEADER.replace("[Triangles]", "[Other]"), HEADER.replace("Compare two shapes.", "<i>Title</i>")]:
+        for bad in [
+            HEADER + CHECK.split("<solution>")[0],
+            HEADER + "Body\n\n" + REF,
+            HEADER + REF.replace('"page":2', '"page":0'),
+            HEADER + REF.replace('"source":1', '"source":2'),
+            HEADER + "## Triangles",
+            HEADER.replace("[Triangles]", "[[Triangles]]"),
+            HEADER.replace("[Triangles]", "[Other]"),
+            HEADER.replace("Compare two shapes.", "<i>Title</i>"),
+        ]:
             with self.subTest(bad=bad), self.assertRaises(document.BuildError):
                 document.render_text(bad)
 

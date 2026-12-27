@@ -1,5 +1,6 @@
 """The embedded JavaScript engine (V8), with what pages are drawn with: KaTeX, Graphviz
 (viz.js) and Shiki."""
+
 import asyncio
 import atexit
 import contextlib
@@ -26,6 +27,7 @@ class WrittenTo(asyncio.SelectorEventLoop):
 def v8():
     """A bare V8 context."""
     from py_mini_racer import mini_racer
+
     if os.name != "posix":
         with mini_racer() as ctx:
             yield ctx
@@ -50,6 +52,7 @@ def once(start):
     def get():
         with lock:
             return kept()
+
     return get
 
 

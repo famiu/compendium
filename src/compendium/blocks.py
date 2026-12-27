@@ -11,16 +11,30 @@ A block's tokens are container_<name>_open and _close; the first has the block's
 title as its info, its attributes as meta["attrs"] and whether it is closed as meta["closed"]. A problem's are followed by those of its heading, a
 level 3 one with the problem's title. Each item of <choices> is a list item with meta["right"].
 """
+
 import difflib
 import re
 
 CALLOUTS = ("note", "tip", "key", "warning", "formula", "added")
-FOLDS = {"hint": "Hint", "solution": "Solution", "reveal": ""}  # closed until opened, each with its label; a reveal has a title instead
+FOLDS = {
+    "hint": "Hint",
+    "solution": "Solution",
+    "reveal": "",
+}  # closed until opened, each with its label; a reveal has a title instead
 # The attributes each tag takes.
 TAGS = dict.fromkeys(CALLOUTS, ("title",)) | {
-    "figure": ("title",), "hint": (), "solution": (), "reveal": ("title",), "set": ("title",),
-    "exam": ("id", "title", "time"), "problem": ("id", "title", "marks", "time", "priority", "source", "type", "untaught"),
-    "part": ("id", "marks"), "choices": ("shuffle",), "why": (), "ask": ()}
+    "figure": ("title",),
+    "hint": (),
+    "solution": (),
+    "reveal": ("title",),
+    "set": ("title",),
+    "exam": ("id", "title", "time"),
+    "problem": ("id", "title", "marks", "time", "priority", "source", "type", "untaught"),
+    "part": ("id", "marks"),
+    "choices": ("shuffle",),
+    "why": (),
+    "ask": (),
+}
 SHORT = (*CALLOUTS, *FOLDS, "why", "ask")  # those that may stand on one line, with inline Markdown
 MAX_CHOICES = 26
 
@@ -37,7 +51,7 @@ def name(token) -> str:
 
 def similar(tag: str) -> str:
     """The tag that a misspelled one is likely to mean, or ""."""
-    return tag.lower() if tag.lower() in TAGS else next(iter(difflib.get_close_matches(tag.lower(), TAGS, 1, .75)), "")
+    return tag.lower() if tag.lower() in TAGS else next(iter(difflib.get_close_matches(tag.lower(), TAGS, 1, 0.75)), "")
 
 
 def value(text: str) -> str:
@@ -60,10 +74,13 @@ def opening(line: str) -> tuple[str, dict, str, list[str]] | None:
             problems.append(f"unknown attribute '{key}'; <{kind}> takes {', '.join(takes) if takes else 'none'}")
         attrs[key] = value(a[2][1:-1])
     if not (end := re.compile(r"\s*>").match(line, pos)):
-        problems.append(f"cannot read <{kind}>; write it on one line as <{kind}"
-                        + (f' {TAGS[kind][0]}="…"' if TAGS[kind] else "") + ">, each value in quotes")
+        problems.append(
+            f"cannot read <{kind}>; write it on one line as <{kind}"
+            + (f' {TAGS[kind][0]}="…"' if TAGS[kind] else "")
+            + ">, each value in quotes"
+        )
         return kind, attrs, "", problems
-    return kind, attrs, line[end.end():].strip(), problems
+    return kind, attrs, line[end.end() :].strip(), problems
 
 
 def choices(state, first: int, line: int, problem) -> None:
@@ -71,9 +88,17 @@ def choices(state, first: int, line: int, problem) -> None:
     meta, and its [x] or [ ] out of its text."""
     tokens, level = state.tokens, state.tokens[first].level if first < len(state.tokens) else 0
     items, i = [], first
-    if any(t.level == level and t.nesting == 1 and t.type != "bullet_list_open" or t.level == level and not t.nesting for t in tokens[first:]) \
-            or sum(t.level == level and t.type == "bullet_list_open" for t in tokens[first:]) != 1:
-        problem("<choices> holds one list and nothing else: '- [x]' before the right choice and '- [ ]' before each other", line)
+    if (
+        any(
+            t.level == level and t.nesting == 1 and t.type != "bullet_list_open" or t.level == level and not t.nesting
+            for t in tokens[first:]
+        )
+        or sum(t.level == level and t.type == "bullet_list_open" for t in tokens[first:]) != 1
+    ):
+        problem(
+            "<choices> holds one list and nothing else: '- [x]' before the right choice and '- [ ]' before each other",
+            line,
+        )
         return
     while i < len(tokens):
         t = tokens[i]
@@ -84,11 +109,11 @@ def choices(state, first: int, line: int, problem) -> None:
             else:
                 t.meta["right"] = m[1] != " "
                 items.append(t.meta["right"])
-                text.content = text.content[m.end():].lstrip()
+                text.content = text.content[m.end() :].lstrip()
                 if not text.content:
-                    del tokens[i + 1:i + 4]
+                    del tokens[i + 1 : i + 4]
             held = []
-            for x in tokens[i + 1:]:
+            for x in tokens[i + 1 :]:
                 if x.level <= t.level:
                     break
                 if x.level == t.level + 1 and x.nesting >= 0:
@@ -115,7 +140,9 @@ def add(md, names=tuple(TAGS)) -> None:
         parents = {"exam": ("",), "set": ("", "exam"), "problem": ("", "exam", "set")}
         if (kind in parents and parent not in parents[kind]) or (kind in (*parents, "part", "choices") and not direct):
             article = "an" if kind == "exam" else "a"
-            return f"{article} <{kind}> cannot go inside " + (f"the <{parent}> opened on line {opened[-1]['line'] + 1}" if direct and parent else "a list or quote")
+            return f"{article} <{kind}> cannot go inside " + (
+                f"the <{parent}> opened on line {opened[-1]['line'] + 1}" if direct and parent else "a list or quote"
+            )
         if kind == "part" and parent != "problem":
             return "a <part> goes in a <problem>"
         if kind == "choices" and parent not in ("problem", "part"):
@@ -136,7 +163,7 @@ def add(md, names=tuple(TAGS)) -> None:
     def block(state, start: int, end: int, silent: bool) -> bool:
         if state.is_code_block(start):
             return False
-        text = state.src[state.bMarks[start] + state.tShift[start]:state.eMarks[start]].rstrip()
+        text = state.src[state.bMarks[start] + state.tShift[start] : state.eMarks[start]].rstrip()
         m = TAG.match(text)
         if not m or m[2] not in TAGS:
             return False
@@ -159,9 +186,13 @@ def add(md, names=tuple(TAGS)) -> None:
                 return True
             inner = opened[-1]
             if opened[closes] is not inner:
-                problem(f"</{kind}> comes before </{inner['name']}>, for the <{inner['name']}> opened on line {inner['line'] + 1}")
+                problem(
+                    f"</{kind}> comes before </{inner['name']}>, for the <{inner['name']}> opened on line {inner['line'] + 1}"
+                )
             elif state.level != inner["level"]:
-                problem(f"</{kind}> is inside a list or quote, and the <{kind}> it closes was opened outside it, on line {inner['line'] + 1}")
+                problem(
+                    f"</{kind}> is inside a list or quote, and the <{kind}> it closes was opened outside it, on line {inner['line'] + 1}"
+                )
             for b in opened[closes:]:
                 b["end"] = start
             state.line = end  # the block's own call of tokenize ends here
@@ -179,7 +210,10 @@ def add(md, names=tuple(TAGS)) -> None:
         if short and kind not in SHORT:
             problem(f"<{kind}> and {closing} stand on lines of their own")
         elif beside and not short:
-            problem(f"what <{kind}> holds goes on the lines after it" + (f", or all of it on one line that ends with {closing}" if kind in SHORT else ""))
+            problem(
+                f"what <{kind}> holds goes on the lines after it"
+                + (f", or all of it on one line that ends with {closing}" if kind in SHORT else "")
+            )
 
         token = state.push(f"container_{kind}_open", "div", 1)
         token.block, token.markup, token.info, token.meta = True, "<", attrs.get("title", "").strip(), {"attrs": attrs}

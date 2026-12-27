@@ -31,6 +31,7 @@ zip, its files in a folder named as the skill), for apps that add skills by
 upload: to OUT, or to compendium.skill in OUT when it is a folder (default: the
 working directory).
 """
+
 import argparse
 import filecmp
 import json
@@ -71,6 +72,7 @@ def ask(question: str, default: str = "") -> str:
 
 # ---------------------------------------------------------------- the skill
 
+
 def skill_folders() -> list[Path]:
     """The skills folders agents read, each once, however they are linked."""
     home = Path.home()
@@ -102,8 +104,11 @@ def installed(place: Path) -> bool:
     if place.resolve() == SKILL:
         return True
     names = skill_files(SKILL)
-    return ours(place) and skill_files(place) == names and \
-        all(filecmp.cmp(SKILL / n, place / n, shallow=False) for n in names)
+    return (
+        ours(place)
+        and skill_files(place) == names
+        and all(filecmp.cmp(SKILL / n, place / n, shallow=False) for n in names)
+    )
 
 
 def copy_skill(place: Path) -> None:
@@ -153,6 +158,7 @@ def unlink_skill() -> None:
 
 # ---------------------------------------------------------------- the compendium folder
 
+
 def missing(program: str) -> bool:
     return not programs.find(program)
 
@@ -169,8 +175,14 @@ def lacking() -> list[tuple[str, str, str]]:
     if uv() is None:
         out.append(("upgrading", "missing uv", "install uv"))
     if office.libreoffice() is None:
-        out.append(("pages of slides and Word files", "missing LibreOffice, so .pptx and .docx files are read without "
-                    "their drawings, and older Office files not at all", "install LibreOffice, or use a PDF of the file"))
+        out.append(
+            (
+                "pages of slides and Word files",
+                "missing LibreOffice, so .pptx and .docx files are read without "
+                "their drawings, and older Office files not at all",
+                "install LibreOffice, or use a PDF of the file",
+            )
+        )
     if missing("gh"):
         out.append(("publishing the calendar", "missing gh", "install the GitHub CLI"))
     return out
@@ -189,7 +201,11 @@ def data_folder(folder: Path, port: int | None, interactive: bool) -> dict | Non
     if not (folder / "AGENTS.md").exists():
         (folder / "AGENTS.md").write_text(AGENTS, encoding="utf-8")
     say("ok", f"compendium folder: {folder}" + (" (new)" if new else ""))
-    if port is None and folder not in service.installed().values() and "port" not in config.read(folder)[0].get("site", {}):
+    if (
+        port is None
+        and folder not in service.installed().values()
+        and "port" not in config.read(folder)[0].get("site", {})
+    ):
         port = free_port()
         if new and interactive:
             answer = ask("Port for the site", str(port))
@@ -212,6 +228,7 @@ def data_folder(folder: Path, port: int | None, interactive: bool) -> dict | Non
 
 
 # ---------------------------------------------------------------- the site
+
 
 def executable() -> Path:
     """The compendium command, by a path that stays the same across upgrades."""
@@ -309,6 +326,7 @@ def library(folder: Path, cfg: dict) -> None:
 
 # ---------------------------------------------------------------- commands
 
+
 def setup_main(argv: list[str]) -> None:
     ap = argparse.ArgumentParser(prog="compendium setup", usage=__doc__)
     ap.add_argument("folder", nargs="?")
@@ -340,8 +358,11 @@ def setup_main(argv: list[str]) -> None:
 
 def editable() -> bool:
     try:
-        return json.loads(distribution("compendium").read_text("direct_url.json") or "{}") \
-            .get("dir_info", {}).get("editable", False)
+        return (
+            json.loads(distribution("compendium").read_text("direct_url.json") or "{}")
+            .get("dir_info", {})
+            .get("editable", False)
+        )
     except Exception:  # noqa: BLE001  (no record of how it was installed)
         return False
 
@@ -383,8 +404,11 @@ def skill_path_main(argv: list[str]) -> None:
 
 def export_skill(out: Path) -> None:
     """Write the skill to the zip out, inside a folder named compendium as SKILL.md names it."""
-    files = sorted(p for p in SKILL.rglob("*") if p.is_file() and not any(
-        part.startswith(".") or part == "__pycache__" for part in p.relative_to(SKILL).parts))
+    files = sorted(
+        p
+        for p in SKILL.rglob("*")
+        if p.is_file() and not any(part.startswith(".") or part == "__pycache__" for part in p.relative_to(SKILL).parts)
+    )
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files:
             z.write(f, f"compendium/{f.relative_to(SKILL).as_posix()}")

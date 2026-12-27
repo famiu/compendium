@@ -1,4 +1,5 @@
 """Rendering the Library's documents, quizzes and pages of notes, and the cache of what was rendered."""
+
 import gzip
 import hashlib
 import json
@@ -21,13 +22,18 @@ NAV_SLOT = "<!--library-nav-->"  # where a cached bank page takes its bar and tr
 # A scan page is drawn at the resolution of the scanned image on it, which shows all the
 # detail the scan has, within these bounds; a page without one is drawn at SCAN_DPI.
 SCAN_DPI, SCAN_DPI_MIN, SCAN_DPI_MAX = 200, 72, 400
-CACHED = re.compile(r"(.+)\.(json\.gz|html\.gz|p\d+\.jpg|thumb\.jpg)")  # a cache entry: its source's path, then what it holds
+CACHED = re.compile(
+    r"(.+)\.(json\.gz|html\.gz|p\d+\.jpg|thumb\.jpg)"
+)  # a cache entry: its source's path, then what it holds
 THUMB_PX = 480  # the longer side of a material's thumbnail
 WORKERS = max(2, min(4, (os.cpu_count() or 2) // 2))  # the most diagrams drawn at the same time
 WORKERS_REST = 120  # seconds without a diagram after which a process that draws them ends
 # Front matter keys a document of each role must have, as the skill builds them.
-REQUIRE = {"transcript": ("course", "source"), "practice": ("course", "date", "kind", "sources"),
-           "material": ("course", "source")}
+REQUIRE = {
+    "transcript": ("course", "source"),
+    "practice": ("course", "date", "kind", "sources"),
+    "material": ("course", "source"),
+}
 
 
 class Renderer:
@@ -122,14 +128,16 @@ class Renderer:
                     return fig, self.figure(*fig, background)
                 except diagrams.DiagramError:
                     return fig, None  # the render below reports it with its line
+
             if len(todo) > 1:
                 with ThreadPoolExecutor(self.workers) as threads:
                     drawn = dict(threads.map(get, todo))
             else:
                 drawn = dict(map(get, todo))
         with self.turn(background):
-            content = document.render_text(text, role, REQUIRE[role],
-                                           figures=lambda k, code: drawn.get((k, code)) or self.drawn(k, code))
+            content = document.render_text(
+                text, role, REQUIRE[role], figures=lambda k, code: drawn.get((k, code)) or self.drawn(k, code)
+            )
         return content | {"version": review.version(raw)}
 
     def figure_entry(self, kind: str, code: str) -> Path:
@@ -209,8 +217,12 @@ class Renderer:
         """The MCQ Practice page of a bank with nav above it, or None and its problems.
         Kept in the cache, without the nav, until the bank changes. What nav brings asks the
         Library, which the page by itself may not."""
+
         def with_nav(text: str) -> str:
-            return (text.replace("connect-src 'none'", "connect-src 'self'", 1) if nav else text).replace(NAV_SLOT, nav, 1)
+            return (text.replace("connect-src 'none'", "connect-src 'self'", 1) if nav else text).replace(
+                NAV_SLOT, nav, 1
+            )
+
         src = self.data / rel
         entry = self.cache / (rel + ".html.gz")
         stamp = src.stat().st_mtime_ns
@@ -321,7 +333,17 @@ def scan_dpi(path: Path, page: int) -> int:
 # ---------------------------------------------------------------- the cache's folder
 
 # The packages that make what the cache holds, with Compendium's own code.
-RENDERING_PACKAGES = ("markdown-it-py", "mdit-py-plugins", "mini-racer", "matplotlib", "schemdraw", "fonttools", "pyyaml", "pypdfium2", "pillow")
+RENDERING_PACKAGES = (
+    "markdown-it-py",
+    "mdit-py-plugins",
+    "mini-racer",
+    "matplotlib",
+    "schemdraw",
+    "fonttools",
+    "pyyaml",
+    "pypdfium2",
+    "pillow",
+)
 
 
 def remove_old_caches(base: Path, key: str) -> None:
@@ -336,8 +358,14 @@ def cache_key(data: Path) -> str:
     the package's code, assets and references, and RENDERING_PACKAGES."""
     from importlib.metadata import PackageNotFoundError
     from importlib.metadata import version as package_version
+
     h = hashlib.sha256()
-    for f in sorted([*PACKAGE.rglob("*.py"), *(f for d in ("assets", "skill/references") for f in (PACKAGE / d).rglob("*") if f.is_file())]):
+    for f in sorted(
+        [
+            *PACKAGE.rglob("*.py"),
+            *(f for d in ("assets", "skill/references") for f in (PACKAGE / d).rglob("*") if f.is_file()),
+        ]
+    ):
         h.update(f.relative_to(PACKAGE).as_posix().encode() + b"\0" + f.read_bytes())
     for name in RENDERING_PACKAGES:
         try:

@@ -7,6 +7,7 @@ run here in V8 on the facts the pages carry, work out what picked grades and a p
 terms would come to: a retake replaces the earlier grade, a course's conditions count
 only earlier terms, and each compendium folder keeps a plan of its own.
 """
+
 import datetime as dt
 import json
 import re
@@ -25,13 +26,17 @@ STORE = "(kept) => ({getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[
 
 class Pages(Data):
     def page(self, path: str = "/degree", status: int = 200) -> str:
-        lib = server.Library(self.data, self.data.parent / f"{self.data.name}-cache", "http://compendium.localhost:8642")
+        lib = server.Library(
+            self.data, self.data.parent / f"{self.data.name}-cache", "http://compendium.localhost:8642"
+        )
         got, _, body = lib.route(path, "")
         self.assertEqual(got, status)
         return body.decode()
 
     def facts(self, path: str, key: str) -> dict:
-        return json.loads(re.search(rf'<script type="application/json" id="{key}">(.*?)</script>', self.page(path), re.DOTALL)[1])
+        return json.loads(
+            re.search(rf'<script type="application/json" id="{key}">(.*?)</script>', self.page(path), re.DOTALL)[1]
+        )
 
     def js(self, code: str, **names):
         """What code, a JavaScript expression, gives with the names set."""
@@ -45,16 +50,22 @@ class Progress(Pages):
         self.write("Curriculum.yaml", CURRICULUM.replace("courses: [A410]}", "courses: [A410, O100]}"))
         for path in ("/degree", "/degree/plan"):
             self.assertIn("O100 is listed under more than one of these", self.page(path))
-        self.write("Curriculum.yaml", CURRICULUM.replace("minors:", "  - {name: Geology, credits: 3, courses: [A410]}\nminors:"))
+        self.write(
+            "Curriculum.yaml",
+            CURRICULUM.replace("minors:", "  - {name: Geology, credits: 3, courses: [A410]}\nminors:"),
+        )
         self.assertNotIn("more than one of these", self.page())
-
 
     def test_a_course_the_curriculum_lacks_is_shown_and_counts_nothing(self):
         before = self.page()
         self.assertNotIn("in your curriculum", before)
         self.write("Curriculum.yaml", CURRICULUM)
         term = next(self.data.glob("Terms/*/Term.yaml"))
-        term.write_text(term.read_text().replace("courses:\n", "courses:\n  - {code: ART101, name: Drawing, slots: [Mon 08:00-09:00]}\n", 1))
+        term.write_text(
+            term.read_text().replace(
+                "courses:\n", "courses:\n  - {code: ART101, name: Drawing, slots: [Mon 08:00-09:00]}\n", 1
+            )
+        )
         page = self.page()
         self.assertIn("ART101 isn’t in your curriculum, so its credits aren’t counted.", page)
         self.assertIn("Update degree/grades", page)
@@ -70,7 +81,23 @@ class Updating(Pages):
     def job(self, *events: dict):
         file = self.data / ".compendium/conversations" / f"{'a' * 32}.jsonl"
         file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text("".join(json.dumps(e) + "\n" for e in ({"ask": "", "agent": "claude", "aside": "degree", "title": "Degree and grades", "about": [], "queued": True, "at": 1.0}, *events)))
+        file.write_text(
+            "".join(
+                json.dumps(e) + "\n"
+                for e in (
+                    {
+                        "ask": "",
+                        "agent": "claude",
+                        "aside": "degree",
+                        "title": "Degree and grades",
+                        "about": [],
+                        "queued": True,
+                        "at": 1.0,
+                    },
+                    *events,
+                )
+            )
+        )
 
     def test_the_degree_is_updated_and_the_page_says_while_it_is(self):
         self.assertRegex(self.page(), r"data-update [^>]*>Update degree/grades<.*data-updating hidden>Updating…<")
@@ -81,7 +108,10 @@ class Updating(Pages):
 
     def test_without_a_curriculum_the_page_sets_the_degree_up(self):
         (self.data / "Curriculum.yaml").unlink()
-        self.assertIn("Degree Add your transcript or curriculum as a file, photo or link. Your agent will set up your Degree page.", self.words())
+        self.assertIn(
+            "Degree Add your transcript or curriculum as a file, photo or link. Your agent will set up your Degree page.",
+            self.words(),
+        )
         self.assertRegex(self.page(), r'href="/degree" aria-current="page"')
         self.assertIn('data-give="degree" data-title="Degree and grades"', self.page())
         self.job()
@@ -90,13 +120,17 @@ class Updating(Pages):
 
 class Grades(Pages):
     def project(self, **picked) -> dict:
-        return self.js("degreeRules.project(data, {2: picked}, 2)", data=self.facts("/degree", "grades-data"), picked=picked)
+        return self.js(
+            "degreeRules.project(data, {2: picked}, 2)", data=self.facts("/degree", "grades-data"), picked=picked
+        )
 
     @patch.object(resolve, "today_in", return_value=dt.date(2030, 12, 1))
     def test_registration_and_overlapping_grade_projections(self, today):
         self.term("03. Spring 2031", "Spring 2031", 3, ["M301"])
-        for name, start, end in [("02. Fall 2030", "2030-09-01", "2030-12-20"),
-                                 ("03. Spring 2031", "2030-12-15", "2031-05-01")]:
+        for name, start, end in [
+            ("02. Fall 2030", "2030-09-01", "2030-12-20"),
+            ("03. Spring 2031", "2030-12-15", "2031-05-01"),
+        ]:
             file = self.data / "Terms" / name / "Term.yaml"
             file.write_text(file.read_text() + f"first_class: {start}\nlast_class: {end}\n")
         self.assertFalse(degree.progress(self.read()).missing)
@@ -105,8 +139,10 @@ class Grades(Pages):
         today.return_value = dt.date(2030, 12, 16)
         self.assertEqual(self.page().count('class="input what-if"'), 2)
         data = self.facts("/degree", "grades-data")
-        self.assertEqual(self.js("degreeRules.project(data, {2: {M201: 'A'}, 3: {M301: 'B'}}, 3)", data=data),
-                         {"gpa": "3.00", "cgpa": "3.50"})
+        self.assertEqual(
+            self.js("degreeRules.project(data, {2: {M201: 'A'}, 3: {M301: 'B'}}, 3)", data=data),
+            {"gpa": "3.00", "cgpa": "3.50"},
+        )
 
     def test_a_picked_grade_counts_by_credits_in_both_averages(self):
         # Fall: P101 B and M201 A. All: M101 A, P101 B, M201 A.
@@ -130,7 +166,7 @@ class Grades(Pages):
     def test_what_is_projected_is_what_the_record_gives_once_it_holds_the_grade(self):
         projected = self.project(M201="B")
         self.term("02. Fall 2030", "Fall 2030", 2, ["P101: B", "M201: B"])
-        term = re.search(r'<b data-gpa>([^<]+)</b>.*?<b data-cgpa>([^<]+)</b>', self.page())
+        term = re.search(r"<b data-gpa>([^<]+)</b>.*?<b data-cgpa>([^<]+)</b>", self.page())
         self.assertEqual((projected["gpa"], projected["cgpa"]), (term[1], term[2]))
 
     def test_a_number_picked_on_a_numeric_scale(self):
@@ -151,18 +187,28 @@ class Words(Pages):
         self.assertIn("at least 1 more quarter<", self.page())
         plan = self.page("/degree/plan")
         self.assertIn("Add quarter", plan)
-        self.assertEqual(self.js("degreeRules.planner({...F, next: {number: 5, names: []}}).name(0)", F=self.facts("/degree/plan", "plan-facts")), "Quarter 5")
+        self.assertEqual(
+            self.js(
+                "degreeRules.planner({...F, next: {number: 5, names: []}}).name(0)",
+                F=self.facts("/degree/plan", "plan-facts"),
+            ),
+            "Quarter 5",
+        )
 
 
 class Names(Pages):
     def test_the_planner_goes_on_from_the_latest_term(self):
         self.write("Degree.yaml", DEGREE + "terms: ['Spring {yyyy}', 'Fall {yyyy}']\n")
-        self.assertEqual(self.facts("/degree/plan", "plan-facts")["next"]["names"][:3], ["Spring 2031", "Fall 2031", "Spring 2032"])
+        self.assertEqual(
+            self.facts("/degree/plan", "plan-facts")["next"]["names"][:3], ["Spring 2031", "Fall 2031", "Spring 2032"]
+        )
 
 
 class Plan(Pages):
     def plan(self, code: str, terms: list):
-        return self.js(f"((P) => ({code}))(degreeRules.planner(F))", F=self.facts("/degree/plan", "plan-facts"), terms=terms)
+        return self.js(
+            f"((P) => ({code}))(degreeRules.planner(F))", F=self.facts("/degree/plan", "plan-facts"), terms=terms
+        )
 
     def test_only_earlier_terms_meet_a_condition(self):
         self.term("02. Fall 2030", "Fall 2030", 2, ["P101: B"])
@@ -171,20 +217,25 @@ class Plan(Pages):
 
     def test_credits_of_earlier_terms_count_toward_a_threshold(self):
         self.write("Curriculum.yaml", CURRICULUM.replace('credits: "9"', 'credits: "13"'))
-        self.assertEqual(self.plan("P.issues(terms, 'X400', 0)", [["X400"]]),
-                         [["no", "needs 13 credits first; the plan has 10 by then"]])
+        self.assertEqual(
+            self.plan("P.issues(terms, 'X400', 0)", [["X400"]]),
+            [["no", "needs 13 credits first; the plan has 10 by then"]],
+        )
         self.assertEqual(self.plan("P.issues(terms, 'X400', 1)", [["P201"], ["X400"]]), [])
 
     def test_the_courses_to_add_agree_with_the_degree_page(self):
-        self.assertEqual(self.plan("P.choices(terms, 0)", [[]]),
-                         {"ok": ["M301", "P201", "X400"], "ask": ["O100"], "no": ["A410"]})
+        self.assertEqual(
+            self.plan("P.choices(terms, 0)", [[]]), {"ok": ["M301", "P201", "X400"], "ask": ["O100"], "no": ["A410"]}
+        )
         self.assertEqual(self.plan("P.choices(terms, 0).ok", [["P201"]]), ["M301", "X400"])
 
     def test_the_degree_after_the_plan_counts_blocked_courses_too(self):
         after = self.plan("P.after(terms)", [["A410", "O100"], []])
         self.assertEqual((after["planned"], after["credits"], after["need"], after["blocked"]), (5, 15, 20, 1))
         self.assertEqual((after["cores"], after["coreLeft"]), (3, []))
-        self.assertEqual([(p["name"], p["done"]) for p in after["pools"]], [("Science", 3), ("Astrophysics", 3), ("Maths", 0)])
+        self.assertEqual(
+            [(p["name"], p["done"]) for p in after["pools"]], [("Science", 3), ("Astrophysics", 3), ("Maths", 0)]
+        )
 
     def test_a_saved_plan_loses_what_no_longer_belongs_and_says_so(self):
         clean = self.plan("P.clean(terms)", [["M101", "M201", "Z900", "P201"], ["P201", 5], "x"])
@@ -197,16 +248,24 @@ class Saved(Pages):
     """Where the browser keeps a plan, with and without the compendium folder's id."""
 
     def kept(self, code: str, kept: dict):
-        return self.js(f"(() => {{ const at = (id, courses = {{M301: 1}}) => degreeRules.plans(({STORE})(kept), id, courses);"
-                       f" const got = {code}; return [got, Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, JSON.parse(v)]))]; }})()", kept=kept)
+        return self.js(
+            f"(() => {{ const at = (id, courses = {{M301: 1}}) => degreeRules.plans(({STORE})(kept), id, courses);"
+            f" const got = {code}; return [got, Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, JSON.parse(v)]))]; }})()",
+            kept=kept,
+        )
 
     def test_each_data_folder_has_its_own_plan(self):
-        got, kept = self.kept("(at('a').save([['M301']]), at('b').save([[]]), [at('a').load(), at('b').load(), at('c').load()])", {})
+        got, kept = self.kept(
+            "(at('a').save([['M301']]), at('b').save([[]]), [at('a').load(), at('b').load(), at('c').load()])", {}
+        )
         self.assertEqual(got, [[["M301"]], [[]], None])
         self.assertEqual(sorted(kept), ["compendium.plan.a", "compendium.plan.b"])
 
     def test_a_browser_that_keeps_nothing_is_told_apart(self):
-        self.assertEqual(self.js("[degreeRules.plans(null, 'a', {}).load(), degreeRules.plans(null, 'a', {}).save([[]])]"), [None, False])
+        self.assertEqual(
+            self.js("[degreeRules.plans(null, 'a', {}).load(), degreeRules.plans(null, 'a', {}).save([[]])]"),
+            [None, False],
+        )
 
 
 del Data, Pages  # their tests run in the classes above

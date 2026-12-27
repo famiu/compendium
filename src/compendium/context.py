@@ -5,6 +5,7 @@ Usage: compendium context COURSE_DIR...
 For each course folder, prints its Course.md, then every note, text version and practice
 file in it, each with the topics its headings name. Paths are from the compendium folder.
 """
+
 import re
 import sys
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ WHOLE = 30_000  # characters: of a longer page, an agent is given the outline an
 @dataclass
 class Part:
     """What is under a heading of a Markdown text, down to the next of its level, or in a problem."""
+
     line: int
     level: int
     title: str  # as written, and before a problem's, its number
@@ -44,8 +46,16 @@ def parts(text: str, depth: int) -> list[Part]:
             if inside:
                 shared, inside = (inside, n - 1), 0
             about = ", ".join(f"{k} {v}" for k, v in tag[1].items() if k not in ("id", "title"))
-            out.append(Part(n, 3, f"Problem {problems}: {tag[1].get('title') or '#' + tag[1].get('id', '')}" + (f" ({about})" if about else ""),
-                            problem=tag[1].get("id", ""), shared=shared))
+            out.append(
+                Part(
+                    n,
+                    3,
+                    f"Problem {problems}: {tag[1].get('title') or '#' + tag[1].get('id', '')}"
+                    + (f" ({about})" if about else ""),
+                    problem=tag[1].get("id", ""),
+                    shared=shared,
+                )
+            )
         elif not fence and depth > 2 and tag[0] == "set":
             inside = n
         elif not fence and depth > 2 and line.rstrip() == "</set>":
@@ -53,14 +63,17 @@ def parts(text: str, depth: int) -> list[Part]:
         elif not fence and opened and line.rstrip() == "</problem>":
             out[-1].end, opened = n, False
     for i, p in enumerate(out):
-        p.end = p.end or next((q.line - 1 for q in out[i + 1:] if q.level <= p.level), len(lines))
+        p.end = p.end or next((q.line - 1 for q in out[i + 1 :] if q.level <= p.level), len(lines))
     return out
 
 
 def topics(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
-    names = [p.title for p in parts(text, 2)] if path.suffix == ".md" \
+    names = (
+        [p.title for p in parts(text, 2)]
+        if path.suffix == ".md"
         else re.findall(r"^[ -]*(?:title|topic): *(.+)", text, re.M)
+    )
     listed = "; ".join(dict.fromkeys(names))
     return listed if len(listed) <= TOPICS else listed[:TOPICS].rsplit(";", 1)[0] + "; …"
 
@@ -68,9 +81,19 @@ def topics(path: Path) -> str:
 def course(data: Path, folder: Path) -> str:
     facts = folder / "Course.md"
     files = [f for f in sorted(folder.rglob("*")) if f.suffix in (".md", ".yaml") and f.is_file() and f != facts]
-    return "\n".join([f"# {folder.relative_to(data).as_posix()}", "", "## Course.md", "",
-                      facts.read_text(encoding="utf-8").strip() if facts.is_file() else "There is none.", "", "## Files and their topics", "",
-                      *(f"{f.relative_to(data).as_posix()}: {topics(f)}" for f in files)])
+    return "\n".join(
+        [
+            f"# {folder.relative_to(data).as_posix()}",
+            "",
+            "## Course.md",
+            "",
+            facts.read_text(encoding="utf-8").strip() if facts.is_file() else "There is none.",
+            "",
+            "## Files and their topics",
+            "",
+            *(f"{f.relative_to(data).as_posix()}: {topics(f)}" for f in files),
+        ]
+    )
 
 
 def page(data: Path, name: str, heading: str = "", problem: str = "") -> str:
@@ -83,17 +106,24 @@ def page(data: Path, name: str, heading: str = "", problem: str = "") -> str:
     found = parts(text, 3) if path.suffix == ".md" else []
     if len(text) <= WHOLE:
         problems = "\n".join(f"{p.line}: {p.title}" for p in found if p.problem is not None)
-        return f'<file path="{name}">\n{text}\n</file>' + (f'\n<problems path="{name}" note="by the line each starts on">\n{problems}\n</problems>' if problems else "")
+        return f'<file path="{name}">\n{text}\n</file>' + (
+            f'\n<problems path="{name}" note="by the line each starts on">\n{problems}\n</problems>' if problems else ""
+        )
     if path.suffix != ".md":
         return ""
     part, line = "", 0
     if heading and not problem:
         from compendium import document
+
         line = next((h["line"] for h in document.headings_of(path, text) if h["id"] == heading), 0)
     for p in found:
         if p.problem == problem if problem else p.line == line:
-            part = "".join(f'\n<section path="{name}" lines="{first}-{last}">\n' + "\n".join(text.splitlines()[first - 1:last])[:WHOLE] + "\n</section>"
-                           for first, last in ([p.shared] if p.shared else []) + [(p.line, p.end)])
+            part = "".join(
+                f'\n<section path="{name}" lines="{first}-{last}">\n'
+                + "\n".join(text.splitlines()[first - 1 : last])[:WHOLE]
+                + "\n</section>"
+                for first, last in ([p.shared] if p.shared else []) + [(p.line, p.end)]
+            )
             break
     outline = "\n".join(f"{p.line}: {'#' * p.level} {p.title}" for p in found)
     return f'<outline path="{name}" note="a long page: read what you need of it by these lines">\n{outline}\n</outline>{part}'
@@ -112,7 +142,11 @@ def given(data: Path, about: list[dict], new: bool, own: bool, checking: bool) -
     parts = [p for p in (page(data, *n) for n in dict.fromkeys(names)) if p]
     if new:
         terms, _ = resolve.load_all(data)
-        folders = [(t.dir / c.folder).relative_to(data).as_posix() for t in resolve.select(terms, resolve.today_in(data)).terms for c in t.courses.values()]
+        folders = [
+            (t.dir / c.folder).relative_to(data).as_posix()
+            for t in resolve.select(terms, resolve.today_in(data)).terms
+            for c in t.courses.values()
+        ]
         if folders:
             parts.append("<courses>\n" + "\n".join(folders) + "\n</courses>")
     return "These come with the question, read already:\n" + "\n".join(parts) + "\n\n" if parts else ""

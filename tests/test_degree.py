@@ -9,6 +9,7 @@ blocked, and reports progress, the terms left, the GPA of each term and
 the CGPA. Which attempts at a course count is the university's rule, and a course
 without a grade is in progress unless an earlier attempt passed it.
 """
+
 import shutil
 import tempfile
 import unittest
@@ -124,8 +125,16 @@ class Data(unittest.TestCase):
 class Names(unittest.TestCase):
     def test_the_terms_after_one_are_named_as_the_university_names_them(self):
         for formats, latest, after in (
-            (["Fall {yyyy}-{yy+1}", "Spring {yyyy}-{yy+1}", "Summer {yyyy}-{yy+1}"], "Spring 2030-31", ["Summer 2030-31", "Fall 2031-32"]),
-            (["Fall {yyyy}", "Winter {yyyy+1}", "Spring {yyyy+1}"], "Fall 2030", ["Winter 2031", "Spring 2031", "Fall 2031"]),
+            (
+                ["Fall {yyyy}-{yy+1}", "Spring {yyyy}-{yy+1}", "Summer {yyyy}-{yy+1}"],
+                "Spring 2030-31",
+                ["Summer 2030-31", "Fall 2031-32"],
+            ),
+            (
+                ["Fall {yyyy}", "Winter {yyyy+1}", "Spring {yyyy+1}"],
+                "Fall 2030",
+                ["Winter 2031", "Spring 2031", "Fall 2031"],
+            ),
             (["Winter {yyyy}/{yy+1}", "Summer {yyyy+1}"], "Winter 2099/00", ["Summer 2100", "Winter 2100/01"]),
             (["{yyyy}-{yy+1} Semester 1", "{yyyy}-{yy+1} Semester 2"], "2030-31 Semester 2", ["2031-32 Semester 1"]),
             (["{yyyy}/1", "{yyyy}/2"], "2030/1", ["2030/2", "2031/1"]),
@@ -138,7 +147,14 @@ class Names(unittest.TestCase):
 
 class Check(Data):
     def test_terms_hold_a_year_each_and_only_the_placeholders(self):
-        for bad in ("[]", "[Fall]", "['Fall {year}']", "['Fall {yyyy+2}']", "['Fall {yyyy']", "['Fall {yyyy}', 'Fall {yyyy}']"):
+        for bad in (
+            "[]",
+            "[Fall]",
+            "['Fall {year}']",
+            "['Fall {yyyy+2}']",
+            "['Fall {yyyy']",
+            "['Fall {yyyy}', 'Fall {yyyy}']",
+        ):
             self.write("Degree.yaml", DEGREE + f"terms: {bad}\n")
             self.assertTrue(any("terms" in e for e in self.errors()), bad)
 
@@ -149,15 +165,21 @@ class Check(Data):
         self.assertEqual(self.errors(), [])
 
     def test_a_course_that_requires_itself_through_others_fails(self):
-        self.write("Curriculum.yaml", CURRICULUM.replace("{code: M101, name: Calculus 1, credits: 3, core: true}",
-                                                         "{code: M101, name: Calculus 1, credits: 3, requires: [{courses: [M301]}]}"))
+        self.write(
+            "Curriculum.yaml",
+            CURRICULUM.replace(
+                "{code: M101, name: Calculus 1, credits: 3, core: true}",
+                "{code: M101, name: Calculus 1, credits: 3, requires: [{courses: [M301]}]}",
+            ),
+        )
         self.assertTrue(any("requires itself" in e for e in self.errors()))
 
     def test_a_grade_must_be_on_the_scale(self):
         self.term("02. Fall 2030", "Fall 2030", 2, ["P101: Q"])
         self.assertTrue(any("grade 'Q'" in e for e in self.errors()))
-        self.assertTrue(any("'Q' is not one of grades" in e
-                            for e in records.check(self.data / "Terms/02. Fall 2030")[1]))
+        self.assertTrue(
+            any("'Q' is not one of grades" in e for e in records.check(self.data / "Terms/02. Fall 2030")[1])
+        )
 
 
 class Results(Data):
@@ -173,13 +195,21 @@ class Results(Data):
         self.assertIn("  credits: 7 of 20 passed (3 in progress)", degree.status(d))
 
     def test_a_dropped_course_is_not_an_attempt(self):
-        self.write("Terms/02. Fall 2030/Term.yaml", record("Fall 2030", 2, """\
+        self.write(
+            "Terms/02. Fall 2030/Term.yaml",
+            record(
+                "Fall 2030",
+                2,
+                """\
   - {code: P101, name: P101, teacher: T, slots: [Mon 09:00-10:00 @ 1]}
   - {code: M201, name: M201, teacher: T, slots: [Tue 09:00-10:00 @ 1]}
-""").replace("number: 2\n", "number: 2\nfirst_class: 2030-09-01\n") + """\
+""",
+            ).replace("number: 2\n", "number: 2\nfirst_class: 2030-09-01\n")
+            + """\
 changes:
   - {date: 2030-09-10, course: P101, kind: Dropped}
-""")
+""",
+        )
         d = self.read()
         self.assertNotIn("P101", d.passed() | d.pending())
 
@@ -213,8 +243,12 @@ changes:
         self.assertIn("  Overall average: 1.30 (3 credits)", degree.status(self.read()))
 
     def numeric(self, best: str, worst: str, need: str, named: str = "") -> None:
-        self.write("Degree.yaml", DEGREE.split("grades:")[0] + named
-                   + f'numeric_grades: {{best: "{best}", worst: "{worst}", pass: "{need}"}}\n')
+        self.write(
+            "Degree.yaml",
+            DEGREE.split("grades:")[0]
+            + named
+            + f'numeric_grades: {{best: "{best}", worst: "{worst}", pass: "{need}"}}\n',
+        )
 
     def test_percentages(self):
         self.numeric("100", "0", "40", "grades:\n  - {grade: Pass}\n")
@@ -226,7 +260,9 @@ changes:
         self.assertIn("  Average Spring 2030: 55.25 (6 credits)", lines)
         self.assertIn("  Overall average: 55.75 (6 credits)", lines)
         self.term("02. Fall 2030", "Fall 2030", 2, ["P101: '101'"])
-        self.assertTrue(any("grade '101' is not one of grades or a number of numeric_grades" in e for e in self.errors()))
+        self.assertTrue(
+            any("grade '101' is not one of grades or a number of numeric_grades" in e for e in self.errors())
+        )
 
     def test_a_scale_where_lower_is_better(self):
         self.numeric("1.0", "5.0", "4.0")
@@ -280,8 +316,11 @@ class Progress(Data):
     def test_the_longest_chain_left_to_a_core_course_counts_the_terms_left(self):
         self.assertNotIn("semesters left", " ".join(degree.status(self.read())))
         self.term("02. Fall 2030", "Fall 2030", 2, ["P101: B"])
-        self.write("Curriculum.yaml", CURRICULUM.replace("    name: Analysis\n", "    name: Analysis\n    core: true\n"))
+        self.write(
+            "Curriculum.yaml", CURRICULUM.replace("    name: Analysis\n", "    name: Analysis\n    core: true\n")
+        )
         self.assertIn("  semesters left: at least 2, for M201 -> M301", degree.status(self.read()))
+
 
 if __name__ == "__main__":
     unittest.main()

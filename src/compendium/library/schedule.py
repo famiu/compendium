@@ -1,5 +1,6 @@
 """What a term has on its days: its classes and events as entries, which Home lists as
 Today and Coming up and a course's page as its dates."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -46,8 +47,13 @@ def meets(term: Term, c: Course, today: dt.date) -> str:
     groups: dict[tuple, list[int]] = {}
     for s in sorted(c.record.slots_on(d), key=lambda s: ((s.day - start) % 7, s.start)):
         groups.setdefault((s.start, s.end, s.room, s.every), []).append(s.day)
-    return "; ".join(", ".join(resolve.DAYS[x] for x in days) + f" {dates.times(a, b)}" + (f" every {every} weeks" if every > 1 else "")
-                     + (f" · {room}" if room else "") for (a, b, room, every), days in groups.items())
+    return "; ".join(
+        ", ".join(resolve.DAYS[x] for x in days)
+        + f" {dates.times(a, b)}"
+        + (f" every {every} weeks" if every > 1 else "")
+        + (f" · {room}" if room else "")
+        for (a, b, room, every), days in groups.items()
+    )
 
 
 def altered(c: resolve.Class) -> list[str]:
@@ -70,6 +76,7 @@ def event_key(e: resolve.Event) -> str:
 @dataclass
 class Entry:
     """Something on a day: a class, or an event or changed class, which stand out."""
+
     date: dt.date
     time: str  # when it starts, or ""
     title: str
@@ -77,7 +84,8 @@ class Entry:
     about: list[str]  # the line under the title, as HTML
     kind: str  # "class", as every week; "changed", a class at another time or place; or its event's kind
     codes: list[str]  # its courses
-    event: str = ""  # what names it in the address of its course's page: its event's event_key, or a changed class's time
+    # what names it in the address of its course's page: its event's event_key, or a changed class's time
+    event: str = ""
     tentative: bool = False
     over: bool = False
     order: int = 0
@@ -95,19 +103,40 @@ def class_entry(term: Term, c: resolve.Class, now: dt.datetime, label: list[str]
     if c.assessments:
         e = c.assessments[0]
         where = [esc(room)] if (room := e.room or c.room) else []
-        return Entry(c.date, resolve.hours(e.time)[0] or c.start or "", " and ".join(x.title for x in c.assessments), href + "?event=" + event_key(e),
-                     [esc(c.course.name), ", ".join(["in class", *where]), *map(esc, change), *label], e.kind, [c.course.code], event_key(e), tentative=any(x.tentative for x in c.assessments),
-                     over=c.ended(now), details=" ".join(x.details for x in c.assessments if x.details))
+        return Entry(
+            c.date,
+            resolve.hours(e.time)[0] or c.start or "",
+            " and ".join(x.title for x in c.assessments),
+            href + "?event=" + event_key(e),
+            [esc(c.course.name), ", ".join(["in class", *where]), *map(esc, change), *label],
+            e.kind,
+            [c.course.code],
+            event_key(e),
+            tentative=any(x.tentative for x in c.assessments),
+            over=c.ended(now),
+            details=" ".join(x.details for x in c.assessments if x.details),
+        )
     key = f"class-{c.date}" + (f"-{c.start.replace(':', '')}" if c.start else "") if change else ""
-    return Entry(c.date, c.start or "", c.course.name, href + (f"?event={key}" if key and href else ""), [*map(esc, change), *where, *label],
-                 "changed" if change else "class", [c.course.code], key, over=c.ended(now))
+    return Entry(
+        c.date,
+        c.start or "",
+        c.course.name,
+        href + (f"?event={key}" if key and href else ""),
+        [*map(esc, change), *where, *label],
+        "changed" if change else "class",
+        [c.course.code],
+        key,
+        over=c.ended(now),
+    )
 
 
 def event_entry(term: Term, e: resolve.Event, now: dt.datetime, label: list[str]) -> Entry:
     today = now.date()
     courses = [c for code in e.scope or () if (c := term.course(code))]
     if e.kind == "Closure":
-        about = ["No classes" if not e.scope else f"No {esc(', '.join(c.name for c in courses) or ', '.join(e.scope))} class"]
+        about = [
+            "No classes" if not e.scope else f"No {esc(', '.join(c.name for c in courses) or ', '.join(e.scope))} class"
+        ]
     else:
         about = [", ".join(esc(c.name) for c in courses) or esc(", ".join(e.scope or ())) or "All courses"]
     about += ([esc(e.room)] if e.room else []) + (label if e.scope else [])
@@ -118,8 +147,20 @@ def event_entry(term: Term, e: resolve.Event, now: dt.datetime, label: list[str]
         about.append("no time set")
     over = e.end == today and bool(time) and (end or time) <= f"{now:%H:%M}"
     href = f"{courses[0].href}?event={event_key(e)}" if len(courses) == 1 else ""
-    return Entry(max(e.start, today), time, e.title, href, about, e.kind, e.scope or [], event_key(e), tentative=e.tentative, over=over, order=1 + KINDS.index(e.kind),
-                 details=e.details or "")
+    return Entry(
+        max(e.start, today),
+        time,
+        e.title,
+        href,
+        about,
+        e.kind,
+        e.scope or [],
+        event_key(e),
+        tentative=e.tentative,
+        over=over,
+        order=1 + KINDS.index(e.kind),
+        details=e.details or "",
+    )
 
 
 def entries(terms: list[Term], now: dt.datetime, days: int = 366) -> list[Entry]:
@@ -135,8 +176,14 @@ def entries(terms: list[Term], now: dt.datetime, days: int = 366) -> list[Entry]
         exams = [e for e in rec.events if e.kind == "Exam"]
         for e in rec.events_between(today, end):
             same = (e.start, e.end, e.title, e.kind)
-            if e.kind not in KINDS or id(e) in held or e.scope is None and same in seen \
-                    or e.kind == "Exam period" and any(e.start <= x.start <= e.end for x in exams):
+            if (
+                e.kind not in KINDS
+                or id(e) in held
+                or e.scope is None
+                and same in seen
+                or e.kind == "Exam period"
+                and any(e.start <= x.start <= e.end for x in exams)
+            ):
                 continue
             seen.add(same)
             out.append(event_entry(term, e, now, label))

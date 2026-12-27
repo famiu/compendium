@@ -1,5 +1,6 @@
 """What the compendium folder holds, as the Library shows it: the courses of each term, and
 each course's class notes, practice material and materials."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -20,6 +21,7 @@ NEW_DAYS = 7  # how long a material counts as new after its newest copy arrived
 @dataclass
 class Item:
     """A transcript or a practice source."""
+
     rel: str  # path in the compendium folder, '/'-separated
     date: dt.date | None  # None for notes of a topic
     label: str
@@ -61,8 +63,12 @@ def writer(f: Path) -> str:
     if not name:
         return ""
     about = f.stem.partition("_")[0]
-    others = {o.stem for kind in (resolve.ORIGINALS, resolve.TRANSCRIBED) for o in resolve.note_files(f.parent.parent.parent, kind)
-              if o.stem.startswith(about + "_")}
+    others = {
+        o.stem
+        for kind in (resolve.ORIGINALS, resolve.TRANSCRIBED)
+        for o in resolve.note_files(f.parent.parent.parent, kind)
+        if o.stem.startswith(about + "_")
+    }
     return f"External ({name})" if len(others) > 1 and name != "External" else "External"
 
 
@@ -72,15 +78,23 @@ def note_items(lib, files: list[Path]) -> list[Item]:
     for f in files:
         if inside(lib.data, f):
             rel = f.relative_to(lib.data).as_posix()
-            out.append(Item(rel, resolve.note_date(f.name), DASH.join(x for x in (resolve.note_topic(f.name), writer(f)) if x),
-                            "", lib.addresses.of(rel)))
+            out.append(
+                Item(
+                    rel,
+                    resolve.note_date(f.name),
+                    DASH.join(x for x in (resolve.note_topic(f.name), writer(f)) if x),
+                    "",
+                    lib.addresses.of(rel),
+                )
+            )
     return in_order(out)
 
 
 def in_order(notes: list[Item]) -> list[Item]:
     """Class notes: those of a date, the latest first, then those of a topic."""
-    return sorted((i for i in notes if i.date), key=lambda i: (i.date, i.label), reverse=True) \
-        + sorted((i for i in notes if not i.date), key=lambda i: materials.natural_key(i.label))
+    return sorted((i for i in notes if i.date), key=lambda i: (i.date, i.label), reverse=True) + sorted(
+        (i for i in notes if not i.date), key=lambda i: materials.natural_key(i.label)
+    )
 
 
 def transcripts(lib, course: Path) -> list[Item]:
@@ -106,6 +120,7 @@ def material_paths(data: Path, folder: Path) -> list[str]:
 @dataclass
 class Material:
     """Copies sharing a folder and stem, with their text version when available."""
+
     dirs: tuple[str, ...]  # its folder in Originals/
     stem: str
     copies: list[str]  # paths in Originals/, in natural order
@@ -136,7 +151,15 @@ def material_items(data: Path, course: Path) -> list[Material]:
                 item.text = path
     for item in found.values():
         item.copies.sort(key=lambda c: (materials.natural_key(c.rsplit("/", 1)[-1]), c))
-    return sorted(found.values(), key=lambda i: ([(materials.natural_key(c), c) for c in i.dirs], materials.natural_key(i.stem), i.stem, i.copies))
+    return sorted(
+        found.values(),
+        key=lambda i: (
+            [(materials.natural_key(c), c) for c in i.dirs],
+            materials.natural_key(i.stem),
+            i.stem,
+            i.copies,
+        ),
+    )
 
 
 def is_pdf(path: str) -> bool:
@@ -210,18 +233,33 @@ def record_order(record: resolve.Term) -> list[str]:
     for c in record.courses.values():
         if c.folder not in order:
             order.append(c.folder)
-            order += [o.folder for o in record.courses.values() if c.group and o.group == c.group and o.folder not in order]
+            order += [
+                o.folder for o in record.courses.values() if c.group and o.group == c.group and o.folder not in order
+            ]
     return order
 
 
 def course(lib, term: TermAddress, folder: Path, record: resolve.Course | None = None) -> Course | None:
     """The course in a folder, or None when the record does not name it and it holds nothing."""
-    p, t, m = (practice(lib, folder), transcripts(lib, folder), material_items(lib.data, folder)) if folder.is_dir() else ([], [], [])
+    p, t, m = (
+        (practice(lib, folder), transcripts(lib, folder), material_items(lib.data, folder))
+        if folder.is_dir()
+        else ([], [], [])
+    )
     waiting = untranscribed(lib, folder, t)
     if not (record or p or t or m or waiting or (folder / "Course.md").is_file()):
         return None
-    return Course(folder, term.course_href(folder.name), record.name if record else folder.name, record.code if record else "",
-                  record, p, t, m, waiting)
+    return Course(
+        folder,
+        term.course_href(folder.name),
+        record.name if record else folder.name,
+        record.code if record else "",
+        record,
+        p,
+        t,
+        m,
+        waiting,
+    )
 
 
 def read_term(lib, term: TermAddress) -> Term:
@@ -235,7 +273,7 @@ def read_term(lib, term: TermAddress) -> Term:
         except Exception as e:  # noqa: BLE001  (any fault in the record is shown, not raised)
             error = f"{type(e).__name__}: {e}"
     by_folder: dict[str, resolve.Course] = {}
-    for c in (record.courses.values() if record else ()):
+    for c in record.courses.values() if record else ():
         by_folder.setdefault(c.folder, c)
     order = record_order(record) if record else []
     dirs = sorted((d for d in folder.iterdir() if d.is_dir() and not d.name.startswith(".")), key=lambda d: d.name)
@@ -270,6 +308,7 @@ def course_name(lib, term: TermAddress, folder: str) -> str:
 class File:
     """A guide, notes or a material as a list of files shows it. A material's rel is its text
     version, when it has one, and its href the original."""
+
     rel: str
     title: str
     term: Term
@@ -287,8 +326,28 @@ def files(lib, terms: list[TermAddress]) -> list[File]:
         for c in term.courses:
             base = c.folder.relative_to(lib.data).as_posix() + "/Materials/"
             for kind, items in (("practice", c.practice), ("transcript", c.transcripts + c.waiting)):
-                out += [File(i.rel, title(i.rel), term, c, kind,
-                             i.date or dt.date.fromtimestamp((lib.data / i.rel).stat().st_mtime), i.href) for i in items]
-            out += [File(base + ("Transcribed/" + m.text if m.text else m.source), m.stem, term, c, "material",
-                         dt.date.fromtimestamp(material_mtime(c, m)), lib.addresses.of(base + m.source)) for m in c.materials]
+                out += [
+                    File(
+                        i.rel,
+                        title(i.rel),
+                        term,
+                        c,
+                        kind,
+                        i.date or dt.date.fromtimestamp((lib.data / i.rel).stat().st_mtime),
+                        i.href,
+                    )
+                    for i in items
+                ]
+            out += [
+                File(
+                    base + ("Transcribed/" + m.text if m.text else m.source),
+                    m.stem,
+                    term,
+                    c,
+                    "material",
+                    dt.date.fromtimestamp(material_mtime(c, m)),
+                    lib.addresses.of(base + m.source),
+                )
+                for m in c.materials
+            ]
     return out

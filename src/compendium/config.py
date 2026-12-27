@@ -10,6 +10,7 @@ Library's address, and init() writes a new config holding only comments: its
 format and the defaults. change() gives settings new values. The other modules and the Library read the config
 through it.
 """
+
 import json
 import re
 import sys
@@ -78,9 +79,13 @@ def read(data: Path) -> tuple[dict, list[str]]:
 def problems_in(raw) -> list[str]:
     """The problems of a config's data, each as '<where>: <message>'."""
     import jsonschema
-    errors = sorted(jsonschema.Draft202012Validator(schema()).iter_errors(raw), key=lambda e: list(map(str, e.absolute_path)))
-    return [f"{'.'.join(map(str, e.absolute_path)) or 'top level'}: {e.message}" for e in errors] \
-        or [f"folders.{p}" for p in folder_problems(raw.get("folders") or {})]
+
+    errors = sorted(
+        jsonschema.Draft202012Validator(schema()).iter_errors(raw), key=lambda e: list(map(str, e.absolute_path))
+    )
+    return [f"{'.'.join(map(str, e.absolute_path)) or 'top level'}: {e.message}" for e in errors] or [
+        f"folders.{p}" for p in folder_problems(raw.get("folders") or {})
+    ]
 
 
 def yaml_problem(e: yaml.YAMLError) -> str:
@@ -138,9 +143,11 @@ def init(data: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     shown = yaml.safe_dump(defaults(schema()), sort_keys=False, default_flow_style=None).splitlines()
     shown = [re.sub(r"^(\s*time: )(\d\d:\d\d)$", r'\1"\2"', line) for line in shown]  # quoted, as the schema asks
-    lines = ["# Format: compendium skill, references/config.schema.json",
-             "# Every setting is optional. Without calendar.gist the calendar is not published.",
-             "# The defaults:"] + [f"#   {line}" for line in shown]
+    lines = [
+        "# Format: compendium skill, references/config.schema.json",
+        "# Every setting is optional. Without calendar.gist the calendar is not published.",
+        "# The defaults:",
+    ] + [f"#   {line}" for line in shown]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

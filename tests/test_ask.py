@@ -1,4 +1,5 @@
 """Ask, with a small program in place of each agent. No accounts or sockets."""
+
 import datetime
 import html
 import io
@@ -280,7 +281,7 @@ else:
 '''
 
 
-READER = r'''
+READER = r"""
 import json, sys
 from pathlib import Path
 
@@ -313,7 +314,7 @@ while True:
              options=[dict(kind="allow_once", optionId="yes"), dict(kind="allow_always", optionId="always"), dict(kind="reject_once", optionId="no")]))
         assert read()["result"]["outcome"]["optionId"] == "no"
     send(id=m["id"], result=dict(stopReason="cancelled"))
-'''
+"""
 
 
 class Replies(unittest.TestCase):
@@ -326,7 +327,9 @@ class Replies(unittest.TestCase):
             fake.write_text(READER, encoding="utf-8")
             photo.write_bytes(b"x")
             (data / "tries").write_text(str(tries))
-            turn = agents.Turn("opencode", data, "Mnemonics", None, "Make lines.", None, schema={"type": "object"}, pictures=(photo,))
+            turn = agents.Turn(
+                "opencode", data, "Mnemonics", None, "Make lines.", None, schema={"type": "object"}, pictures=(photo,)
+            )
             with mock.patch.object(agents, "program", lambda agent: [sys.executable, str(fake)]):
                 try:
                     return agents.reply(turn), json.loads((data / "prompts").read_text())
@@ -338,11 +341,17 @@ class Replies(unittest.TestCase):
         self.assertEqual(self.reply(2), ({"lines": ["kept"]}, [["image", "text"], ["text"], ["text"]]))
 
     def test_a_part_of_a_reply_is_not_the_reply(self):
-        for said, found in (('Here [1] {you} are: {"lines": ["a"]} Done.', {"lines": ["a"]}), ('{"lines": ["a"]}{"lines": []}', {"lines": []}),
-                            ('[{"lines": ["a"]}, {"lines": ["b"]}]', [{"lines": ["a"]}, {"lines": ["b"]}]),
-                            ('["preface", {"lines": ["a"]}]', ["preface", {"lines": ["a"]}]),
-                            ('[1, null, {"lines": ["a"]}]', [1, None, {"lines": ["a"]}]), ('See [1]. {"lines": ["a"]}', {"lines": ["a"]}),
-                            ('{"draft": {"lines": ["a"]}', None), ('[{"lines": ["a"]}, {"li', None), ("No.", None)):
+        for said, found in (
+            ('Here [1] {you} are: {"lines": ["a"]} Done.', {"lines": ["a"]}),
+            ('{"lines": ["a"]}{"lines": []}', {"lines": []}),
+            ('[{"lines": ["a"]}, {"lines": ["b"]}]', [{"lines": ["a"]}, {"lines": ["b"]}]),
+            ('["preface", {"lines": ["a"]}]', ["preface", {"lines": ["a"]}]),
+            ('[1, null, {"lines": ["a"]}]', [1, None, {"lines": ["a"]}]),
+            ('See [1]. {"lines": ["a"]}', {"lines": ["a"]}),
+            ('{"draft": {"lines": ["a"]}', None),
+            ('[{"lines": ["a"]}, {"li', None),
+            ("No.", None),
+        ):
             turn = agents.Turn("opencode", Path(), "", None, "", None, schema={"type": "object"})
             with self.subTest(said=said), mock.patch.object(turn, "run", lambda: turn.on({"text": said})):
                 self.assertEqual(agents.reply(turn), found)
@@ -391,10 +400,14 @@ class Ask(unittest.TestCase):
             turn.on({"text": "ore>\n\nShow the units: $\\frac{1}{2}$ m."})
             turn.on({"end": "done"})
 
-        about = [{"path": "Mock.md", "problem": {"id": "pressure", "number": 2}, "selection": "Pressure"},
-                 {"path": ".compendium/photos/test.jpg", "selection": ""}]
+        about = [
+            {"path": "Mock.md", "problem": {"id": "pressure", "number": 2}, "selection": "Pressure"},
+            {"path": ".compendium/photos/test.jpg", "selection": ""},
+        ]
         with mock.patch.object(agents.Turn, "run", mark):
-            keys = [self.send("claude", "12", aside="answer", attempt=f"exam:{n}", marks=3, about=about) for n in range(4)]
+            keys = [
+                self.send("claude", "12", aside="answer", attempt=f"exam:{n}", marks=3, about=about) for n in range(4)
+            ]
             self.assertEqual(len(set(keys)), 4)
             for key in keys:
                 events = self.wait(key)
@@ -409,8 +422,16 @@ class Ask(unittest.TestCase):
         self.assertTrue(self.chats.chats[keys[0]].summary()["listed"])
 
     def test_an_invalid_mark_is_an_error_not_a_zero(self):
-        for reply in ("Yes.", "2 of 3. Yes.", "<score>2</score>", "<score>-1</score>\nYes.", "<score>0.25</score>\nYes.", "<score>4</score>\nYes.",
-                      "<score>two</score>\nYes.", "<score>1</score>\nYes.\n<score>2</score>\nNo."):
+        for reply in (
+            "Yes.",
+            "2 of 3. Yes.",
+            "<score>2</score>",
+            "<score>-1</score>\nYes.",
+            "<score>0.25</score>\nYes.",
+            "<score>4</score>\nYes.",
+            "<score>two</score>\nYes.",
+            "<score>1</score>\nYes.\n<score>2</score>\nNo.",
+        ):
             with self.subTest(reply=reply), self.assertRaises(ValueError):
                 ask.marking(reply, 3)
         self.assertEqual(ask.marking("<score>0</score>\nNo.", 3), (0, "No."))
@@ -428,14 +449,16 @@ class Ask(unittest.TestCase):
                 self.assertEqual(events[0]["about"], about)
                 self.assertEqual(events[-1].get("end"), "done", events)
                 self.assertEqual([e["text"] for e in events if "text" in e], ["café", "!"])
-                self.assertEqual([(e["title"], e["state"]) for e in events if "step" in e],
-                                 [("Read Notes", "running"), ("Read Notes", "done")])
+                self.assertEqual(
+                    [(e["title"], e["state"]) for e in events if "step" in e],
+                    [("Read Notes", "running"), ("Read Notes", "done")],
+                )
                 if agent in ("claude", "codex"):
                     self.assertIn({"used": 20, "minutes": 300, "resetsAt": 50}, [e.get("limit") for e in events])
                 self.restart()
                 self.assertEqual(self.chats.summaries()[0]["title"], "Named by " + agent)
                 self.send(agent, "again", key)
-                more = self.wait(key)[len(events):]
+                more = self.wait(key)[len(events) :]
                 self.assertEqual(more[-1].get("end"), "done", more)
                 self.assertEqual([e["text"] for e in more if "text" in e], ["café", "!"])
                 self.assertEqual([e["session"] for e in more if "session" in e], ["our-session"])
@@ -456,16 +479,26 @@ class Ask(unittest.TestCase):
 
     def test_the_student_allows_what_the_agent_asks_for(self):
         always = {"claude": "git push", "codex": "git push", "opencode": ""}
-        for agent, given in {"claude": ("allow", "allow always", "deny"), "opencode": ("yes", "always", "no"), "antigravity": ("yes", None, "no"),
-                             "codex": ('"accept"', '{"acceptWithExecpolicyAmendment": {"execpolicy_amendment": ["git", "push"]}}', '"decline"')}.items():
+        for agent, given in {
+            "claude": ("allow", "allow always", "deny"),
+            "opencode": ("yes", "always", "no"),
+            "antigravity": ("yes", None, "no"),
+            "codex": (
+                '"accept"',
+                '{"acceptWithExecpolicyAmendment": {"execpolicy_amendment": ["git", "push"]}}',
+                '"decline"',
+            ),
+        }.items():
             for answer, expected in zip(("once", "always", "no"), given):
                 with self.subTest(agent=agent, answer=answer):
                     key = self.send(agent, "Push it")
                     self.wait(key, lambda c: any("allow" in e for e in c.events))
                     asks = self.chats.chats[key].asks
                     self.assertEqual(self.chats.summaries()[0]["asks"], agents.AGENTS[agent][0])
-                    self.assertEqual((asks["wants"], asks["what"], asks.get("always")),
-                                     (agents.AGENTS[agent][0] + " wants to run a command", "git push", always.get(agent)))
+                    self.assertEqual(
+                        (asks["wants"], asks["what"], asks.get("always")),
+                        (agents.AGENTS[agent][0] + " wants to run a command", "git push", always.get(agent)),
+                    )
                     self.post("allow", 400, c=key, id=asks["allow"], answer="yes")
                     self.post("allow", 409, c=key, id="another", answer="once")
                     if expected is None:
@@ -483,35 +516,63 @@ class Ask(unittest.TestCase):
     def test_the_student_answers_what_the_agent_asks(self):
         left = agents.SKIPPED
         form = {"q1_other": "The resit", "q2": ["0", "1"], "q3_other": left}
-        for agent, expected in {"claude": {"Which exam?": "The resit", "Which topics?": "Rates, Heat", "How long?": left}, "opencode": form, "antigravity": form,
-                                "codex": f"Which exam?\nThe resit\n\nWhich topics?\nRates, Heat\n\nHow long?\n{left}"}.items():
+        for agent, expected in {
+            "claude": {"Which exam?": "The resit", "Which topics?": "Rates, Heat", "How long?": left},
+            "opencode": form,
+            "antigravity": form,
+            "codex": f"Which exam?\nThe resit\n\nWhich topics?\nRates, Heat\n\nHow long?\n{left}",
+        }.items():
             with self.subTest(agent=agent):
                 key = self.send(agent, "Ask me")
                 self.wait(key, lambda c: c.left if agent == "codex" else c.asks and "asked" in c.events[-1])
                 if agent == "codex":
                     self.wait(key)
                 asked = next(e for e in self.chats.chats[key].events if "asked" in e)
-                self.assertEqual([(q["question"], [o["label"] for o in q["options"]]) for q in asked["questions"]],
-                                 [("Which exam?", ["Midterm", "Final"]), ("Which topics?", ["Rates", "Heat"]), ("How long?", ["Short"])])
-                given = [{"picked": [], "typed": " The resit "}, {"picked": [0, 1], "typed": ""}, {"picked": [], "typed": ""}]
+                self.assertEqual(
+                    [(q["question"], [o["label"] for o in q["options"]]) for q in asked["questions"]],
+                    [
+                        ("Which exam?", ["Midterm", "Final"]),
+                        ("Which topics?", ["Rates", "Heat"]),
+                        ("How long?", ["Short"]),
+                    ],
+                )
+                given = [
+                    {"picked": [], "typed": " The resit "},
+                    {"picked": [0, 1], "typed": ""},
+                    {"picked": [], "typed": ""},
+                ]
                 self.post("answer", 409, c=key, id="another", answers=given)
-                for wrong in (given[:2], [{"picked": [2], "typed": ""}] + given[1:], [{"picked": 0, "typed": ""}] + given[1:], [{}, *given[1:]]):
+                for wrong in (
+                    given[:2],
+                    [{"picked": [2], "typed": ""}] + given[1:],
+                    [{"picked": 0, "typed": ""}] + given[1:],
+                    [{}, *given[1:]],
+                ):
                     self.post("answer", 400, c=key, id=asked["asked"], answers=wrong)
                 self.post("answer", c=key, id=asked["asked"], answers=given)
                 events = self.wait(key)
                 self.assertEqual(events[-1].get("end"), "done", events)
-                self.assertEqual([[a["answer"] for a in e["answers"]] for e in events if "answers" in e], [["The resit", "Rates, Heat", ""]])
+                self.assertEqual(
+                    [[a["answer"] for a in e["answers"]] for e in events if "answers" in e],
+                    [["The resit", "Rates, Heat", ""]],
+                )
                 answer = (self.data / "answer").read_text()
                 self.assertEqual(answer if agent == "codex" else json.loads(answer), expected)
                 self.post("answer", 409, c=key, id=asked["asked"], answers=given)
                 self.assertIn("The resit", ask.history(events))
-        self.assertFalse(self.chats.ask(self.chats.chats[self.send("claude", "Check it", aside="answer")], "", "claude", None, "", "").questions)
+        self.assertFalse(
+            self.chats.ask(
+                self.chats.chats[self.send("claude", "Check it", aside="answer")], "", "claude", None, "", ""
+            ).questions
+        )
 
     def test_an_answer_may_be_about_a_file(self):
         key = self.send("claude", "Ask me")
         self.wait(key, lambda c: c.asks and "asked" in c.events[-1])
         answers = [{"picked": [1], "typed": ""}, {"picked": [], "typed": "Rates"}, {"picked": [], "typed": ""}]
-        self.post("answer", c=key, id=self.chats.chats[key].asks["asked"], answers=answers, about=[{"path": "Notes.md"}])
+        self.post(
+            "answer", c=key, id=self.chats.chats[key].asks["asked"], answers=answers, about=[{"path": "Notes.md"}]
+        )
         events = self.wait(key)
         self.assertEqual([[a["path"] for a in e["about"]] for e in events if "answers" in e], [["Notes.md"]])
         told = json.loads((self.data / "answer").read_text())
@@ -520,9 +581,23 @@ class Ask(unittest.TestCase):
 
     def test_what_a_request_lacks_is_refused(self):
         ask = {"text": "hello", "agent": "claude"}
-        for sent in ({"text": 1}, {"c": 1}, {"text": " "}, {"agent": "none"}, {"title": 1}, {"aside": "other"}, {"aside": "notes"}, {"from": {"c": 1, "item": "x"}},
-                     {"edit": "1"}, {"edit": True}, {"aside": "answer", "attempt": "", "marks": 2}, {"aside": "answer", "attempt": "a", "marks": 0},
-                     {"attempt": "a", "marks": 2}, {"c": "x", "aside": "answer", "attempt": "a", "marks": 2}, {"about": [{"path": "../x"}]}):
+        for sent in (
+            {"text": 1},
+            {"c": 1},
+            {"text": " "},
+            {"agent": "none"},
+            {"title": 1},
+            {"aside": "other"},
+            {"aside": "notes"},
+            {"from": {"c": 1, "item": "x"}},
+            {"edit": "1"},
+            {"edit": True},
+            {"aside": "answer", "attempt": "", "marks": 2},
+            {"aside": "answer", "attempt": "a", "marks": 0},
+            {"attempt": "a", "marks": 2},
+            {"c": "x", "aside": "answer", "attempt": "a", "marks": 2},
+            {"about": [{"path": "../x"}]},
+        ):
             with self.subTest(sent):
                 self.post("send", 400, **ask | sent)
         self.post("send", 400, text="hello")
@@ -531,7 +606,15 @@ class Ask(unittest.TestCase):
         self.post("answer", 400, c="x", id=1, answers=[])
         self.post("other", 404)
         self.post("folder", 400)
-        for action, more in (("send", ask), ("stop", {}), ("cancel", {}), ("delete", {}), ("resume", {}), ("allow", {"id": "1", "answer": "once"}), ("answer", {"id": "1", "answers": []})):
+        for action, more in (
+            ("send", ask),
+            ("stop", {}),
+            ("cancel", {}),
+            ("delete", {}),
+            ("resume", {}),
+            ("allow", {"id": "1", "answer": "once"}),
+            ("answer", {"id": "1", "answers": []}),
+        ):
             self.post(action, 404, c="gone", **more)
         self.assertEqual(self.chats.chats, {})
 
@@ -544,8 +627,13 @@ class Ask(unittest.TestCase):
 
     def test_what_the_agent_wants_is_told_in_words(self):
         folder, home = self.data, Path.home()
-        self.assertEqual(agents.wanted("read", {"file_path": str(folder / "Notes.md")}, folder), ("read a file", "Notes.md"))
-        self.assertEqual(agents.wanted("edit", {}, folder, str(home / "x/y.md")), ("change files outside your compendium", "~/x/y.md"))
+        self.assertEqual(
+            agents.wanted("read", {"file_path": str(folder / "Notes.md")}, folder), ("read a file", "Notes.md")
+        )
+        self.assertEqual(
+            agents.wanted("edit", {}, folder, str(home / "x/y.md")),
+            ("change files outside your compendium", "~/x/y.md"),
+        )
         self.assertEqual(agents.wanted("webfetch", {"url": "x"}, folder), ("use webfetch", '{"url": "x"}'))
 
     def test_a_scratch_directory_lasts_while_the_agent_answers(self):
@@ -600,7 +688,10 @@ class Ask(unittest.TestCase):
         one, gone = self.job("inbox", path="Inbox/a.pdf"), self.job("inbox", path="Inbox/b.pdf")
         self.assertEqual(self.job("notes", "wait", path=course), first)
         degree = self.job("degree", agent="opencode", path="Degree.yaml")
-        self.assertEqual(self.states(), [("notes", "running"), ("inbox", "queued"), ("inbox", "queued"), ("inbox", "queued"), ("degree", "queued")])
+        self.assertEqual(
+            self.states(),
+            [("notes", "running"), ("inbox", "queued"), ("inbox", "queued"), ("inbox", "queued"), ("degree", "queued")],
+        )
         self.assertEqual(self.chats.transcribing(course).path.stem, first)
         self.assertIsNone(self.chats.transcribing("Terms/01. Fall 2030/Physics"))
         self.assertIsNone(self.chats.processing())
@@ -627,7 +718,12 @@ class Ask(unittest.TestCase):
         course = self.data / "Terms/01. Fall 2030/Chemistry"
         first = self.job("coursework", "wait")
         second = self.job("degree")
-        for name in ("Materials/Originals/Slides/1.pdf", "Class Notes/Originals/2030-09-01.pdf", "Class Notes/Transcribed/2030-09-01.md", "Work/Essay/essay.docx"):
+        for name in (
+            "Materials/Originals/Slides/1.pdf",
+            "Class Notes/Originals/2030-09-01.pdf",
+            "Class Notes/Transcribed/2030-09-01.md",
+            "Work/Essay/essay.docx",
+        ):
             (course / name).parent.mkdir(parents=True, exist_ok=True)
             (course / name).write_bytes(b"x")
         old, turn = self.chats, self.chats.chats[first].turn
@@ -652,6 +748,7 @@ class Ask(unittest.TestCase):
             answer(chat, renderer)
             self.chats.record(chat, {"text": "Half of it."})
             self.chats.record(chat, limit)
+
         with mock.patch.object(self.chats, "answer", used_up):
             failed = self.job("degree")
             self.settled()  # nobody knows when that limit resets
@@ -685,8 +782,12 @@ class Ask(unittest.TestCase):
         (home / "Uni work, 2029").mkdir(parents=True)
         (home / "Downloads").mkdir()
         with mock.patch.object(ask.Path, "home", return_value=home):
-            for text, found in (("It is in Uni work, 2029.", ["Uni work, 2029"]), (f'Look in "{home / "Downloads"}", and Uni work, 2029', ["Downloads", "Uni work, 2029"]),
-                                ("All over my computer", []), (f"In {home} or {self.data}", [])):
+            for text, found in (
+                ("It is in Uni work, 2029.", ["Uni work, 2029"]),
+                (f'Look in "{home / "Downloads"}", and Uni work, 2029', ["Downloads", "Uni work, 2029"]),
+                ("All over my computer", []),
+                (f"In {home} or {self.data}", []),
+            ):
                 self.assertEqual([f.name for f in ask.folders(text)], found)
             key = self.job("coursework", "wait in Downloads")
             turn = self.chats.chats[key].turn
@@ -715,7 +816,9 @@ class Ask(unittest.TestCase):
             events = self.wait(self.send("claude", f"Make a quiz mended at fix {needed}"))
             name = "Terms/01. Fall 2030/Chemistry/Practice/2030-10-02 Rates.yaml"
             self.assertEqual([e["fix"] for e in events if "fix" in e], [[name]] * fixes, events)
-            link = "\n\nSaved as [2030-10-02 Rates](Terms/01.%20Fall%202030/Chemistry/Practice/2030-10-02%20Rates.yaml)."
+            link = (
+                "\n\nSaved as [2030-10-02 Rates](Terms/01.%20Fall%202030/Chemistry/Practice/2030-10-02%20Rates.yaml)."
+            )
             self.assertEqual([e["text"] for e in events if "text" in e], ["café", "!"] + [link] * (not broken))
             self.assertEqual((events[-1]["end"], events[-1].get("broken")), ("done", [name] if broken else None))
         events = self.wait(self.send("claude", "Put a quiz elsewhere"))
@@ -737,7 +840,9 @@ class Ask(unittest.TestCase):
             self.wait(key)
             _, text, _, session = asked.call_args_list[0].args[:4]
             self.assertIsNone(session)
-            self.assertTrue("First" in text and "café!" in text and text.endswith("Better") and "Second" not in text, text)
+            self.assertTrue(
+                "First" in text and "café!" in text and text.endswith("Better") and "Second" not in text, text
+            )
             self.post("send", 409, c=key, text="Again", agent="claude", edit=second)
             self.post("send", c=key, text="Start over", agent="claude", edit=0)
             self.wait(key)
@@ -749,11 +854,21 @@ class Ask(unittest.TestCase):
     def test_an_answer_offers_conversations(self):
         course = "Terms/01. Fall 2030/Chemistry, Part 1 [A]"
         (self.data / course).mkdir(parents=True)
-        fence = f"Two.\n\n```chats\n- course: {course}\n  title: Theory guide\n  prompt: |\n    Say \"why\", id=1 & <b>.\n- course: ../Away\n  title: Other\n  prompt: Go\n```\n\nAfter"
+        fence = f'Two.\n\n```chats\n- course: {course}\n  title: Theory guide\n  prompt: |\n    Say "why", id=1 & <b>.\n- course: ../Away\n  title: Other\n  prompt: Go\n```\n\nAfter'
         out = ask.render(self.lib.renderer, fence)
         items = json.loads(html.unescape(re.search('<div class="ask-chats" data-chats="(.*?)"></div>', out)[1]))
-        self.assertEqual(items, [{"path": course, "course": "Chemistry, Part 1", "title": "Theory guide", "prompt": 'Say "why", id=1 & <b>.'},
-                                 {"path": "", "course": "Away", "title": "Other", "prompt": "Go"}])
+        self.assertEqual(
+            items,
+            [
+                {
+                    "path": course,
+                    "course": "Chemistry, Part 1",
+                    "title": "Theory guide",
+                    "prompt": 'Say "why", id=1 & <b>.',
+                },
+                {"path": "", "course": "Away", "title": "Other", "prompt": "Go"},
+            ],
+        )
         self.assertTrue("Two." in out and "After" in out and "compendium-chats" not in out, out)
         self.assertNotIn("ask-chats", ask.render(self.lib.renderer, "```chats\nnot a list\n```"))
         first = self.send("claude", "Material for my finals")
@@ -762,8 +877,13 @@ class Ask(unittest.TestCase):
         self.wait(second)
         self.restart()
         told = {c["id"]: (c["title"], c["from"], c["done"]) for c in self.chats.summaries()}
-        self.assertEqual(told, {first: ("Material for my finals", None, True),
-                                second: ("Chemistry: Theory guide", {"c": first, "item": "0-0"}, True)})
+        self.assertEqual(
+            told,
+            {
+                first: ("Material for my finals", None, True),
+                second: ("Chemistry: Theory guide", {"c": first, "item": "0-0"}, True),
+            },
+        )
         self.post("send", 400, c=None, text="Go", agent="claude", **{"from": "x"})
 
     def test_an_aside_joins_the_conversations_once_the_student_goes_on(self):
@@ -806,8 +926,12 @@ class Ask(unittest.TestCase):
 
     def test_page_checks(self):
         for action in ("send", "stop", "delete", "render"):
-            for headers in ({}, {"Origin": "http://localhost:1234"}, {"Origin": "https://example.org"},
-                            {"Content-Type": "text/plain"}):
+            for headers in (
+                {},
+                {"Origin": "http://localhost:1234"},
+                {"Origin": "https://example.org"},
+                {"Content-Type": "text/plain"},
+            ):
                 code, _, body = self.lib.post(ask.PREFIX + action, self.headers | headers if headers else {}, b"{}")
                 self.assertEqual(code, 403)
                 self.assertIn("error", json.loads(body))
@@ -821,6 +945,7 @@ class Ask(unittest.TestCase):
         def check(agent):
             ready.wait(timeout=5)
             return {"id": agent, "usable": agent == "codex"}
+
         with mock.patch.object(agents, "status", check):
             status, _, body = self.lib.route(ask.PREFIX + "agents", "")
         self.assertEqual(status, 200)
@@ -829,8 +954,11 @@ class Ask(unittest.TestCase):
     def test_compendium_commands_come_from_the_command_line(self):
         with mock.patch.dict(agents.COMMANDS, {"inbox": {}}):
             self.assertTrue(agents.allowed_command('compendium inbox done "Inbox/Lecture 1.pdf"', self.data))
-            self.assertTrue(agents.allowed_command('/bin/bash -lc \'compendium inbox done "Inbox/Lecture 1.pdf"\'',
-                                                   self.data, wrapped=True))
+            self.assertTrue(
+                agents.allowed_command(
+                    "/bin/bash -lc 'compendium inbox done \"Inbox/Lecture 1.pdf\"'", self.data, wrapped=True
+                )
+            )
             self.assertIn("Bash(compendium inbox *)", agents.claude_args("", None))
             self.assertNotIn("Agent", " ".join(agents.claude_args("", None)))
             self.assertIn("Read,Glob,Grep,Edit,Write,Bash,Skill,Agent", agents.claude_args("", None, subagents=True))
@@ -841,16 +969,31 @@ class Ask(unittest.TestCase):
                 self.assertFalse(agents.allowed_command(f"compendium {command}", self.data))
 
     def test_the_student_chooses_among_the_models_the_agent_lists(self):
-        for agent, (small, big, current, group) in {"claude": ("small", "big", "big", "More"), "codex": ("small", "big", "small", ""),
-                                                    "opencode": ("p/small", "p/big", "p/small", "P"),
-                                                    "antigravity": ("p/small", "p/big", "p/small", "P")}.items():
+        for agent, (small, big, current, group) in {
+            "claude": ("small", "big", "big", "More"),
+            "codex": ("small", "big", "small", ""),
+            "opencode": ("p/small", "p/big", "p/small", "P"),
+            "antigravity": ("p/small", "p/big", "p/small", "P"),
+        }.items():
             with self.subTest(agent=agent):
                 found = json.loads(self.lib.route(ask.PREFIX + "models", "agent=" + agent)[2])
                 self.assertEqual(found["current"], current)
                 self.assertEqual([m["id"] for m in found["models"]], [small, big])
                 efforts = [] if agent == "opencode" else ["low", "high"]
-                self.assertEqual(found["models"][1], {"id": big, "name": "Big", "about": "", "group": group, "efforts": efforts, "effort": "high" if efforts else ""})
-                key = self.send(agent, "Explain this with big", model=big, effort="low" if agent == "antigravity" else "high")
+                self.assertEqual(
+                    found["models"][1],
+                    {
+                        "id": big,
+                        "name": "Big",
+                        "about": "",
+                        "group": group,
+                        "efforts": efforts,
+                        "effort": "high" if efforts else "",
+                    },
+                )
+                key = self.send(
+                    agent, "Explain this with big", model=big, effort="low" if agent == "antigravity" else "high"
+                )
                 self.assertNotIn("error", self.wait(key)[-1])
                 self.assertEqual(self.chats.summaries()[0]["model"], big)
         self.assertIn("no longer offers", self.wait(self.send("opencode", "Hi", model="gone"))[-1]["error"])
@@ -860,16 +1003,26 @@ class Ask(unittest.TestCase):
 
     def test_a_command_may_hold_any_text_in_quotes(self):
         folder = Path.cwd()
-        for command in ('compendium inbox done "Inbox/new (2).pdf" Terms/x.pdf', "compendium inbox left 'a & b.pdf' \"Which course is it for?\""):
+        for command in (
+            'compendium inbox done "Inbox/new (2).pdf" Terms/x.pdf',
+            "compendium inbox left 'a & b.pdf' \"Which course is it for?\"",
+        ):
             self.assertTrue(agents.allowed_command(command, folder), command)
-        for command in ('compendium inbox left x "$(ls)"', "compendium new 'a' | sh", 'compendium inbox left x "`ls`"', "compendium inbox left x (y)",
-                        'compendium inbox left "a\nb" c'):
+        for command in (
+            'compendium inbox left x "$(ls)"',
+            "compendium new 'a' | sh",
+            'compendium inbox left x "`ls`"',
+            "compendium inbox left x (y)",
+            'compendium inbox left "a\nb" c',
+        ):
             self.assertFalse(agents.allowed_command(command, folder), command)
 
     def test_a_used_up_limit_says_when_it_resets(self):
         turn = agents.Turn("claude", self.data, "", None, "", lambda event: None)
         turn.limit(84, 10080, 4)
-        self.assertRaisesRegex(agents.Failed, "usage limit. Try again later", turn.failed, "You've hit your session limit")
+        self.assertRaisesRegex(
+            agents.Failed, "usage limit. Try again later", turn.failed, "You've hit your session limit"
+        )
         turn.limit(100, 300, int(time.time()) + 600)
         with self.assertRaisesRegex(agents.Failed, r"usage limit. It resets at \d\d:\d\d\.") as e:
             turn.failed("")
@@ -880,8 +1033,13 @@ class Ask(unittest.TestCase):
         turn = agents.Turn("opencode", self.data, "", None, "", lambda event: None)
         with self.assertRaises(agents.Failed) as e:
             turn.failed(free)
-        self.assertEqual((str(e.exception), e.exception.resets), ("OpenCode says the free usage limit is reached. Choose another model or try again later.", 0))
-        self.assertRaisesRegex(agents.Failed, "your plan's usage limit. Try again later", turn.failed, "Rate limit exceeded")
+        self.assertEqual(
+            (str(e.exception), e.exception.resets),
+            ("OpenCode says the free usage limit is reached. Choose another model or try again later.", 0),
+        )
+        self.assertRaisesRegex(
+            agents.Failed, "your plan's usage limit. Try again later", turn.failed, "Rate limit exceeded"
+        )
 
     def test_codex_is_asked_when_a_used_up_limit_resets(self):
         events = self.wait(self.send("codex", "Use it up"))
@@ -891,6 +1049,7 @@ class Ask(unittest.TestCase):
         def opened(path):
             status, headers, body = self.lib.route("/_library/ask/open", "file=" + quote(path))
             return status, headers.get("Location") or headers["Content-Type"], body
+
         page = "Terms/01. Fall 2030/Biology/Practice/2030-11-05 Cells.md"
         secret = ".compendium/config.yaml"
         for path in (page, secret, "Inbox/scan.png", "Inbox/page.html"):
@@ -907,6 +1066,7 @@ class Ask(unittest.TestCase):
             status, _, body = self.lib.attach(name, {"Origin": self.lib.address}, 5, io.BytesIO(b"hello"))
             self.assertEqual(status, 200)
             return self.data / json.loads(body)["path"]
+
         self.assertEqual(self.lib.attach("a.png", {"Origin": "http://elsewhere"}, 5, io.BytesIO(b"hello"))[0], 403)
         sent, dropped, old = (attach(n) for n in ("photo 1.png", "../../x.pdf", "old.pdf"))
         self.assertEqual((sent.name, sent.read_bytes(), dropped.parents[1]), ("photo 1.png", b"hello", sent.parents[1]))
@@ -931,12 +1091,15 @@ class Ask(unittest.TestCase):
             self.chats.chats[key].add({"ask": "Go on", "agent": agent, "model": "", "effort": "high", "about": []})
             self.chats.chats[key].add({"error": "Used up.", "resetsAt": resets})
             return key
+
         now = int(time.time())
         first, second, gone, taken, off = (used_up(now + 600 + n) for n in range(5))
         for key in (first, second, gone, taken, off):
             self.assertFalse(self.chats.busy())
             self.post("resume", c=key)
-            self.assertEqual((self.chats.chats[key].state, self.chats.chats[key].summary()["error"]), ("waiting", "Used up."))
+            self.assertEqual(
+                (self.chats.chats[key].state, self.chats.chats[key].summary()["error"]), ("waiting", "Used up.")
+            )
             self.post("cancel", c=key)
         for key in (first, second, gone, taken):
             self.post("resume", c=key)
@@ -992,7 +1155,9 @@ class Ask(unittest.TestCase):
         self.assertRegex(listed, "(?s)One.*Two")
 
     def test_other_questions_in_an_answer_are_text(self):
-        out = ask.render(self.lib.renderer, '''<exam id="e" time="5">
+        out = ask.render(
+            self.lib.renderer,
+            """<exam id="e" time="5">
 
 <set title="S">
 
@@ -1029,14 +1194,18 @@ fields:
 
 </exam>
 
-After.''')
+After.""",
+        )
         for text in ("Shared.", "Named", "a. First?", "b. Second?", "Area?", "Rectangle", "After."):
             self.assertIn(text, out)
-        for text in ("<form", "<section class=\"exam", "&lt;", "1234"):
+        for text in ("<form", '<section class="exam', "&lt;", "1234"):
             self.assertNotIn(text, out)
 
     def test_html_in_an_answer_is_text(self):
-        out = ask.render(self.lib.renderer, 'A <button data-process>Go</button>\n\n<style>h1 { color: red }</style>\n\nvector<int> and x<sub>2</sub>')
+        out = ask.render(
+            self.lib.renderer,
+            "A <button data-process>Go</button>\n\n<style>h1 { color: red }</style>\n\nvector<int> and x<sub>2</sub>",
+        )
         for tag in ("<button", "<style", "<int"):
             self.assertNotIn(tag, out)
         self.assertIn("&lt;button", out)
@@ -1049,9 +1218,11 @@ After.''')
         handler.command, handler.library = "GET", self.lib
         handler.request_version, handler.requestline = "HTTP/1.1", "GET / HTTP/1.1"
         handler.log_request = mock.Mock()
-        for query, headers, expected in [(f"?c={key}&after=1", {}, events[1:]),
-                                         (f"?c={key}&after=1", {"Last-Event-ID": "2"}, events[2:]),
-                                         ("", {}, self.chats.summaries())]:
+        for query, headers, expected in [
+            (f"?c={key}&after=1", {}, events[1:]),
+            (f"?c={key}&after=1", {"Last-Event-ID": "2"}, events[2:]),
+            ("", {}, self.chats.summaries()),
+        ]:
             handler.headers = Message()
             for name, value in ({"Host": "localhost:8642"} | headers).items():
                 handler.headers[name] = value
@@ -1073,6 +1244,7 @@ After.''')
     def test_render(self):
         def render(text):
             return self.post("render", text=text)["html"]
+
         text = "## Read\n\n$x^2$\n\n|A|B|\n|---|---|\n|1|2|\n\n```python\nx = 2\n```"
         result = render(text)
         for tag in ("<math", "<table", "<code"):
@@ -1088,24 +1260,33 @@ After.''')
         self.assertIn("Before", out)
         self.assertIn("diagram-error", out)
         self.assertIn("After", out)
-        for markup in ("<script>alert(1)</script>", '<img src="x" onerror="run()">', '<svg onload="run()"></svg>',
-                       '<iframe srcdoc="bad"></iframe>', "```activity test\n<script>let = = ;</script>\n```"):
+        for markup in (
+            "<script>alert(1)</script>",
+            '<img src="x" onerror="run()">',
+            '<svg onload="run()"></svg>',
+            '<iframe srcdoc="bad"></iframe>',
+            "```activity test\n<script>let = = ;</script>\n```",
+        ):
             self.assertNotRegex(render(markup), "<(script|img|svg|iframe)")
             self.assertRegex(render(markup), "&lt;(script|img|svg|iframe)")
         drawing = '<svg viewBox="0 0 9 9"><path d="M0 0h9"/></svg>'
         self.assertIn("<path", render(f"```svg\n{drawing}\n```"))
         self.assertNotIn("<path", render(drawing))
-        for code in (f"{drawing}\n<button>Go</button>", '<svg onload="run()"></svg>', "<svg><script>run()</script></svg>"):
+        for code in (
+            f"{drawing}\n<button>Go</button>",
+            '<svg onload="run()"></svg>',
+            "<svg><script>run()</script></svg>",
+        ):
             out = render(f"Before\n\n```svg\n{code}\n```")
             self.assertIn("diagram-error", out)
-            self.assertNotRegex(out, "onload=\"|<script|>Go<")
+            self.assertNotRegex(out, 'onload="|<script|>Go<')
 
     def test_activity_runs_only_in_the_document_frame(self):
         text = '```activity Move\n<input id="side"><script>lab.draw(g => g.dot(0, 0));</script>\n```'
         out = self.post("render", text=text)["html"]
         self.assertIn('sandbox="allow-scripts"', out)
-        self.assertIn('id=&quot;side&quot;', out)
-        self.assertIn('default-src &#x27;none&#x27;', out)
+        self.assertIn("id=&quot;side&quot;", out)
+        self.assertIn("default-src &#x27;none&#x27;", out)
         self.assertNotIn("<script>", out)
         self.assertNotIn("<script>", self.post("render", text=text + "\n\n<script>x()</script>")["html"])
 

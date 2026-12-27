@@ -4,6 +4,7 @@ pages, and copies of pages with their images shrunk.
 PDFium must not run in two threads at once, so every function here holds LOCK while it
 uses it. A PDF that cannot be read raises Unreadable.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -139,6 +140,7 @@ def scan_ppi(source: Path, page: int) -> float | None:
 
 # Photos.
 
+
 def jpeg(im: Image.Image, quality: int) -> io.BytesIO:
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=quality, optimize=True)
@@ -173,6 +175,7 @@ def saved(doc: pdfium.PdfDocument) -> bytes:
 
 
 # Copies.
+
 
 def copied(source: Path, pages: list[int] | None = None) -> bytes:
     """The pages (from 1; None is all of them) of the PDF at source as a PDF of their own,
@@ -230,9 +233,11 @@ def shrunk(data: bytes) -> bytes:
 
 # Comparing pages.
 
+
 @dataclass
 class Look:
     """A page as same() and adds_to() compare it."""
+
     large: Image.Image
     small: Image.Image
     comments: Counter = field(default_factory=Counter)
@@ -240,8 +245,15 @@ class Look:
     @classmethod
     def of(cls, im: Image.Image, comments: list[str] = ()) -> Look:
         grey = im.convert("L")
-        return cls(*(grey.resize((width, max(1, round(im.height * width / im.width))), Image.Resampling.BOX)
-                     .filter(ImageFilter.BoxBlur(1)) for width in (COMPARE_WIDTH, SMALL_WIDTH)), Counter(comments))
+        return cls(
+            *(
+                grey.resize((width, max(1, round(im.height * width / im.width))), Image.Resampling.BOX).filter(
+                    ImageFilter.BoxBlur(1)
+                )
+                for width in (COMPARE_WIDTH, SMALL_WIDTH)
+            ),
+            Counter(comments),
+        )
 
 
 def look(doc: pdfium.PdfDocument, page: int) -> Look:
@@ -262,8 +274,11 @@ def difference(a: Image.Image, b: Image.Image) -> Image.Image:
 
 def same(a: Look, b: Look) -> bool:
     """Whether two pages show the same and have the same comments."""
-    return alike(a, b) and a.comments == b.comments and all(
-        difference(x, y).getextrema()[1] < DIFFERENT for x, y in ((a.small, b.small), (a.large, b.large)))
+    return (
+        alike(a, b)
+        and a.comments == b.comments
+        and all(difference(x, y).getextrema()[1] < DIFFERENT for x, y in ((a.small, b.small), (a.large, b.large)))
+    )
 
 
 def adds_to(new: Look, old: Look) -> bool:
@@ -281,7 +296,9 @@ def adds_to(new: Look, old: Look) -> bool:
         if ImageChops.subtract(ink, now).getextrema()[1] >= DIFFERENT:
             return False
     paper = Image.new("L", old.small.size, round(shade))
-    written, changed = (difference(paper, im).point(lambda v: 255 if v >= DIFFERENT else 0) for im in (old.small, new.small))
+    written, changed = (
+        difference(paper, im).point(lambda v: 255 if v >= DIFFERENT else 0) for im in (old.small, new.small)
+    )
     if not written.getbbox():
         return False
     around = ImageChops.subtract(written.filter(ImageFilter.MaxFilter(7)), written)
@@ -318,7 +335,10 @@ def joined(filed: Path, pieces: list[bytes]) -> tuple[bytes, list[str]]:
             whole = saved(doc)
         with opened(whole) as doc:
             made = [look(doc, p) for p in range(1, len(doc) + 1)]
-        if len(made) != len(wanted) or not all(map(same, made, wanted)) \
-                or not all(same(m, h) or adds_to(m, h) for m, h in zip(made, held)):
+        if (
+            len(made) != len(wanted)
+            or not all(map(same, made, wanted))
+            or not all(same(m, h) or adds_to(m, h) for m, h in zip(made, held))
+        ):
             raise Unreadable(f"{filed}: its pages do not come out the same when others are added")
         return whole, said

@@ -16,6 +16,7 @@ has bad front matter; the original of an item whose text version has bad
 front matter is not listed. A course with text versions but no Originals/
 is skipped. With --stale, only the stale ones.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -39,6 +40,7 @@ TEXTS = (".txt", ".md", ".csv", ".vtt", ".srt", ".sbv")  # materials that are te
 class Material:
     """An original or a text version under a course's Materials/ folder. The path is relative
     to Originals/ for an original and to Transcribed/ for a text version."""
+
     path: str
     state: str  # converted, unconverted, stale, unreadable, copy, text, other, orphaned or bad front matter
     problem: str | None = None  # what is wrong, for bad front matter
@@ -124,8 +126,9 @@ def course_materials(term: Term, course: Course) -> CourseMaterials:
     mat = term.dir / course.folder / "Materials"
     if not mat.is_dir():
         return out
-    out.strays = sorted(p.name for p in mat.iterdir()
-                        if not p.name.startswith(".") and p.name not in ("Originals", "Transcribed"))
+    out.strays = sorted(
+        p.name for p in mat.iterdir() if not p.name.startswith(".") and p.name not in ("Originals", "Transcribed")
+    )
     originals, transcribed = mat / "Originals", mat / "Transcribed"
     texts = files_under(transcribed) if transcribed.is_dir() else []
     if not originals.is_dir():
@@ -160,8 +163,11 @@ def course_materials(term: Term, course: Course) -> CourseMaterials:
         main = mains[item]
         for o in group:
             if o != main:
-                out.items.append(Material(o, "copy", of=PurePosixPath(main).name) if main else
-                                 Material(o, "text" if PurePosixPath(o).suffix.lower() in TEXTS else "other"))
+                out.items.append(
+                    Material(o, "copy", of=PurePosixPath(main).name)
+                    if main
+                    else Material(o, "text" if PurePosixPath(o).suffix.lower() in TEXTS else "other")
+                )
                 continue
             sha = digest(originals / o)
             if sha is None:
@@ -184,7 +190,9 @@ def material_line(code: str, m: Material) -> str:
     if m.state == "copy":
         return f"{code} | {m.path} | copy of {m.of}"
     if m.state in ("text", "other"):
-        return f"{code} | {m.path} | " + ("text already: read it as it is" if m.state == "text" else "cannot be converted")
+        return f"{code} | {m.path} | " + (
+            "text already: read it as it is" if m.state == "text" else "cannot be converted"
+        )
     return f"{code} | {m.path} | {m.state}" + (f" | sha256 {m.sha256}" if m.sha256 else "")
 
 

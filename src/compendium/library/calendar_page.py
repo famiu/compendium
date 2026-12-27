@@ -2,6 +2,7 @@
 which a phone's calendar subscribes to. It is in Settings and the last step of setup.
 
 What the page asks for (save()) goes to GitHub, so it runs without lib.writing and takes it only to write a file."""
+
 from __future__ import annotations
 
 import re
@@ -36,28 +37,38 @@ def form(lib, setup: bool = False) -> str:
     """In setup it is not said how to turn it off."""
     gist = config.read(lib.data)[0].get("calendar", {}).get("gist")
     state = "on" if gist else ical.gh_state()
-    return (f'<style>\n{part("calendar.css")}\n</style>\n'
-            f'<div data-calendar="{ADDRESS}" data-state="{state}">{on(lib, gist, setup) if gist else off(state)}</div>')
+    return (
+        f"<style>\n{part('calendar.css')}\n</style>\n"
+        f'<div data-calendar="{ADDRESS}" data-state="{state}">{on(lib, gist, setup) if gist else off(state)}</div>'
+    )
 
 
 # ---------------------------------------------------------------- while it is off
 
+
 def off(state: str) -> str:
     """How to turn it on, without the steps that are done. state is ical.gh_state()."""
     site = '<a class="act" href="https://cli.github.com" target="_blank" rel="noopener">cli.github.com</a>'
-    steps, waits = {"missing": (f"<p>1. Install it: {site}</p><p>2. Open a terminal and sign in:</p>", "GitHub CLI not found"),
-                    "old": (f"<p>1. Update it: {site}</p><p>2. Open a terminal and sign in:</p>", "GitHub CLI out of date"),
-                    "signed out": ("<p>Open a terminal and sign in:</p>", "Not signed in yet")}.get(state, ("", ""))
+    steps, waits = {
+        "missing": (f"<p>1. Install it: {site}</p><p>2. Open a terminal and sign in:</p>", "GitHub CLI not found"),
+        "old": (f"<p>1. Update it: {site}</p><p>2. Open a terminal and sign in:</p>", "GitHub CLI out of date"),
+        "signed out": ("<p>Open a terminal and sign in:</p>", "Not signed in yet"),
+    }.get(state, ("", ""))
     kept = "Compendium saves your calendar at a secret address in your GitHub account."
     button = '<button type="button" class="btn btn-primary" data-on{}>Turn on</button>'
     if not steps:
         return f'<div class="panel is-off cal-ready"><p>{kept}</p>{button.format("")}</div>'
-    needs = {"missing": " You’ll need the GitHub CLI.", "old": " You’ll need a newer version of the GitHub CLI."}.get(state, "")
-    return (f'<div class="panel cal-off"><p>{kept}{needs}</p>{steps}{copied("gh auth login")}'
-            f'<div class="cal-turn"><span role="status">{waits}</span>{button.format(" disabled")}</div></div>')
+    needs = {"missing": " You’ll need the GitHub CLI.", "old": " You’ll need a newer version of the GitHub CLI."}.get(
+        state, ""
+    )
+    return (
+        f'<div class="panel cal-off"><p>{kept}{needs}</p>{steps}{copied("gh auth login")}'
+        f'<div class="cal-turn"><span role="status">{waits}</span>{button.format(" disabled")}</div></div>'
+    )
 
 
 # ---------------------------------------------------------------- while it is on
+
 
 @lru_cache(maxsize=16)
 def address(gist: str) -> str:
@@ -76,15 +87,23 @@ def on(lib, gist: str, setup: bool = False) -> str:
     rem = ical.reminders(config.read(lib.data)[0])
     rows = "".join(picker(name, kind, choices(sorted_days(rem[kind]))) for kind, name in KINDS.items())
     clock = [(t, time(t), t == rem["time"]) for t in sorted({*TIMES, rem["time"]})]
-    return ('<div class="panel"><h2>Add it to your phone</h2><p>Subscribe to this address in your calendar app. Anyone with the address can see your calendar, so keep it private.</p>'
-            f'{where}{note(lib)}</div>'
-            f'<div class="panel cal-remind"><h2>Reminders</h2>{rows}{picker("Time of day", "time", clock)}</div>' + ("" if setup else
-            '<div class="panel is-off"><div><h2>Turn off calendar</h2><p>The calendar on your phone stops updating.</p></div>'
-            '<button type="button" class="btn btn-small" data-off>Turn off</button></div>'))
+    return (
+        '<div class="panel"><h2>Add it to your phone</h2><p>Subscribe to this address in your calendar app. Anyone with the address can see your calendar, so keep it private.</p>'
+        f"{where}{note(lib)}</div>"
+        f'<div class="panel cal-remind"><h2>Reminders</h2>{rows}{picker("Time of day", "time", clock)}</div>'
+        + (
+            ""
+            if setup
+            else '<div class="panel is-off"><div><h2>Turn off calendar</h2><p>The calendar on your phone stops updating.</p></div>'
+            '<button type="button" class="btn btn-small" data-off>Turn off</button></div>'
+        )
+    )
 
 
 def picker(name: str, kind: str, options: list[tuple[str, str, bool]]) -> str:
-    listed = "".join(f'<option value="{value}"{" selected" if chosen else ""}>{text}</option>' for value, text, chosen in options)
+    listed = "".join(
+        f'<option value="{value}"{" selected" if chosen else ""}>{text}</option>' for value, text, chosen in options
+    )
     return f'<label class="line"><span>{name}</span><select class="input" name="{kind}" data-picker data-picker-align="end">{listed}</select></label>'
 
 
@@ -94,14 +113,19 @@ def sorted_days(remind: list[str]) -> tuple[int, ...]:
 
 def choices(now: tuple[int, ...]) -> list[tuple[str, str, bool]]:
     """What a kind's reminders can be, and what they are when that is something else."""
-    return [(" ".join(f"{n}d" for n in days), words(days), days == now) for days in (*DAYS, *(() if now in DAYS else (now,)))]
+    return [
+        (" ".join(f"{n}d" for n in days), words(days), days == now)
+        for days in (*DAYS, *(() if now in DAYS else (now,)))
+    ]
 
 
 def words(days: tuple[int, ...]) -> str:
     """3 days and 1 day before."""
+
     def said(n: int) -> str:
         count, unit = (n // 7, "week") if n and n % 7 == 0 else (n, "day")
         return f"{count} {unit}{'' if count == 1 else 's'}"
+
     before = [said(n) for n in days if n]
     out = listing(before) + " before" if before else ""
     return " and ".join(filter(None, (out, "on the day" if 0 in days else ""))).capitalize() or "None"
@@ -115,8 +139,10 @@ def note(lib) -> str:
     term = waiting[0]
     first = term.first_class + resolve.dt.timedelta(days=1)
     near = max([first, resolve.today_in(lib.data), *(e.end for e in term.events)])
-    return ('<p class="cal-note">Your calendar includes exams and deadlines. To include classes, enter the last day of classes. '
-            f'<button type="button" class="act" data-last="{esc(term.dir.name)}" data-min="{first}" data-near="{near}" aria-haspopup="dialog" aria-expanded="false">Add date</button></p>')
+    return (
+        '<p class="cal-note">Your calendar includes exams and deadlines. To include classes, enter the last day of classes. '
+        f'<button type="button" class="act" data-last="{esc(term.dir.name)}" data-min="{first}" data-near="{near}" aria-haspopup="dialog" aria-expanded="false">Add date</button></p>'
+    )
 
 
 def save_last_day(lib, term: Term, day: resolve.dt.date) -> None:
@@ -127,6 +153,7 @@ def save_last_day(lib, term: Term, day: resolve.dt.date) -> None:
 
 
 # ---------------------------------------------------------------- what the page asks for
+
 
 def plain(lib, e: ical.CalendarError) -> str:
     """What went wrong with the calendar, for the student."""
@@ -179,7 +206,11 @@ def save(lib, sent: dict) -> dict:
             else:
                 raise Refused("Compendium couldn’t read the request.")
         update(lib)
-        return {"note": note(lib)} | ({"fault": f"Saved, but the calendar on your phone is not up to date. {lib.calendar_fault}"} if lib.calendar_fault else {})
+        return {"note": note(lib)} | (
+            {"fault": f"Saved, but the calendar on your phone is not up to date. {lib.calendar_fault}"}
+            if lib.calendar_fault
+            else {}
+        )
 
 
 def update(lib) -> None:
@@ -194,17 +225,26 @@ def update(lib) -> None:
 
 def republish(lib) -> None:
     """update() in the background, after a change to what the calendar is made from."""
+
     def run():
         with busy:
             update(lib)
+
     if config.read(lib.data)[0].get("calendar", {}).get("gist"):
         threading.Thread(target=run, daemon=True).start()
 
 
 def save_reminders(lib, kind, value) -> None:
     """Set the reminders of a kind of event, or their time, unless they are so already."""
-    if not isinstance(value, str) or kind not in (*KINDS, "time") or \
-            not (re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value) if kind == "time" else re.fullmatch(r"(\d+d( \d+d)*)?", value)):
+    if (
+        not isinstance(value, str)
+        or kind not in (*KINDS, "time")
+        or not (
+            re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value)
+            if kind == "time"
+            else re.fullmatch(r"(\d+d( \d+d)*)?", value)
+        )
+    ):
         raise Refused("Compendium couldn’t read the request.")
     had = config.read(lib.data)[0]
     new, now = value if kind == "time" else value.split(), ical.reminders(had)[kind]

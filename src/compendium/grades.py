@@ -1,5 +1,6 @@
 """A university's grading scale and how it counts a course taken again, from grades,
 numeric_grades and retakes in Degree.yaml."""
+
 from __future__ import annotations
 
 import re
@@ -15,8 +16,11 @@ class Scale:
 
     @classmethod
     def of(cls, degree: dict) -> Scale:
-        return cls({g["grade"]: g for g in degree.get("grades", [])}, degree.get("numeric_grades"),
-                   degree.get("retakes", "latest"))
+        return cls(
+            {g["grade"]: g for g in degree.get("grades", [])},
+            degree.get("numeric_grades"),
+            degree.get("retakes", "latest"),
+        )
 
     def __bool__(self) -> bool:
         return bool(self.named or self.numeric)
@@ -72,5 +76,11 @@ class Scale:
 
     def described(self) -> str:
         """The grades a course can get, for an error message."""
-        return " or ".join(x for x in ("one of grades" if self.named else "", "a number of numeric_grades" if self.numeric else "") if x) \
+        return (
+            " or ".join(
+                x
+                for x in ("one of grades" if self.named else "", "a number of numeric_grades" if self.numeric else "")
+                if x
+            )
             or "recorded: neither grades nor numeric_grades is"
+        )

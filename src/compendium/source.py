@@ -35,6 +35,7 @@ add    adds to a filed PDF the pages of the FILEs (PDFs, and photos as for file)
            width (LEFT, RIGHT) and height (TOP, BOTTOM): 10,0,95,80 cuts 10% off
            the left, 5% off the right and 20% off the bottom
 """
+
 import os
 import re
 import sys
@@ -86,6 +87,7 @@ def photos(args: list[str]) -> list[Photo]:
 def picture(photo: Photo) -> Image.Image:
     """The photo upright, on white where it is transparent, turned and cropped as asked."""
     from pillow_heif import register_heif_opener
+
     register_heif_opener()
     try:
         with Image.open(photo.path) as im:
@@ -109,7 +111,9 @@ def taken(path: Path) -> str:
     """When a photo was taken, as its camera wrote it, or ""."""
     with Image.open(path) as im:
         exif = im.getexif()
-        when = exif.get_ifd(ExifTags.IFD.Exif).get(ExifTags.Base.DateTimeOriginal) or exif.get(ExifTags.Base.DateTimeOriginal)
+        when = exif.get_ifd(ExifTags.IFD.Exif).get(ExifTags.Base.DateTimeOriginal) or exif.get(
+            ExifTags.Base.DateTimeOriginal
+        )
     m = re.match(r"(\d{4}):(\d\d):(\d\d) (\d\d:\d\d)", str(when or ""))
     return f" (taken {m[1]}-{m[2]}-{m[3]} {m[4]})" if m else ""
 
@@ -141,7 +145,7 @@ def option(args: list[str], name: str) -> str | None:
     if at + 1 == len(args):
         sys.exit(f"{name} needs a value")
     value = args[at + 1]
-    del args[at:at + 2]
+    del args[at : at + 2]
     return value
 
 
@@ -154,6 +158,7 @@ def existing(paths: list[str]) -> list[Path]:
 
 
 # show
+
 
 def show(argv: list[str]) -> None:
     pages, dpi = option(argv, "--pages"), option(argv, "--dpi")
@@ -187,8 +192,10 @@ def show(argv: list[str]) -> None:
             if source is None:
                 if texts is None:
                     sys.exit(f"{path}: needs LibreOffice, or a PDF of it")
-                print(f"{path}: {out / f'{name}.txt'}\n  read without LibreOffice: its pages are not drawn, "
-                      "and the text says what it leaves out")
+                print(
+                    f"{path}: {out / f'{name}.txt'}\n  read without LibreOffice: its pages are not drawn, "
+                    "and the text says what it leaves out"
+                )
                 continue
         elif suffix != ".pdf":
             sys.exit(f"{path}: not a PDF, photo or Office file")
@@ -196,11 +203,14 @@ def show(argv: list[str]) -> None:
             draw(path, source, out, name, page_numbers(pages) if pages else None, int(dpi or 150), texts is not None)
         except pdf.Unreadable as e:
             sys.exit(str(e) if str(path) in str(e) else f"{path}: {e}")
-    print("These files are only written, not read yet: open each text file, and each image with the tool that shows you images.")
+    print(
+        "These files are only written, not read yet: open each text file, and each image with the tool that shows you images."
+    )
 
 
-def draw(path: Path, source: Path | bytes, out: Path, name: str, pages: list[int] | None, dpi: int,
-         has_text: bool) -> None:
+def draw(
+    path: Path, source: Path | bytes, out: Path, name: str, pages: list[int] | None, dpi: int, has_text: bool
+) -> None:
     """Write the images of a PDF's pages and, unless the file has_text already, their text; and say which there are."""
     with pdf.opened(source) as doc:
         texts, images = [], []
@@ -215,14 +225,16 @@ def draw(path: Path, source: Path | bytes, out: Path, name: str, pages: list[int
         if has_text:
             print(f"  text: {out / f'{name}.txt'}")
         elif any(text for _, text in texts):
-            (out / f"{name}.txt").write_text("\n\n".join(f"[page {n}]\n{t}" for n, t in texts) + "\n",
-                                             encoding="utf-8", newline="\n")
+            (out / f"{name}.txt").write_text(
+                "\n\n".join(f"[page {n}]\n{t}" for n, t in texts) + "\n", encoding="utf-8", newline="\n"
+            )
             print(f"  text: {out / f'{name}.txt'}")
         else:
             print("  no text in the file: read the images")
 
 
 # match
+
 
 def looks(path: Path) -> list[pdf.Look]:
     """Every page of a PDF, or a photo, as pages are compared."""
@@ -254,8 +266,10 @@ def match(argv: list[str]) -> None:
     filed = []
     for path in against:
         try:
-            filed += [(f"{path.name if folder.is_file() else path.relative_to(folder).as_posix()} page {n}", page)
-                      for n, page in enumerate(looks(path), 1)]
+            filed += [
+                (f"{path.name if folder.is_file() else path.relative_to(folder).as_posix()} page {n}", page)
+                for n, page in enumerate(looks(path), 1)
+            ]
         except pdf.Unreadable as e:
             print(f"not compared: {e}")
     for path in files:
@@ -271,6 +285,7 @@ def match(argv: list[str]) -> None:
 
 
 # file
+
 
 def size(count: int) -> str:
     return f"{count / 1e6:.1f} MB" if count >= 1e6 else f"{count / 1e3:.0f} kB"
@@ -304,7 +319,8 @@ def holds_same(dest: Path, data: bytes) -> bool:
     try:
         with pdf.opened(dest) as a, pdf.opened(data) as b:
             return len(a) == len(b) and all(
-                pdf.same(*(pdf.look(doc, p) for doc in (a, b))) for p in range(1, len(a) + 1))
+                pdf.same(*(pdf.look(doc, p) for doc in (a, b))) for p in range(1, len(a) + 1)
+            )
     except pdf.Unreadable:
         return False
 
@@ -347,6 +363,7 @@ def file(argv: list[str]) -> None:
 
 
 # add
+
 
 def add(argv: list[str]) -> None:
     pages = option(argv, "--pages")

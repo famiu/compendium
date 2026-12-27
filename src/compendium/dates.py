@@ -4,6 +4,7 @@ and 24 hours whatever it says. assets/shared/dates.js does the same on the pages
 
 use() makes a compendium folder's setting that of the thread, which each request and each run starts with.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -70,4 +71,8 @@ def in_page(html: str) -> str:
     """The page of a document with its date as the setting says."""
     if current() == FORMATS[0]:
         return html
-    return re.sub(r'(<time datetime="(\d{4}-\d\d-\d\d)">)[^<]*', lambda m: m[1] + long(dt.date.fromisoformat(m[2]), year=True), html)
+    return re.sub(
+        r'(<time datetime="(\d{4}-\d\d-\d\d)">)[^<]*',
+        lambda m: m[1] + long(dt.date.fromisoformat(m[2]), year=True),
+        html,
+    )

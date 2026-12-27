@@ -13,6 +13,7 @@ Library serves this folder, on its port and at its address.
 Prints the version and the system, then one line per check: ok, FAIL (followed by what to do) or off (a feature
 not set up). Exits 1 when any check fails.
 """
+
 from __future__ import annotations
 
 import platform
@@ -83,8 +84,7 @@ def check_records(data: Path, cfg_errors: list[str]) -> list[resolve.Term]:
     if not (data / "Degree.yaml").is_file():
         report("FAIL", "Degree.yaml is missing", "finish setting up the compendium folder (setup.md)")
     else:
-        problems("Degree.yaml", records.read_degree(data)[1],
-                 "write it as references/degree.schema.json describes")
+        problems("Degree.yaml", records.read_degree(data)[1], "write it as references/degree.schema.json describes")
     if cfg_errors:
         return loaded  # the term folders are found by the config's templates
     if (data / degree.CURRICULUM).is_file():
@@ -96,13 +96,17 @@ def check_records(data: Path, cfg_errors: list[str]) -> list[resolve.Term]:
         if (term_dir / "Term.yaml").is_file():
             term, all_errors = records.check(term_dir)
             errors = [e for e in all_errors if not e.startswith(str(data / "Degree.yaml"))]  # reported above
-            problems(f"{term_dir.name}/Term.yaml", errors,
-                     "fix each error as record.md says, then run `compendium term check`")
+            problems(
+                f"{term_dir.name}/Term.yaml",
+                errors,
+                "fix each error as record.md says, then run `compendium term check`",
+            )
             if term:
                 loaded.append(term)
         elif term_dir == found[-1]:
-            report("FAIL", f"{term_dir.name}: no Term.yaml in the newest term folder",
-                   "create it (record.md, New term)")
+            report(
+                "FAIL", f"{term_dir.name}: no Term.yaml in the newest term folder", "create it (record.md, New term)"
+            )
     return loaded
 
 
@@ -113,14 +117,23 @@ def check_materials(terms: list[resolve.Term]) -> None:
     for term in terms:
         for course in term.courses.values():
             cm = materials.course_materials(term, course)
-            errors = [f"Materials/Transcribed/{m.path}: orphaned, with nothing of the same name in the same "
-                      "folder of Originals/ that it could be made from" for m in cm.items if m.state == "orphaned"]
-            errors += [f"Materials/Transcribed/{m.path}: bad front matter: {m.problem}"
-                       for m in cm.items if m.state == "bad front matter"]
-            errors += [f"Materials/Originals/{m.path}: cannot be read (a broken link?)"
-                       for m in cm.items if m.state == "unreadable"]
-            errors += [f"Materials/{name}: not Originals/ or Transcribed/, so move or delete it"
-                       for name in cm.strays]
+            errors = [
+                f"Materials/Transcribed/{m.path}: orphaned, with nothing of the same name in the same "
+                "folder of Originals/ that it could be made from"
+                for m in cm.items
+                if m.state == "orphaned"
+            ]
+            errors += [
+                f"Materials/Transcribed/{m.path}: bad front matter: {m.problem}"
+                for m in cm.items
+                if m.state == "bad front matter"
+            ]
+            errors += [
+                f"Materials/Originals/{m.path}: cannot be read (a broken link?)"
+                for m in cm.items
+                if m.state == "unreadable"
+            ]
+            errors += [f"Materials/{name}: not Originals/ or Transcribed/, so move or delete it" for name in cm.strays]
             if errors:
                 failing.append((f"{term.dir.name}/{course.folder}/Materials", errors))
     for what, errors in failing:
@@ -139,12 +152,15 @@ def check_calendar(data: Path, cfg: dict) -> None:
     if current:
         report("ok", "calendar: the published calendar is current")
     else:
-        report("FAIL", "calendar: the published calendar is out of date",
-               f'run `compendium term publish "{data}"` (record.md, Calendar)')
+        report(
+            "FAIL",
+            "calendar: the published calendar is out of date",
+            f'run `compendium term publish "{data}"` (record.md, Calendar)',
+        )
 
 
 def answer(url: str, host: str) -> str:
-    """"status <code>" or "no answer (<why>)" for a GET of url sent with the Host header host."""
+    """ "status <code>" or "no answer (<why>)" for a GET of url sent with the Host header host."""
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"Host": host}), timeout=60) as r:
             return f"status {r.status}"
@@ -162,8 +178,7 @@ def check_library(data: Path, cfg: dict) -> None:
         report("off", f"Site: {detail}")
         return
     if state == "broken":
-        report("FAIL", f"Site: {detail}",
-               f"{SETUP}; if it still fails, {service.log(port)}")
+        report("FAIL", f"Site: {detail}", f"{SETUP}; if it still fails, {service.log(port)}")
         return
     split = urllib.parse.urlsplit(address)
     if (split.port or {"http": 80, "https": 443}[split.scheme]) == port:
@@ -173,8 +188,11 @@ def check_library(data: Path, cfg: dict) -> None:
     if result == "status 200":
         report("ok", f"Site: {address}/ serves this folder, forwarded to port {port}")
     else:
-        report("FAIL", f"Site: serves this folder on port {port}, but {address}/ gives {result}",
-               f"make what serves {address} (site.address in the config) forward to 127.0.0.1:{port}")
+        report(
+            "FAIL",
+            f"Site: serves this folder on port {port}, but {address}/ gives {result}",
+            f"make what serves {address} (site.address in the config) forward to 127.0.0.1:{port}",
+        )
 
 
 def main(argv: list[str]) -> None:

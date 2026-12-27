@@ -34,6 +34,7 @@ Term.yaml, and only publish --init writes the config. gaps, backlog, scaffold, i
 and stop on errors; gaps says when the term has no classes (no first_class). It
 covers dates up to --until (default: today in the time zone of Degree.yaml).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,6 +62,7 @@ def parse_date(s: str) -> dt.date:
 
 # ---- check ----------------------------------------------------------------
 
+
 def where(path) -> str:
     out = ""
     for p in path:
@@ -73,7 +75,9 @@ def schema_errors(raw, schema: str | dict) -> list[str]:
     import jsonschema
     from jsonschema.exceptions import best_match
 
-    validator = jsonschema.Draft202012Validator(json.loads((REFERENCES / schema).read_text(encoding="utf-8")) if isinstance(schema, str) else schema)
+    validator = jsonschema.Draft202012Validator(
+        json.loads((REFERENCES / schema).read_text(encoding="utf-8")) if isinstance(schema, str) else schema
+    )
     out = []
     for e in sorted(validator.iter_errors(raw), key=lambda e: list(map(str, e.absolute_path))):
         if e.context:
@@ -112,15 +116,21 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
     term, whole, errors = resolve.load(term_dir, raw), resolve.load(term_dir, raw, whole=True), []
     err = errors.append
     for p in term.courses.values():
-        for s in p.slots + [s for _, kind, value in p.changes if kind in ("Slot", "Slots")
-                            for s in (value if kind == "Slots" else [value])]:
+        for s in p.slots + [
+            s
+            for _, kind, value in p.changes
+            if kind in ("Slot", "Slots")
+            for s in (value if kind == "Slots" else [value])
+        ]:
             if s.start >= s.end:
                 err(f"{p.code}: slot '{s}' must end after it starts")
             if s.since and s.since.weekday() != s.day:
                 err(f"{p.code}: slot '{s}': {s.since} is not a {DAYS[s.day]}")
         for when, kind, value in p.changes:
             if kind == "Slot" and sum(s.day == value.day for s in p.slots_on(when - dt.timedelta(days=1))) > 1:
-                err(f"{p.code}: Slot change on {when}: it has several classes on {DAYS[value.day]}, so give all its slots (Slots)")
+                err(
+                    f"{p.code}: Slot change on {when}: it has several classes on {DAYS[value.day]}, so give all its slots (Slots)"
+                )
 
     end = term.last_class or dt.date.max
 
@@ -129,7 +139,11 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
 
     def regular(p: Course, d: dt.date) -> list[str]:
         """When the weekly classes of a date start."""
-        return [s.start for s in p.slots_on(d) if s.on(d)] if p.active(d) and in_term(d) and not term.closed(p.code, d) else []
+        return (
+            [s.start for s in p.slots_on(d) if s.on(d)]
+            if p.active(d) and in_term(d) and not term.closed(p.code, d)
+            else []
+        )
 
     def dropped(code: str, d: dt.date) -> bool:
         """Whether d is after a course was dropped, so that what is recorded of it then is left out."""
@@ -174,7 +188,9 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
                 if not classes:
                     err(f"{label}: in_class, but {code} has no class on {e.start}")
                 elif len(classes) > 1 and sum(c.during(e.time) for c in classes) != 1:
-                    err(f"{label}: in_class, but {code} has several classes on {e.start}: give the time, within one of them")
+                    err(
+                        f"{label}: in_class, but {code} has several classes on {e.start}: give the time, within one of them"
+                    )
         start, until = resolve.hours(e.time)
         if until and start >= until:
             err(f"{label}: time must end after it starts")
@@ -193,8 +209,9 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
             continue
         if dropped(x.course, x.date):
             continue
-        group = "class" if x.kind in ("Cancelled", "Moved") else "notes" if x.kind in NO_NOTES + ("Admin only",) \
-            else x.kind
+        group = (
+            "class" if x.kind in ("Cancelled", "Moved") else "notes" if x.kind in NO_NOTES + ("Admin only",) else x.kind
+        )
         key = (x.date, x.course, group, x.time if x.kind == "Extra" else x.at)
         if key in seen_x:
             err(f"{label}: {x.course} already has a conflicting exception on {x.date}")
@@ -203,25 +220,33 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
         if until and start >= until:
             err(f"{label}: time must end after it starts")
         if x.kind != "Extra":
-            classes = regular(p, x.date) if x.kind in ("Cancelled", "Moved", "Changed") else \
-                [c.start for c in term.classes(x.date, x.date, [x.course]) if c.is_at(x.at)]
+            classes = (
+                regular(p, x.date)
+                if x.kind in ("Cancelled", "Moved", "Changed")
+                else [c.start for c in term.classes(x.date, x.date, [x.course]) if c.is_at(x.at)]
+            )
             what = "scheduled class" if x.kind in ("Cancelled", "Moved", "Changed") else "class"
             if not classes or x.at and x.at not in classes and what == "scheduled class":
                 err(f"{label}: {x.course} has no {what} on {x.date}" + (f" at {x.at}" if x.at else ""))
             elif len(classes) > 1 and not x.at:
-                err(f"{label}: {x.course} has several classes on {x.date}: say which with at, the time it starts "
-                    f"({', '.join(t or 'no time' for t in classes)})")
+                err(
+                    f"{label}: {x.course} has several classes on {x.date}: say which with at, the time it starts "
+                    f"({', '.join(t or 'no time' for t in classes)})"
+                )
         if x.kind == "Moved":
             if x.to == x.date:
                 err(f"{label}: 'to' must differ from 'date'")
             elif not in_term(x.to) or term.closed(x.course, x.to):
                 err(f"{label}: {x.to} is outside the term or closed for {x.course}")
         if x.kind == "Extra":
-            others = [c for c in term.classes(x.date, x.date, [x.course])
-                      if not (c.extra and x.time and c.start == start)]
+            others = [
+                c for c in term.classes(x.date, x.date, [x.course]) if not (c.extra and x.time and c.start == start)
+            ]
             if others and not x.time:
-                err(f"{label}: {x.course} already has a class on {x.date}: use Changed for a different time, or give "
-                    "the time of a second class")
+                err(
+                    f"{label}: {x.course} already has a class on {x.date}: use Changed for a different time, or give "
+                    "the time of a second class"
+                )
             elif x.time and any(c.start and c.start < until and start < c.end for c in others):
                 err(f"{label}: {x.course} already has a class at that time on {x.date}")
             elif not in_term(x.date) or term.closed(x.course, x.date):
@@ -249,8 +274,10 @@ def check(term_dir: Path) -> tuple[Term | None, list[str]]:
     templates = folders.folder_templates(term_dir.parent.parent)
     expected = folders.file_name(folders.render(templates["term"], folders.TERM_FIELDS, raw))
     if term_dir.name != expected:
-        err(f"its folder is '{term_dir.name}', but name and number make it '{expected}' (folders.term in the config):"
-            " rename the folder (with git mv in a git repository), or correct name or number")
+        err(
+            f"its folder is '{term_dir.name}', but name and number make it '{expected}' (folders.term in the config):"
+            " rename the folder (with git mv in a git repository), or correct name or number"
+        )
     if term.last_class and term.last_class <= term.first_class:
         err("last_class must be after first_class")
 
@@ -274,9 +301,11 @@ def check(term_dir: Path) -> tuple[Term | None, list[str]]:
     if unlisted:
         for folder in used:
             if not (term_dir / folder).is_dir():
-                err(f"no folder '{folder}', and no course lists {', '.join(repr(u) for u in unlisted)}:"
+                err(
+                    f"no folder '{folder}', and no course lists {', '.join(repr(u) for u in unlisted)}:"
                     " if one is this course's folder under another name, rename it as folders.course"
-                    " gives (with git mv in a git repository)")
+                    " gives (with git mv in a git repository)"
+                )
     errors += [f"{path}: {e}" for e in entry_errors(term_dir, raw)]
     return term, errors
 
@@ -292,6 +321,7 @@ def load(term_dir: Path, ignore_scaffold: bool = False) -> Term:
 
 
 # ---- reports ----------------------------------------------------------------
+
 
 def cmd_active(data_dir: Path) -> None:
     terms, unread = resolve.load_all(data_dir)
@@ -334,8 +364,11 @@ def backlog(term: Term) -> list[Path]:
     out = []
     for p in term.courses.values():
         done = {f.stem for f in term.files(p, resolve.TRANSCRIBED)}
-        out += [f for f in term.files(p, resolve.ORIGINALS)
-                if f.stem not in done and resolve.note_date(f.name) not in term.admin_only(p)]
+        out += [
+            f
+            for f in term.files(p, resolve.ORIGINALS)
+            if f.stem not in done and resolve.note_date(f.name) not in term.admin_only(p)
+        ]
     return out
 
 
@@ -346,20 +379,34 @@ def cmd_backlog(term_dir: Path) -> None:
 
 # ---- folders ----------------------------------------------------------------
 
+
 def cmd_new(term_dir: Path) -> None:
     pattern = folders.template_pattern(folders.folder_templates(term_dir.parent.parent)["term"], folders.TERM_FIELDS)
     m = pattern.fullmatch(term_dir.name)
     title = (m and m["name"]) or "<name>"
     number = int(m["number"]) if m and m["number"] else "<n>"
-    out = ["# Format: compendium skill, references/term.schema.json", f"name: {title}",
-           f"number: {number}", "first_class: YYYY-MM-DD", "last_class: YYYY-MM-DD", "",
-           "courses:", "  # One entry per course; its folder is named by folders.course in the config. Courses",
-           "  # studied together, such as a theory course and its lab, share a group: add group: <name>",
-           "  # to each. Add section: <section> to a course that has one."]
+    out = [
+        "# Format: compendium skill, references/term.schema.json",
+        f"name: {title}",
+        f"number: {number}",
+        "first_class: YYYY-MM-DD",
+        "last_class: YYYY-MM-DD",
+        "",
+        "courses:",
+        "  # One entry per course; its folder is named by folders.course in the config. Courses",
+        "  # studied together, such as a theory course and its lab, share a group: add group: <name>",
+        "  # to each. Add section: <section> to a course that has one.",
+    ]
     dirs = [p.name for p in sorted(term_dir.iterdir()) if p.is_dir()] or [None]
     for name in dirs:
         out += ([f"  # folder now: {name}"] if name else []) + [
-            "  - code: ", "    name: ", "    teacher: ", "    slots:", "      - Day HH:MM-HH:MM @ room", ""]
+            "  - code: ",
+            "    name: ",
+            "    teacher: ",
+            "    slots:",
+            "      - Day HH:MM-HH:MM @ room",
+            "",
+        ]
     out += ["changes: []", "", "events: []", "", "exceptions: []"]
     print("\n".join(out))
 
@@ -380,8 +427,7 @@ def main(argv: list[str]) -> None:
     if argv and argv[0] in ("classes", "schedule", "events"):
         return resolve.main(argv)
     ap = argparse.ArgumentParser(prog="compendium term", usage=__doc__)
-    ap.add_argument("command", choices=["new", "check", "gaps", "backlog", "scaffold", "active",
-                                        "ics", "publish"])
+    ap.add_argument("command", choices=["new", "check", "gaps", "backlog", "scaffold", "active", "ics", "publish"])
     ap.add_argument("dir", nargs="?")
     ap.add_argument("--until", type=parse_date)
     ap.add_argument("--init", action="store_true", help="publish only")

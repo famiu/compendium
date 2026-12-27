@@ -1,5 +1,6 @@
 """The diagrams of documents: `plot` and `schemdraw` code drawn by matplotlib, `dot` by
 Graphviz, and the drawings written in `svg` blocks, as SVG in the theme's colours, with a check for labels too close to something."""
+
 import base64
 import hashlib
 import io
@@ -32,15 +33,20 @@ OVERLAP_OK = "overlap-ok"
 # fonts made from them have a family name of their own, so that matplotlib never takes
 # a copy of Plex installed on the machine instead.
 DIAGRAM_FAMILY, DIAGRAM_PS_NAME = "Compendium Diagram Sans", "CompendiumDiagramSans"
-DIAGRAM_FONTS = (("normal", 400, "Regular", "DejaVuSans"), ("normal", 600, "SemiBold", "DejaVuSans-Bold"),
-                 ("normal", 700, "Bold", "DejaVuSans-Bold"), ("italic", 400, "Italic", "DejaVuSans-Oblique"),
-                 ("italic", 700, "Bold Italic", "DejaVuSans-BoldOblique"))
+DIAGRAM_FONTS = (
+    ("normal", 400, "Regular", "DejaVuSans"),
+    ("normal", 600, "SemiBold", "DejaVuSans-Bold"),
+    ("normal", 700, "Bold", "DejaVuSans-Bold"),
+    ("italic", 400, "Italic", "DejaVuSans-Oblique"),
+    ("italic", 700, "Bold Italic", "DejaVuSans-BoldOblique"),
+)
 
 
 def plotting():
     """Matplotlib, drawing without a window and keeping its list of fonts in the cache folder."""
     os.environ.setdefault("MPLCONFIGDIR", str(cache_folder() / "matplotlib"))
     import matplotlib
+
     matplotlib.use("Agg")
     return matplotlib
 
@@ -55,11 +61,18 @@ def diagram_fonts() -> list[str]:
     the fonts' files."""
     matplotlib = plotting()
     from matplotlib import font_manager
+
     blocks = ("latin", "latin-ext", "greek")
-    sources = {style: [ASSETS / "fonts" / f"ibm-plex-sans-{b}-wght-{style}.woff2" for b in blocks] for style in ("normal", "italic")}
+    sources = {
+        style: [ASSETS / "fonts" / f"ibm-plex-sans-{b}-wght-{style}.woff2" for b in blocks]
+        for style in ("normal", "italic")
+    }
     extra = {name: Path(matplotlib.get_data_path()) / "fonts" / "ttf" / f"{name}.ttf" for *_, name in DIAGRAM_FONTS}
-    key = hashlib.sha256(b"".join(f.read_bytes() for f in [*(f for files in sources.values() for f in files),
-                                                          *sorted(set(extra.values()))])).hexdigest()[:16]
+    key = hashlib.sha256(
+        b"".join(
+            f.read_bytes() for f in [*(f for files in sources.values() for f in files), *sorted(set(extra.values()))]
+        )
+    ).hexdigest()[:16]
     folder = cache_folder() / "diagram-fonts" / key
     files = []
     for style, weight, subfamily, name in DIAGRAM_FONTS:
@@ -82,6 +95,7 @@ def make_static_font(sources: list[Path], weight: int, extra: Path, subfamily: s
     from fontTools.ttLib import TTFont
     from fontTools.ttLib.scaleUpem import scale_upem
     from fontTools.varLib.instancer import instantiateVariableFont
+
     log = logging.getLogger("fontTools")  # it reports the tables it drops, which diagrams do not use
     level = log.level
     log.setLevel(logging.ERROR)
@@ -91,6 +105,7 @@ def make_static_font(sources: list[Path], weight: int, extra: Path, subfamily: s
         font.save(buf)
         buf.seek(0)
         return buf
+
     try:
         pieces, have = [], set()
         for src in sources:
@@ -101,7 +116,9 @@ def make_static_font(sources: list[Path], weight: int, extra: Path, subfamily: s
                 upem = font["head"].unitsPerEm
                 pieces.append(piece(font))
         with TTFont(extra) as font:
-            sub = subset.Subsetter(subset.Options(hinting=False, layout_features=[], name_IDs=["*"], notdef_outline=True))
+            sub = subset.Subsetter(
+                subset.Options(hinting=False, layout_features=[], name_IDs=["*"], notdef_outline=True)
+            )
             sub.populate(unicodes=set(font.getBestCmap()) - have)
             sub.subset(font)
             scale_upem(font, upem)
@@ -128,14 +145,31 @@ def make_static_font(sources: list[Path], weight: int, extra: Path, subfamily: s
 
 # The look shared by plot and schemdraw diagrams: the page's fonts, and text drawn as
 # outlines, so that it looks the same wherever the page is opened.
-DIAGRAM_RC = {"font.family": "sans-serif", "font.sans-serif": [DIAGRAM_FAMILY],
-              "mathtext.fontset": "stix", "svg.fonttype": "path"}
+DIAGRAM_RC = {
+    "font.family": "sans-serif",
+    "font.sans-serif": [DIAGRAM_FAMILY],
+    "mathtext.fontset": "stix",
+    "svg.fonttype": "path",
+}
 # A plot's frame is quiet: axes, ticks and grid in grey, no box round the plot or its legend.
 PLOT_RC = DIAGRAM_RC | {
-    "font.size": 10.5, "axes.titlesize": 12, "axes.titleweight": 600, "axes.labelsize": 10.5,
-    "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED, "axes.linewidth": .8,
-    "xtick.color": MUTED, "ytick.color": MUTED, "xtick.labelcolor": "black", "ytick.labelcolor": "black",
-    "grid.color": MUTED, "grid.alpha": .35, "grid.linewidth": .7, "legend.frameon": False, "lines.linewidth": 1.8,
+    "font.size": 10.5,
+    "axes.titlesize": 12,
+    "axes.titleweight": 600,
+    "axes.labelsize": 10.5,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.edgecolor": MUTED,
+    "axes.linewidth": 0.8,
+    "xtick.color": MUTED,
+    "ytick.color": MUTED,
+    "xtick.labelcolor": "black",
+    "ytick.labelcolor": "black",
+    "grid.color": MUTED,
+    "grid.alpha": 0.35,
+    "grid.linewidth": 0.7,
+    "legend.frameon": False,
+    "lines.linewidth": 1.8,
 }
 
 
@@ -149,6 +183,7 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
     from matplotlib.path import Path as MplPath
     from matplotlib.text import Text
     from matplotlib.transforms import Bbox
+
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     pt = fig.dpi / 72
@@ -181,7 +216,9 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
                 shapes.append((None, marks, clip(ln), "a marker", ln.get_markeredgewidth()))
         for p in [*ax.patches, *ax.spines.values()]:
             if seen(p) and stroked(p.get_edgecolor(), p.get_linewidth()):
-                shapes.append((p.get_transform().transform_path(p.get_path()), [], clip(p), "an outline", p.get_linewidth()))
+                shapes.append(
+                    (p.get_transform().transform_path(p.get_path()), [], clip(p), "an outline", p.get_linewidth())
+                )
         for c in ax.collections:
             if not seen(c):
                 continue
@@ -191,7 +228,9 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
                 pts = c.get_offset_transform().transform(c.get_offsets())
                 shapes.append((None, dots(pts, max(sizes) ** 0.5 * pt / 2), clip(c), "a marker", width))
             elif len(c.get_edgecolor()) and stroked(c.get_edgecolor()[0], width):
-                shapes += [(c.get_transform().transform_path(q), [], clip(c), "an outline", width) for q in c.get_paths()]
+                shapes += [
+                    (c.get_transform().transform_path(q), [], clip(c), "an outline", width) for q in c.get_paths()
+                ]
 
     found = []
     for i, (t, box) in enumerate(zip(texts, boxes)):
@@ -203,7 +242,11 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
                 area = box.padded(width * pt / 2) if clearance else box
                 if cb:
                     area = Bbox.intersection(area, cb)
-                if area and (any(area.overlaps(m) for m in marks) or path is not None and path.intersects_bbox(area, filled=False)):
+                if area and (
+                    any(area.overlaps(m) for m in marks)
+                    or path is not None
+                    and path.intersects_bbox(area, filled=False)
+                ):
                     hits.append(what)
         if hits:
             found.append(f"label {t.get_text()!r} is too close to " + ", ".join(dict.fromkeys(hits)))
@@ -220,11 +263,14 @@ def end_labels(drawing) -> list[str]:
         parts = label.label if isinstance(label.label, (list, tuple)) else [label.label]
         return any(str(part).strip() for part in parts)
 
-    return [f"label {label.label!r} is at the end of an upright component; beside it, loc='top' is the left side and "
-            "loc='bottom' the right"
-            for e in drawing.elements if isinstance(e, elm.Element2Term) and not isinstance(e, elm.Line)
-            and 45 < e.transform.theta % 180 < 135
-            for label in getattr(e, "_userlabels", ()) if label.loc in ("left", "lft", "right", "rgt") and has_text(label)]
+    return [
+        f"label {label.label!r} is at the end of an upright component; beside it, loc='top' is the left side and "
+        "loc='bottom' the right"
+        for e in drawing.elements
+        if isinstance(e, elm.Element2Term) and not isinstance(e, elm.Line) and 45 < e.transform.theta % 180 < 135
+        for label in getattr(e, "_userlabels", ())
+        if label.loc in ("left", "lft", "right", "rgt") and has_text(label)
+    ]
 
 
 def run_schemdraw(code: str, png: bool, lint: bool) -> tuple[str, bytes | None, list[str], list[str]]:
@@ -233,6 +279,7 @@ def run_schemdraw(code: str, png: bool, lint: bool) -> tuple[str, bytes | None, 
     import schemdraw.elements as elm
     import schemdraw.logic as logic
     import matplotlib.pyplot as plt
+
     diagram_fonts()
     schemdraw.use("matplotlib")
     schemdraw.config(font="sans-serif", mathfont="stix")
@@ -264,6 +311,7 @@ def run_plot(code: str, png: bool, lint: bool) -> tuple[str, bytes | None, list[
     matplotlib = plotting()
     import matplotlib.pyplot as plt
     import numpy as np
+
     diagram_fonts()
     plt.close("all")
     try:
@@ -284,17 +332,28 @@ def run_plot(code: str, png: bool, lint: bool) -> tuple[str, bytes | None, list[
 def svg_image(svg: str, width: int | None = None) -> bytes:
     """An SVG drawn on white as a PNG image, in the diagrams' font, at its own size or width pixels."""
     import resvg_py
-    return resvg_py.svg_to_bytes(svg_string=svg, width=width, dpi=96, background="#ffffff", font_files=diagram_fonts(),
-                                 font_family=DIAGRAM_FAMILY, serif_family=DIAGRAM_FAMILY, sans_serif_family=DIAGRAM_FAMILY)
+
+    return resvg_py.svg_to_bytes(
+        svg_string=svg,
+        width=width,
+        dpi=96,
+        background="#ffffff",
+        font_files=diagram_fonts(),
+        font_family=DIAGRAM_FAMILY,
+        serif_family=DIAGRAM_FAMILY,
+        sans_serif_family=DIAGRAM_FAMILY,
+    )
 
 
 def run_dot(code: str, png: bool) -> tuple[str, bytes | None, list[str], list[str]]:
     r = engine().call("graph", code)
     if "error" in r:
         if lost := re.findall(r"\blost (\S+) (\S+) edge", r["error"]):
-            raise ValueError(f"Graphviz cannot draw {', '.join(f'{a} -> {b}' for a, b in lost)}: an edge between "
-                             "neighbours of one rank, where one has shape=record. Make their labels HTML tables, "
-                             "with shape=plain")
+            raise ValueError(
+                f"Graphviz cannot draw {', '.join(f'{a} -> {b}' for a, b in lost)}: an edge between "
+                "neighbours of one rank, where one has shape=record. Make their labels HTML tables, "
+                "with shape=plain"
+            )
         raise ValueError(r["error"])
     return r["svg"], svg_image(r["svg"]) if png else None, [], []
 
@@ -312,6 +371,7 @@ class DiagramError(Exception):
 
 class ActiveMarkup(HTMLParser):
     """Finds HTML that runs code or loads a page: what it finds is in found."""
+
     TAGS = {"script", "iframe", "frame", "object", "embed", "applet", "base", "meta", "link", "portal"}
 
     def __init__(self):
@@ -323,7 +383,11 @@ class ActiveMarkup(HTMLParser):
             self.found.append(f"<{tag}>")
         for key, value in attrs:
             address = re.sub(r"[\x00-\x20]+", "", value or "").lower()
-            if key.startswith("on") or key == "srcdoc" or address.startswith(("javascript:", "vbscript:", "data:text/html")):
+            if (
+                key.startswith("on")
+                or key == "srcdoc"
+                or address.startswith(("javascript:", "vbscript:", "data:text/html"))
+            ):
                 self.found.append(f"{key}=")
 
 
@@ -346,7 +410,9 @@ def draw(kind: str, code: str, png: Path | None = None, lint: bool = True) -> di
             raw, image, found, marked = run_dot(code, bool(png))
         elif kind == "svg":
             if not SVG.fullmatch(code):
-                raise ValueError("an svg block holds one <svg> drawing and nothing else, without <style> or <foreignObject>")
+                raise ValueError(
+                    "an svg block holds one <svg> drawing and nothing else, without <style> or <foreignObject>"
+                )
             if active := active_markup(code):
                 raise ValueError(f"{active} cannot go in a diagram")
             raw, image, found, marked = code, svg_image(code, 700) if png else None, [], []
@@ -391,7 +457,7 @@ def map_colour(v: str) -> str | None:
 def prepare_svg(svg: str, kind: str) -> tuple[str, float]:
     """The SVG for embedding, with black, white and palette colours mapped to the
     theme, and its natural width in CSS pixels."""
-    svg = svg[svg.index("<svg"):]
+    svg = svg[svg.index("<svg") :]
     svg = re.sub(r"<style[^>]*>.*?</style>", "", svg, flags=re.DOTALL)
     svg = re.sub(r"<!--.*?-->", "", svg, flags=re.DOTALL)
     # matplotlib's figure background would hide the page behind the drawing.

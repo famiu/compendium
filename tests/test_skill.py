@@ -8,6 +8,7 @@ SKILL.md's front matter names the skill compendium and its description fits the
 path that holds .compendium/. Every `compendium` command the skill's files name
 exists.
 """
+
 import contextlib
 import io
 import re
@@ -36,6 +37,7 @@ class Files(unittest.TestCase):
             with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as e:
                 cli.main([str(a) for a in args])
             return f"{out.getvalue()}{e.exception.code}"
+
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp).resolve()
             doc, bank, record = data / "a.md", data / "b.yaml", data / ".compendium" / "config.yaml"
@@ -72,15 +74,29 @@ class Find(unittest.TestCase):
 class References(unittest.TestCase):
     def test_every_file_the_skill_names_is_in_it(self):
         for f in SKILL.rglob("*.md"):
-            for name in re.findall(r"`(?:<skill>/)?((?:references/)?[a-z-]+\.(?:md|schema\.json))`", f.read_text(encoding="utf-8")):
+            for name in re.findall(
+                r"`(?:<skill>/)?((?:references/)?[a-z-]+\.(?:md|schema\.json))`", f.read_text(encoding="utf-8")
+            ):
                 with self.subTest(file=f.name, name=name):
                     self.assertTrue(any((place / name).is_file() for place in (SKILL, SKILL / "references")))
 
 
 class Commands(unittest.TestCase):
     def test_skill_names_only_commands_that_exist(self):
-        term = {"new", "check", "scaffold", "classes", "schedule", "events", "gaps", "filed-through", "backlog",
-                    "active", "ics", "publish"}
+        term = {
+            "new",
+            "check",
+            "scaffold",
+            "classes",
+            "schedule",
+            "events",
+            "gaps",
+            "filed-through",
+            "backlog",
+            "active",
+            "ics",
+            "publish",
+        }
         for f in SKILL.rglob("*.md"):
             for m in NAMED.finditer(f.read_text(encoding="utf-8")):
                 command, sub = m[1], m[2]
