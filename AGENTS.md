@@ -144,6 +144,8 @@ directory:
   student's account and counts toward its limits.
 - Python code: `uv run ruff check --fix` and `uv run ruff format`, which CI checks. Read what a
   fix changed.
+- Types: `uv run ty check`, which CI runs too. It covers the code for every system in one run. Prefer
+  clearer code or a better annotation to an assert or a `ty: ignore`, and say why beside one.
 - The tests: `uv run python -m unittest discover tests`. To look at pages, run
   the server for testing as `docs/library.md` says.
 - Instructions: read `SKILL.md` as an agent would, once in the compendium folder and

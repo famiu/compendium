@@ -20,6 +20,7 @@ uv run compendium                          # run your copy
 uv run python -m unittest discover tests   # run the tests
 uv run ruff check --fix                    # lint
 uv run ruff format                         # format
+uv run ty check                            # check types
 ```
 
 Compendium has to work for any university, and on Linux, macOS and Windows. The code calls the

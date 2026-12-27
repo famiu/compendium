@@ -49,7 +49,7 @@ requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["ruff"]
+dev = ["ruff", "ty"]
 
 [tool.ruff]
 line-length = 120
@@ -61,3 +61,16 @@ ignore = ["E501", "RUF001", "RUF002"]
 
 [tool.ruff.lint.flake8-builtins]
 ignorelist = ["credits"]  # a course's credits; Python has this name only in its prompt
+
+[tool.ty.environment]
+python-platform = "all"  # each system's own code is checked in one run
+
+[[tool.ty.overrides]]
+include = ["tests"]
+[tool.ty.overrides.rules]
+# A test that finds None where it expects a match or a record fails there, which says enough.
+not-subscriptable = "ignore"
+missing-union-attribute = "ignore"
+
+[tool.basedpyright]  # for editors that run it: ty is the checker here
+typeCheckingMode = "off"
