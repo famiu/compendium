@@ -7,6 +7,7 @@ front matter gives; otherwise the summary is its first paragraph of explanation,
 from a problem, hint or solution, and the shortcuts are its first headings and where its
 practice starts.
 """
+
 from __future__ import annotations
 
 import html
@@ -22,13 +23,16 @@ from compendium.document import BuildError
 
 MAX_SHORTCUTS = 3  # links picked for a document that does not name its own
 LEAD_CHARS = 80  # a summary takes whole sentences of the first paragraph until it is this long
-READING = re.compile(r"\b(chapter|guide|lesson|tutorial|revision|review|cheat ?sheet|formula sheet|summary)\b", re.IGNORECASE)
+READING = re.compile(
+    r"\b(chapter|guide|lesson|tutorial|revision|review|cheat ?sheet|formula sheet|summary)\b", re.IGNORECASE
+)
 TEST = re.compile(r"\b(mock|exam|quiz)\b", re.IGNORECASE)  # kinds sat as a whole, never read
 
 
 @dataclass
 class Teaching:
     """A practice source as the lists describe it. Its titles and summary are HTML."""
+
     title: str
     summary: str = ""
     shortcuts: list[tuple[str, str]] = field(default_factory=list)  # (heading id, title)
@@ -52,6 +56,7 @@ class _Lead(HTMLParser):
     """Finds the first paragraph of explanation in a document's body: one directly in the
     lead, a section or a subsection, so not in a list, callout or disclosure, and before
     the first problem. Keeps its text and formulas."""
+
     VOID = {"br", "img", "hr", "input", "wbr", "col", "source"}
 
     def __init__(self):
@@ -145,14 +150,19 @@ def document(content: dict, kind: str) -> Teaching:
     start = sections[first][0]["id"] if problems and starts_with else ""
     chosen = explains[:MAX_SHORTCUTS]
     if start:
-        chosen = explains[:MAX_SHORTCUTS - 1] + [sections[first][0]]
+        chosen = explains[: MAX_SHORTCUTS - 1] + [sections[first][0]]
     elif not explains:
         chosen = [h for h, _ in sections[:MAX_SHORTCUTS]]
     return Teaching(
-        content["TITLE"], html.escape(content.get("summary") or "") or lead(content["BODY"]),
+        content["TITLE"],
+        html.escape(content.get("summary") or "") or lead(content["BODY"]),
         [(h["id"], h["title"]) for h in content.get("shortcuts") or chosen],
-        [(h["id"], h["title"]) for h, _ in sections], reading, bool(problems) or not reading, start,
-        plural(problems, "problem") if problems else "")
+        [(h["id"], h["title"]) for h, _ in sections],
+        reading,
+        bool(problems) or not reading,
+        start,
+        plural(problems, "problem") if problems else "",
+    )
 
 
 @cache
@@ -168,8 +178,13 @@ def bank(path: Path, mtime: int) -> tuple[str, str, int]:
     sections = data.get("sections")
     if not isinstance(sections, list):
         return "", "", 0
-    entries = [e for s in sections if isinstance(s, dict) and isinstance(s.get("questions"), list)
-               for e in s["questions"] if isinstance(e, dict)]
+    entries = [
+        e
+        for s in sections
+        if isinstance(s, dict) and isinstance(s.get("questions"), list)
+        for e in s["questions"]
+        if isinstance(e, dict)
+    ]
     count = sum(len(e["questions"]) if isinstance(e.get("questions"), list) else 1 for e in entries)
     return str(data.get("title") or ""), str(data.get("subtitle") or ""), count
 

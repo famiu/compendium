@@ -7,6 +7,7 @@ closes. The guard stops ordinary harmful code. It is not a sandbox: Python code 
 get around it can. So nothing an artist sends back is trusted: it is read as JSON, and
 diagrams.draw() checks the picture.
 """
+
 import base64
 import faulthandler
 import json
@@ -18,7 +19,18 @@ import time
 
 TIME_LIMIT = 60  # seconds a diagram may take
 READABLE = (".ttf", ".otf", ".ttc")  # fonts, wherever the system keeps them
-REFUSED = ("os.", "shutil.", "subprocess.", "socket.", "ctypes.", "winreg.", "_winapi.", "sqlite3.", "gc.", "sys.addaudithook")
+REFUSED = (
+    "os.",
+    "shutil.",
+    "subprocess.",
+    "socket.",
+    "ctypes.",
+    "winreg.",
+    "_winapi.",
+    "sqlite3.",
+    "gc.",
+    "sys.addaudithook",
+)
 HARMLESS = {"os.putenv", "os.unsetenv"}
 # These run code or programs without telling the guard.
 MODULES = {"_posixsubprocess", "_interpreters", "_testcapi", "_cffi_backend"}
@@ -33,6 +45,7 @@ def guard() -> None:
     """Refuse everything this process runs from now on to read files other than Python's, the
     package's and fonts, to write files, to use the internet and to start programs."""
     from compendium import PACKAGE, cache_folder
+
     folders = (sys.prefix, sys.base_prefix, PACKAGE, cache_folder() / "diagram-fonts", cache_folder() / "matplotlib")
     readable = tuple(os.path.normcase(os.path.realpath(f)) + os.sep for f in folders)
 
@@ -72,6 +85,7 @@ def work() -> None:
     import numpy.random  # noqa: F401
 
     from compendium import diagrams
+
     # What drawing loads on first use may need what the guard refuses.
     diagrams.run_plot("plt.title('$x$')", True, True)
     diagrams.run_schemdraw("d = schemdraw.Drawing(show=False)\nd.add(elm.Resistor().label('$R$'))", True, True)
@@ -82,7 +96,12 @@ def work() -> None:
         faulthandler.dump_traceback_later(ask["seconds"], exit=True)
         try:
             svg, png, found, marked = diagrams.RUN[ask["kind"]](ask["code"], ask["png"], ask["lint"])
-            answer = {"svg": svg, "png": png and base64.b64encode(png).decode(), "overlaps": found, "overlap_ok": marked}
+            answer = {
+                "svg": svg,
+                "png": png and base64.b64encode(png).decode(),
+                "overlaps": found,
+                "overlap_ok": marked,
+            }
         except BaseException as e:  # noqa: BLE001  (diagram code may raise anything)
             answer = {"error": f"{type(e).__name__}: {e}"}
         faulthandler.cancel_dump_traceback_later()
@@ -91,9 +110,14 @@ def work() -> None:
 
 class Artist:
     def __init__(self):
-        self.process = subprocess.Popen([sys.executable, "-I", "-c", "from compendium import artist; artist.work()"],
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                        encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.process = subprocess.Popen(
+            [sys.executable, "-I", "-c", "from compendium import artist; artist.work()"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            encoding="utf-8",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         self.used = time.monotonic()
 
     def draw(self, **ask) -> dict:
@@ -105,7 +129,9 @@ class Artist:
             self.process.kill()
             self.process.wait()  # so that it is not kept for the next diagram
             late = time.monotonic() - start >= TIME_LIMIT
-            raise Failed(f"it took longer than {TIME_LIMIT} seconds" if late else "the program drawing it ended") from None
+            raise Failed(
+                f"it took longer than {TIME_LIMIT} seconds" if late else "the program drawing it ended"
+            ) from None
         finally:
             self.used = time.monotonic()
         if "error" in answer:

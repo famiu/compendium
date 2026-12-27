@@ -1,4 +1,5 @@
 """The names of the folders of terms and their courses, from the templates in a compendium folder's config."""
+
 from __future__ import annotations
 
 import json
@@ -31,12 +32,13 @@ def template_parts(template: str, fields: tuple[str, ...]) -> list:
     """A folder template as a list of parts: literal text, a field as (name, width), or an
     optional part, a list of text and fields. Raises ValueError for a template that breaks
     the rules in config.schema.json (folders)."""
+
     def scan(s: str) -> list:
         out, pos = [], 0
         for m in PLACEHOLDER.finditer(s):
             if m[1] not in fields:
                 raise ValueError(f"'{template}': {{{m[1]}}} is not one of {', '.join(fields)}")
-            out += [s[pos:m.start()], (m[1], int(m[2] or 0))]
+            out += [s[pos : m.start()], (m[1], int(m[2] or 0))]
             pos = m.end()
         out.append(s[pos:])
         if any(isinstance(x, str) and ("{" in x or "}" in x) for x in out):
@@ -47,7 +49,7 @@ def template_parts(template: str, fields: tuple[str, ...]) -> list:
         raise ValueError(f"'{template}' has an unmatched < or >, or a <...> inside another")
     out, pos = [], 0
     for m in re.finditer(r"<([^<>]*)>", template):
-        out += scan(template[pos:m.start()])
+        out += scan(template[pos : m.start()])
         inner = scan(m[1])
         if not any(isinstance(x, tuple) for x in inner):
             raise ValueError(f"'{template}': <{m[1]}> holds no field")
@@ -59,6 +61,7 @@ def template_parts(template: str, fields: tuple[str, ...]) -> list:
 def render(template: str, fields: tuple[str, ...], values: dict[str, object]) -> str:
     """The folder name a template gives. An optional part with an empty field is left out;
     a required field that is empty raises ValueError."""
+
     def value(f: tuple[str, int]) -> str | None:
         v = values.get(f[0])
         return None if v in (None, "") else str(v).zfill(f[1])
@@ -89,8 +92,12 @@ def template_pattern(template: str, fields: tuple[str, ...]) -> re.Pattern:
         value = r"\d+" if x[0] == "number" else ".+?"
         return f"(?P<{x[0]}>{value})"
 
-    return re.compile("".join(f"(?:{''.join(map(piece, x))})?" if isinstance(x, list) else piece(x)
-                              for x in template_parts(template, fields)))
+    return re.compile(
+        "".join(
+            f"(?:{''.join(map(piece, x))})?" if isinstance(x, list) else piece(x)
+            for x in template_parts(template, fields)
+        )
+    )
 
 
 def term_dirs(data: Path) -> list[tuple[int, Path]]:

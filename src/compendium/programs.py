@@ -1,5 +1,6 @@
 """Finding a program that may have been installed after this process started. The site's service starts with
 the PATH that `compendium setup` had, or on Windows with that of the login, and an installer may add a folder to it."""
+
 import os
 import re
 import shutil
@@ -52,11 +53,15 @@ def terminal_path() -> str:
 def registry_path() -> str:
     """The computer's folders and then the user's, with the variables they name as they are now."""
     import winreg
+
     paths, values = [], {}
     for root, name in ((winreg.HKEY_LOCAL_MACHINE, SYSTEM_ENVIRONMENT), (winreg.HKEY_CURRENT_USER, ENVIRONMENT)):
         try:
             with winreg.OpenKey(root, name) as key:
-                own = {name.lower(): str(value) for name, value, _ in (winreg.EnumValue(key, i) for i in range(winreg.QueryInfoKey(key)[1]))}
+                own = {
+                    name.lower(): str(value)
+                    for name, value, _ in (winreg.EnumValue(key, i) for i in range(winreg.QueryInfoKey(key)[1]))
+                }
         except OSError:
             continue
         paths.append(own.pop("path", ""))
@@ -71,8 +76,13 @@ def shell_path() -> str:
     # an interactive shell would otherwise take over the terminal.
     with tempfile.TemporaryFile() as out:
         try:
-            shell = subprocess.Popen([os.environ.get("SHELL") or "/bin/sh", "-lic", f"echo {MARK}; printenv PATH; echo {MARK}"],
-                                     stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL, start_new_session=True)
+            shell = subprocess.Popen(
+                [os.environ.get("SHELL") or "/bin/sh", "-lic", f"echo {MARK}; printenv PATH; echo {MARK}"],
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
         except OSError:
             return ""
         try:

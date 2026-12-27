@@ -1,5 +1,6 @@
 """The list of how the student studies, which every agent follows. It is kept in the compendium folder's AGENTS.md,
 under HEADING. Only its lines are written: every other byte of the file stays, and so does each line that is not changed."""
+
 from __future__ import annotations
 
 import hashlib
@@ -29,6 +30,7 @@ class Item:
 @dataclass
 class Section:
     """Where the section is in the text of the file, and its lines."""
+
     start: int
     end: int  # after its last line that is not empty
     items: list[Item]
@@ -54,7 +56,11 @@ def section(text: str) -> Section | None:
             start, line = start + 1, line[1:]
         in_block, level, m = bool(inside), 0, None
         if inside:
-            if inside in line if inside == "-->" else re.fullmatch(rf"[ \t]*{re.escape(inside)}{re.escape(inside[0])}*[ \t]*", line):
+            if (
+                inside in line
+                if inside == "-->"
+                else re.fullmatch(rf"[ \t]*{re.escape(inside)}{re.escape(inside[0])}*[ \t]*", line)
+            ):
                 inside = ""
         elif fence := FENCE.match(line):
             inside = fence[1]
@@ -106,8 +112,8 @@ def changed(text: str, lines: list[str]) -> str:
     if items and (lines or not now.bare):
         new = rewritten(text, items, lines, eol)
     elif not lines:
-        after = re.match(r"(?:[ \t]*\r?\n)*", text[now.end:]).end()  # the empty lines up to the next heading
-        new = text[:now.start] + text[now.end + after:]
+        after = re.match(r"(?:[ \t]*\r?\n)*", text[now.end :]).end()  # the empty lines up to the next heading
+        new = text[: now.start] + text[now.end + after :]
     else:
         listed = eol.join(f"- {line}" for line in lines)
         put = now.end if now else len(text)
@@ -127,28 +133,39 @@ def changed(text: str, lines: list[str]) -> str:
 
 def rewritten(text: str, items: list[Item], lines: list[str], eol: str) -> str:
     """text with lines in place of its items, of which there is one or more. Those with the same text stay as they are."""
+
     def ending(item: Item) -> str:
-        return re.search(r"(?:\r?\n)?\Z", text[item.start:item.end])[0]
+        return re.search(r"(?:\r?\n)?\Z", text[item.start : item.end])[0]
 
     changes = []  # from, to and what stands there
     for what, a, b, c, d in SequenceMatcher(None, [i.text for i in items], lines, autojunk=False).get_opcodes():
         if what == "equal":
             continue
         both = min(b - a, d - c)
-        for item, line in zip(items[a:a + both], lines[c:c + both]):
+        for item, line in zip(items[a : a + both], lines[c : c + both]):
             changes.append((item.start, item.end, item.mark + line + ending(item)))
-        changes += [(item.start, item.end, "") for item in items[a + both:b]]
-        if not (more := lines[c + both:d]):
+        changes += [(item.start, item.end, "") for item in items[a + both : b]]
+        if not (more := lines[c + both : d]):
             continue
         near = items[a + both - 1] if a + both else None
         # As the last line before it that is not beneath another, or as the first.
-        like = next((i for i in reversed(items[:a + both]) if len(i.mark) - len(i.mark.lstrip()) <= len(items[0].mark) - len(items[0].mark.lstrip())), items[0])
+        like = next(
+            (
+                i
+                for i in reversed(items[: a + both])
+                if len(i.mark) - len(i.mark.lstrip()) <= len(items[0].mark) - len(items[0].mark.lstrip())
+            ),
+            items[0],
+        )
         number = re.search(r"\d+", like.mark)
-        marks = [like.mark if not number else like.mark.replace(number[0], str(int(number[0]) + n + (near is not None)), 1) for n in range(len(more))]
+        marks = [
+            like.mark if not number else like.mark.replace(number[0], str(int(number[0]) + n + (near is not None)), 1)
+            for n in range(len(more))
+        ]
         added = [mark + line for mark, line in zip(marks, more)]
         if not near:
             changes.append((items[0].start, items[0].start, "".join(line + eol for line in added)))
-        elif text[:near.tail].endswith("\n"):
+        elif text[: near.tail].endswith("\n"):
             changes.append((near.tail, near.tail, "".join(line + eol for line in added)))
         else:  # the file ends without a line end
             changes.append((near.tail, near.tail, "".join(eol + line for line in added)))
@@ -162,4 +179,4 @@ def rewritten(text: str, items: list[Item], lines: list[str], eol: str) -> str:
 def version(text: str) -> str:
     """Of the section alone, so that the rest of the file may change while the page is open."""
     now = section(text)
-    return hashlib.sha256(text[now.start:now.end].rstrip().encode("utf-8")).hexdigest()[:16] if now else ""
+    return hashlib.sha256(text[now.start : now.end].rstrip().encode("utf-8")).hexdigest()[:16] if now else ""

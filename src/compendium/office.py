@@ -4,6 +4,7 @@ LibreOffice where it is installed, or else read from the file itself.
 What the file itself gives is its text, tables, notes and pictures, with a line for each
 thing that only a drawn page would show.
 """
+
 import os
 import shutil
 import subprocess
@@ -21,9 +22,15 @@ def libreoffice() -> str | None:
     found = shutil.which("soffice") or shutil.which("libreoffice")
     if found:
         return found
-    places = ["/Applications/LibreOffice.app/Contents/MacOS/soffice"] if sys.platform == "darwin" else [
-        str(Path(os.environ[name]) / "LibreOffice" / "program" / "soffice.com")
-        for name in ("ProgramFiles", "ProgramFiles(x86)") if name in os.environ]
+    places = (
+        ["/Applications/LibreOffice.app/Contents/MacOS/soffice"]
+        if sys.platform == "darwin"
+        else [
+            str(Path(os.environ[name]) / "LibreOffice" / "program" / "soffice.com")
+            for name in ("ProgramFiles", "ProgramFiles(x86)")
+            if name in os.environ
+        ]
+    )
     return next((p for p in places if Path(p).is_file()), None)
 
 
@@ -35,9 +42,20 @@ def to_pdf(path: Path) -> bytes | None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         # A profile of its own: a LibreOffice the user has open would otherwise take the job and drop it.
         try:
-            subprocess.run([program, "--headless", f"-env:UserInstallation={(Path(tmp) / 'profile').as_uri()}",
-                            "--convert-to", "pdf", "--outdir", tmp, str(path.absolute())],
-                           capture_output=True, timeout=TIMEOUT)
+            subprocess.run(
+                [
+                    program,
+                    "--headless",
+                    f"-env:UserInstallation={(Path(tmp) / 'profile').as_uri()}",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    tmp,
+                    str(path.absolute()),
+                ],
+                capture_output=True,
+                timeout=TIMEOUT,
+            )
         except (subprocess.TimeoutExpired, OSError):
             return None
         out = Path(tmp) / (path.stem + ".pdf")
@@ -85,7 +103,9 @@ def slides(path: Path, pictures: Path) -> str:
             elif hasattr(shape, "image"):
                 try:
                     picture = shape.image
-                    parts.append(written(pictures, f"{path.stem}-s{number}-{shape.shape_id}.{picture.ext}", picture.blob))
+                    parts.append(
+                        written(pictures, f"{path.stem}-s{number}-{shape.shape_id}.{picture.ext}", picture.blob)
+                    )
                 except (ValueError, KeyError):  # a picture linked to, not held in the file
                     parts.append("*Not shown: a picture that is not in the file*")
             elif getattr(shape, "has_table", False) and shape.has_table:
@@ -93,8 +113,13 @@ def slides(path: Path, pictures: Path) -> str:
             elif getattr(shape, "has_chart", False) and shape.has_chart:
                 parts.append(chart(shape.chart))
             elif shape.has_text_frame and shape.text_frame.text.strip():
-                parts.append("\n".join("  " * p.level + "- " + p.text.replace("\v", " ").strip()
-                                       for p in shape.text_frame.paragraphs if p.text.strip()))
+                parts.append(
+                    "\n".join(
+                        "  " * p.level + "- " + p.text.replace("\v", " ").strip()
+                        for p in shape.text_frame.paragraphs
+                        if p.text.strip()
+                    )
+                )
             elif not shape.is_placeholder:
                 drawn += 1
             if "/math" in (xml := shape._element.xml) and "oMath" in xml and shape.shape_type != KIND.GROUP:
@@ -129,8 +154,13 @@ def paragraphs(path: Path, pictures: Path) -> str:
         style, text = (block.style.name or "") if block.style else "", block.text.strip()
         if text:
             level = style.removeprefix("Heading ")
-            parts.append("#" * min(int(level) + 1, 6) + " " + text if level.isdigit() else
-                         "- " + text if style.startswith("List") else text)
+            parts.append(
+                "#" * min(int(level) + 1, 6) + " " + text
+                if level.isdigit()
+                else "- " + text
+                if style.startswith("List")
+                else text
+            )
         xml = block._element
         if xml.xpath(".//*[local-name()='oMath']"):
             maths = "".join(t.text or "" for t in xml.xpath(".//*[local-name()='oMath']//*[local-name()='t']"))

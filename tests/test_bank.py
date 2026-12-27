@@ -6,6 +6,7 @@ Usage: uv run python -m unittest tests.test_bank
 The page's scripts run in V8 with stand-ins for the browser. The ids, the options' order and
 the saved progress here are as browsers have them stored: a change to one loses progress.
 """
+
 import json
 import re
 import tempfile
@@ -68,23 +69,66 @@ def record(right: bool | None, answer: str) -> dict:
     """A question's record after one answer, or with only a star."""
     seen = 1797966657368 if right is not None else 0
     interval = {True: 2, False: 1, None: 0}[right]
-    return {"attempts": int(right is not None), "correct": int(right is True), "wrong": int(right is False),
-            "streak": int(right is True), "lastSeen": seen, "lastAnswerCorrect": right, "starred": right is None,
-            "recent": [] if right is None else [right], "guessed": False, "due": seen + interval * 86_400_000,
-            "interval": interval, "retryAttempts": 0, "retryCorrect": 0, "answerSignature": f'["","{answer}"]'}
+    return {
+        "attempts": int(right is not None),
+        "correct": int(right is True),
+        "wrong": int(right is False),
+        "streak": int(right is True),
+        "lastSeen": seen,
+        "lastAnswerCorrect": right,
+        "starred": right is None,
+        "recent": [] if right is None else [right],
+        "guessed": False,
+        "due": seen + interval * 86_400_000,
+        "interval": interval,
+        "retryAttempts": 0,
+        "retryCorrect": 0,
+        "answerSignature": f'["","{answer}"]',
+    }
 
 
 def entry(question: str, order: str, selected: str | None, sig: str, mixed: bool = True) -> dict:
-    return {"qid": question, "order": list(order), "selected": selected, "answered": selected is not None, "guess": False,
-            "flag": False, "retry": False, "skipped": False, "at": 1797966657368, "mixed": mixed, "sig": sig}
+    return {
+        "qid": question,
+        "order": list(order),
+        "selected": selected,
+        "answered": selected is not None,
+        "guess": False,
+        "flag": False,
+        "retry": False,
+        "skipped": False,
+        "at": 1797966657368,
+        "mixed": mixed,
+        "sig": sig,
+    }
 
 
-RECORDS = {"named": record(True, "its address"), "77vuen": record(False, "`x`"), "mu8xzm": record(False, "false"),
-           "mu8xzm-1": record(None, "false")}
-SESSION = {"version": 3, "type": "practice", "index": 0, "startedAt": 1797966657368, "deadline": 0, "finished": False,
-           "retries": True, "deferred": [], "originalCount": 4, "shuffleMode": "both", "label": "All", "elapsed": 0,
-           "entries": [entry("named", "BEDFAC", "E", "ye2lq5"), entry("77vuen", "ABC", "B", "14sbsvg", mixed=False),
-                       entry("mu8xzm", "BA", "A", "kmajrz"), entry("mu8xzm-1", "AB", None, "kmajrz")]}
+RECORDS = {
+    "named": record(True, "its address"),
+    "77vuen": record(False, "`x`"),
+    "mu8xzm": record(False, "false"),
+    "mu8xzm-1": record(None, "false"),
+}
+SESSION = {
+    "version": 3,
+    "type": "practice",
+    "index": 0,
+    "startedAt": 1797966657368,
+    "deadline": 0,
+    "finished": False,
+    "retries": True,
+    "deferred": [],
+    "originalCount": 4,
+    "shuffleMode": "both",
+    "label": "All",
+    "elapsed": 0,
+    "entries": [
+        entry("named", "BEDFAC", "E", "ye2lq5"),
+        entry("77vuen", "ABC", "B", "14sbsvg", mixed=False),
+        entry("mu8xzm", "BA", "A", "kmajrz"),
+        entry("mu8xzm-1", "AB", None, "kmajrz"),
+    ],
+}
 
 
 def written(text: str, folder: Path) -> Path:
@@ -111,9 +155,17 @@ class Bank(unittest.TestCase):
 class Rules(Bank):
     def test_texts_that_differ_only_in_the_space_around_them_are_the_same(self):
         self.assertIn("also appears under wrong", self.problems('      - {question: Q, answer: "x ", wrong: [x]}\n')[0])
-        self.assertIn("options are not all different", self.problems('      - {question: Q, options: [x, y, " y"], answer: x}\n')[0])
-        self.assertIn("id 'a' already used", self.problems('      - {id: a, question: Q, answer: x, wrong: [y]}\n'
-                                                           '      - {id: "a ", question: R, answer: x, wrong: [y]}\n')[0])
+        self.assertIn(
+            "options are not all different",
+            self.problems('      - {question: Q, options: [x, y, " y"], answer: x}\n')[0],
+        )
+        self.assertIn(
+            "id 'a' already used",
+            self.problems(
+                "      - {id: a, question: Q, answer: x, wrong: [y]}\n"
+                '      - {id: "a ", question: R, answer: x, wrong: [y]}\n'
+            )[0],
+        )
         self.assertEqual(self.problems('      - {question: Q, options: ["x ", y], answer: x}\n'), [])
 
 
@@ -133,14 +185,30 @@ class Page(Bank):
 
     def test_questions_keep_their_ids_and_the_order_of_their_options(self):
         questions = json.loads(self.js.call("questions"))
-        self.assertEqual([(q["id"], q["options"], q["answer"], q["notes"], q["fixed"]) for q in questions], [
-            ("named", ["2.5", "true", "its type", "4", "its address", "its value"], "E", {"C": "`typeof` does"}, False),
-            ("77vuen", ["`x`", "`5`", "Both"], "A", {}, True),
-            ("mu8xzm", ["true", "false"], "B", {}, False),
-            ("mu8xzm-1", ["true", "false"], "B", {}, False)])
-        self.assertEqual([(q["section"], q["set"]) for q in questions], [
-            ("Basics", ["", "", 0, 1]), ("Basics", ["", "", 0, 1]),
-            ("Section 2", ["A loop", "`for (;;) ;`", 0, 2]), ("Section 2", ["A loop", "`for (;;) ;`", 1, 2])])
+        self.assertEqual(
+            [(q["id"], q["options"], q["answer"], q["notes"], q["fixed"]) for q in questions],
+            [
+                (
+                    "named",
+                    ["2.5", "true", "its type", "4", "its address", "its value"],
+                    "E",
+                    {"C": "`typeof` does"},
+                    False,
+                ),
+                ("77vuen", ["`x`", "`5`", "Both"], "A", {}, True),
+                ("mu8xzm", ["true", "false"], "B", {}, False),
+                ("mu8xzm-1", ["true", "false"], "B", {}, False),
+            ],
+        )
+        self.assertEqual(
+            [(q["section"], q["set"]) for q in questions],
+            [
+                ("Basics", ["", "", 0, 1]),
+                ("Basics", ["", "", 0, 1]),
+                ("Section 2", ["A loop", "`for (;;) ;`", 0, 2]),
+                ("Section 2", ["A loop", "`for (;;) ;`", 1, 2]),
+            ],
+        )
         self.assertEqual(questions[2]["texts"], ["Does it end?", "It has no condition.", "Lecture 3"])
 
     def test_saved_progress_and_a_session_under_way_still_load(self):
@@ -151,7 +219,13 @@ class Page(Bank):
 
     def test_a_backup_still_restores(self):
         manifest = {name: r["answerSignature"] for name, r in RECORDS.items()}
-        backup = {"format": "mcq-practice-progress", "version": 3, "manifest": manifest, "progress": RECORDS, "session": SESSION}
+        backup = {
+            "format": "mcq-practice-progress",
+            "version": 3,
+            "manifest": manifest,
+            "progress": RECORDS,
+            "session": SESSION,
+        }
         self.assertEqual(json.loads(self.js.call("restore", json.dumps(backup))), {"restored": 4, "changed": 0})
         now = json.loads(self.js.call("progress"))
         self.assertEqual((now["records"], now["session"]), (RECORDS, SESSION))

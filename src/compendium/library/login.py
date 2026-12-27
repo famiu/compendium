@@ -6,6 +6,7 @@ Removes the password of the compendium holding the working directory, for when i
 forgotten. The site then opens without asking for one, also while it is running. A
 password is set and changed on the site, under Settings.
 """
+
 from __future__ import annotations
 
 import base64
@@ -36,21 +37,30 @@ TITLE = "Password"
 ADDRESS = SETTINGS + "/password"
 SIGN_IN = "/_library/sign-in"
 FILE = Path(agents.LOGIN) / "password.json"  # in the compendium folder
-FONTS = ("ibm-plex-sans-latin-wght-normal", "ibm-plex-sans-latin-ext-wght-normal", "ibm-plex-sans-greek-wght-normal",
-         "jetbrains-mono-latin-wght-normal")  # those of the sign-in page
-SCRYPT = {"n": 2 ** 15, "r": 8, "p": 3, "maxmem": 64 << 20}  # 32 MB and about a quarter of a second
+FONTS = (
+    "ibm-plex-sans-latin-wght-normal",
+    "ibm-plex-sans-latin-ext-wght-normal",
+    "ibm-plex-sans-greek-wght-normal",
+    "jetbrains-mono-latin-wght-normal",
+)  # those of the sign-in page
+SCRYPT = {"n": 2**15, "r": 8, "p": 3, "maxmem": 64 << 20}  # 32 MB and about a quarter of a second
 SHORTEST, LONGEST = 8, 1000  # characters
 AGE = 365 * 86400  # seconds a browser stays signed in
 WAIT = 1  # seconds a wrong password takes
 MAX_BODY = 64 << 10  # bytes of a request without a session that are read
 READ_SECONDS = 10  # how long they may take to arrive
-QUEUE, EACH, PATIENCE = 20, 5, 30  # passwords that wait to be checked, how many of them from one device, and for how many seconds
+QUEUE, EACH, PATIENCE = (
+    20,
+    5,
+    30,
+)  # passwords that wait to be checked, how many of them from one device, and for how many seconds
 WRONG = "Wrong password."
 BUSY = "Too many tries at once. Wait a few seconds and try again."
 SIGNED_OUT = "You are signed out. Reload the page to sign in again."
 
 
 # ---------------------------------------------------------------- what is kept
+
 
 class Password(NamedTuple):
     salt: bytes
@@ -70,7 +80,7 @@ def patiently(change):
         except PermissionError:
             if os.name != "nt" or not left:
                 raise
-            time.sleep(.1)
+            time.sleep(0.1)
 
 
 def read(data: Path) -> Password | None:
@@ -101,7 +111,10 @@ def write(data: Path, password: str) -> None:
     if not inside(data, path):
         raise Refused("The password must stay in your compendium.")
     path.parent.mkdir(parents=True, exist_ok=True)
-    for name in (".gitignore", ".ignore"):  # private, in a compendium folder kept with git, and where an agent searches it
+    for name in (
+        ".gitignore",
+        ".ignore",
+    ):  # private, in a compendium folder kept with git, and where an agent searches it
         (path.parent / name).write_text("*\n", encoding="utf-8")
     salt = secrets.token_bytes(16)
     kept = Password(salt, hashed(password, salt), secrets.token_bytes(32))
@@ -125,6 +138,7 @@ def remove(data: Path) -> bool:
 
 
 # ---------------------------------------------------------------- trying a password
+
 
 class SignedOut(Exception):
     """A request whose session ended before all of it had arrived."""
@@ -165,12 +179,17 @@ signing_in, changing = Tries(), Tries()
 
 def check(kept: Password | None, password) -> None:
     """Raises Refused, after a wait, unless this is the password. For use in Tries.one()."""
-    if kept and not (isinstance(password, str) and len(password) <= LONGEST and hmac.compare_digest(hashed(password, kept.salt), kept.hash)):
+    if kept and not (
+        isinstance(password, str)
+        and len(password) <= LONGEST
+        and hmac.compare_digest(hashed(password, kept.salt), kept.hash)
+    ):
         time.sleep(WAIT)
         raise Refused(WRONG, "current")
 
 
 # ---------------------------------------------------------------- sessions
+
 
 def cookie_name(lib) -> str:
     return f"compendium-{lib.dataset}"  # browsers send a cookie to every port of a host
@@ -186,7 +205,10 @@ def cookie(lib) -> dict[str, str]:
     if kept:
         until, age = str(int(time.time()) + AGE), AGE
         value = f"{until}.{signature(lib, kept, until)}"
-    return {"Set-Cookie": f"{cookie_name(lib)}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax" + "; Secure" * lib.address.startswith("https:")}
+    return {
+        "Set-Cookie": f"{cookie_name(lib)}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax"
+        + "; Secure" * lib.address.startswith("https:")
+    }
 
 
 def signed_in(lib, headers, kept: Password | None = None) -> bool:
@@ -197,13 +219,17 @@ def signed_in(lib, headers, kept: Password | None = None) -> bool:
     for pair in (headers.get("Cookie") or "").split(";"):
         name, _, value = pair.strip().partition("=")
         until, _, signed = value.partition(".")
-        if name == cookie_name(lib) and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, until).encode()) \
-                and int(until) > time.time():
+        if (
+            name == cookie_name(lib)
+            and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, until).encode())
+            and int(until) > time.time()
+        ):
             return True
     return False
 
 
 # ---------------------------------------------------------------- the requests
+
 
 def gate(lib, request, path: str, info: str) -> tuple[int, dict[str, str], bytes] | None:
     """The reply to a request (server.Handler) for path, decoded, that has no session, or that signs in;
@@ -217,7 +243,11 @@ def gate(lib, request, path: str, info: str) -> tuple[int, dict[str, str], bytes
         request.close_connection = True
         request.connection.settimeout(READ_SECONDS)
         body = request.rfile.read(request.length) if request.length <= MAX_BODY else b""
-        return sign_in(lib, request.headers, body, request.client_address[0]) if signs_in else lib.reply(401, {"error": SIGNED_OUT})
+        return (
+            sign_in(lib, request.headers, body, request.client_address[0])
+            if signs_in
+            else lib.reply(401, {"error": SIGNED_OUT})
+        )
     if path in {f"{FONT_PREFIX}{name}.woff2" for name in FONTS}:
         return None
     if request.path == info and urlsplit(f"//{request.headers.get('Host') or ''}").hostname == "127.0.0.1":
@@ -253,28 +283,51 @@ def fonts() -> str:
 
 def page(lib) -> str:
     """The sign-in page, which stands at whatever address was asked for."""
-    return fill("sign-in.html", styles() | {"FONTS_CSS": fonts(), "NAME": esc(config.site(lib.data)["name"]), "LOCK": LOCK, "SIGN_IN": SIGN_IN})
+    return fill(
+        "sign-in.html",
+        styles() | {"FONTS_CSS": fonts(), "NAME": esc(config.site(lib.data)["name"]), "LOCK": LOCK, "SIGN_IN": SIGN_IN},
+    )
 
 
 # ---------------------------------------------------------------- in Settings
 
+
 def drawn(shapes: str, size: int = 16, stroke: float = 1.4) -> str:
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="{stroke}" '
-            f'stroke-linecap="round" stroke-linejoin="round">{shapes}</svg>')
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="{stroke}" '
+        f'stroke-linecap="round" stroke-linejoin="round">{shapes}</svg>'
+    )
 
 
 LOCK = drawn('<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>')
-NOT_NEEDED = (("you’re the only one who uses this computer", '<circle cx="8" cy="5.5" r="2.5"/><path d="M3.5 13.5a4.5 4.5 0 0 1 9 0"/>'),
-              ("you only open Compendium on it", '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M8 11v2.5M5.5 13.5h5"/>'))
-NEEDED = (("other people have their own accounts on this computer",
-           '<circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5a4.5 4.5 0 0 1 9 0M10.5 3.2a2.4 2.4 0 0 1 0 4.6M12 9.8a4.4 4.4 0 0 1 2.5 3.7"/>'),
-          ("you’ve made Compendium reachable from other devices", '<rect x="4.5" y="1.5" width="7" height="13" rx="1.5"/><path d="M7.5 12h1"/>'))
+NOT_NEEDED = (
+    (
+        "you’re the only one who uses this computer",
+        '<circle cx="8" cy="5.5" r="2.5"/><path d="M3.5 13.5a4.5 4.5 0 0 1 9 0"/>',
+    ),
+    (
+        "you only open Compendium on it",
+        '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M8 11v2.5M5.5 13.5h5"/>',
+    ),
+)
+NEEDED = (
+    (
+        "other people have their own accounts on this computer",
+        '<circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5a4.5 4.5 0 0 1 9 0M10.5 3.2a2.4 2.4 0 0 1 0 4.6M12 9.8a4.4 4.4 0 0 1 2.5 3.7"/>',
+    ),
+    (
+        "you’ve made Compendium reachable from other devices",
+        '<rect x="4.5" y="1.5" width="7" height="13" rx="1.5"/><path d="M7.5 12h1"/>',
+    ),
+)
 
 
 def field(label: str, name: str, note: str = "") -> str:
     new = name != "current"
-    return (f'<label class="field"><span>{label}</span><input class="input" type="password" name="{name}" required maxlength="{LONGEST}" '
-            f'autocomplete="{"new" if new else "current"}-password"{f" minlength=\"{SHORTEST}\"" if new else ""}>{f"<small>{note}</small>" if note else ""}</label>')
+    return (
+        f'<label class="field"><span>{label}</span><input class="input" type="password" name="{name}" required maxlength="{LONGEST}" '
+        f'autocomplete="{"new" if new else "current"}-password"{f' minlength="{SHORTEST}"' if new else ""}>{f"<small>{note}</small>" if note else ""}</label>'
+    )
 
 
 def summary(lib) -> str:
@@ -286,19 +339,24 @@ def lead(lib) -> str:
 
 
 def form(lib) -> str:
-    style = f'<style>\n{part("password.css")}\n</style>'
+    style = f"<style>\n{part('password.css')}\n</style>"
     chosen = field("New password", "new", f"At least {SHORTEST} characters") + field("Confirm password", "again")
     if read(lib.data):
-        return (f'{style}<form class="panel" method="post" data-post="{ADDRESS}"><div class="stacked">{field("Current password", "current")}{chosen}</div>'
-                '<div class="form-foot"><p>This signs you out of other sessions.</p><button type="button" class="btn" id="remove-password">Remove password</button>'
-                '<button class="btn btn-primary">Change password</button></div></form>')
+        return (
+            f'{style}<form class="panel" method="post" data-post="{ADDRESS}"><div class="stacked">{field("Current password", "current")}{chosen}</div>'
+            '<div class="form-foot"><p>This signs you out of other sessions.</p><button type="button" class="btn" id="remove-password">Remove password</button>'
+            '<button class="btn btn-primary">Change password</button></div></form>'
+        )
 
     def reasons(title: str, listed) -> str:
-        return f'<div><h2>{title}</h2><ul>{"".join(f"<li>{drawn(d, 18, 1.3)}<span>{text}</span></li>" for text, d in listed)}</ul></div>'
+        return f"<div><h2>{title}</h2><ul>{''.join(f'<li>{drawn(d, 18, 1.3)}<span>{text}</span></li>' for text, d in listed)}</ul></div>"
+
     about = drawn('<circle cx="8" cy="8" r="6"/><path d="M8 7.5V11M8 5v.2"/>', 16, 1.3)
-    return (f'{style}<form class="panel" method="post" data-post="{ADDRESS}"><div class="sides reasons">{reasons("You don’t need one if", NOT_NEEDED)}{reasons("Set one if", NEEDED)}</div>'
-            f'<div class="sides chosen">{chosen}</div><p class="still">{about}Anyone with access to your user account can still open your files.</p>'
-            f'<div class="form-foot"><button class="btn btn-primary">{LOCK} Set password</button></div></form>')
+    return (
+        f'{style}<form class="panel" method="post" data-post="{ADDRESS}"><div class="sides reasons">{reasons("You don’t need one if", NOT_NEEDED)}{reasons("Set one if", NEEDED)}</div>'
+        f'<div class="sides chosen">{chosen}</div><p class="still">{about}Anyone with access to your user account can still open your files.</p>'
+        f'<div class="form-foot"><button class="btn btn-primary">{LOCK} Set password</button></div></form>'
+    )
 
 
 def script() -> str:
@@ -328,4 +386,8 @@ def save(lib, sent: dict) -> dict:
 def main(argv: list[str]) -> None:
     if argv != ["--remove"]:
         sys.exit(__doc__.strip())
-    print("The password is removed. The site opens without asking for one." if remove(config.folder(None)) else "This compendium has no password.")
+    print(
+        "The password is removed. The site opens without asking for one."
+        if remove(config.folder(None))
+        else "This compendium has no password."
+    )

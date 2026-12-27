@@ -10,6 +10,7 @@ disclosure's label, so that a search can say where a match is without showing it
 A bank gives its titles, shared contexts and questions, never its options, answers or
 reasons.
 """
+
 from __future__ import annotations
 
 import re
@@ -116,6 +117,7 @@ class Pieces:
 
 class Shown(HTMLParser):
     """The text a piece of HTML shows: without scripts, styles, templates and what it hides."""
+
     VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
     def __init__(self):
@@ -155,9 +157,11 @@ def shown(source: str) -> str:
 
 # ---------------------------------------------------------------- sources
 
+
 @dataclass
 class Reference:
     """A line of a references fence: where a section's claim comes from."""
+
     source: int  # its place in the front matter's sources, from 1
     line: int
     page: int | None = None
@@ -170,6 +174,7 @@ class Reference:
 class Section:
     """The part of a source under one heading, up to the next; the first is what comes
     before any heading."""
+
     anchor: str = ""  # the heading's ID on the page
     title: str = ""
     path: tuple[str, ...] = ()  # the titles of the headings it is under, then its own
@@ -241,8 +246,9 @@ def walk(tokens: list, sections: list[Section], passages: list[Passage], cited: 
             if num:
                 name = f"Problem {num}: {name}" if problem else f"{num}. {name}"
             above = next((s for s in reversed(sections) if s.level < level), None)
-            sections.append(Section(t.meta["id"], name, (above.path if above else ()) + (name,), level,
-                                    str(problem or "")))
+            sections.append(
+                Section(t.meta["id"], name, (above.path if above else ()) + (name,), level, str(problem or ""))
+            )
             at = len(sections) - 1
             add("heading", name)
         elif t.type == "inline":
@@ -255,7 +261,7 @@ def walk(tokens: list, sections: list[Section], passages: list[Passage], cited: 
             pieces.inline(t)
             after = re.match(r"Caption:\s*", pieces.text)
             if after:
-                pieces.text = pieces.text[after.end():]
+                pieces.text = pieces.text[after.end() :]
                 pieces.breaks = [(a - after.end(), b - after.end()) for a, b in pieces.breaks]
             add("caption" if after else "text", pieces)
         elif t.type == "tr_open":
@@ -278,8 +284,16 @@ def walk(tokens: list, sections: list[Section], passages: list[Passage], cited: 
             if name == "references":
                 # Lines with problems are left out: document.py reports them.
                 sections[at].references += [
-                    Reference(d["source"], t.map[0] + 2 + d["line"], d["page"], d["heading"] or "", d["relation"] or "", d["aliases"])
-                    for d in citations.read_references(t.content, cited)[0]]
+                    Reference(
+                        d["source"],
+                        t.map[0] + 2 + d["line"],
+                        d["page"],
+                        d["heading"] or "",
+                        d["relation"] or "",
+                        d["aliases"],
+                    )
+                    for d in citations.read_references(t.content, cited)[0]
+                ]
             elif document.is_diagram(t) or name in ("activity", "numeric"):
                 title(document.fence_title(t))
                 if name == "activity":
@@ -331,8 +345,12 @@ def read_bank(text: str, sections: list[Section], passages: list[Passage]) -> di
                     # Headings in a bank's text are not on its page as sections: they are read as text.
                     at, found = [Section()], []
                     walk(md.parse(q[key]), at, found, [])
-                    passages.extend(Passage("text" if p.role == "heading" else p.role, p.text, len(sections) - 1, p.inside,
-                                            p.breaks) for p in found)
+                    passages.extend(
+                        Passage(
+                            "text" if p.role == "heading" else p.role, p.text, len(sections) - 1, p.inside, p.breaks
+                        )
+                        for p in found
+                    )
             prompts(q.get("questions"))
 
     for s in bank.get("sections") if isinstance(bank.get("sections"), list) else ():

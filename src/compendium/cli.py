@@ -35,6 +35,7 @@ The site:
 
 `compendium COMMAND --help` describes a command, and `compendium --version` prints the version.
 """
+
 import importlib
 import io
 import sys
@@ -92,6 +93,7 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(usage)
         target, rest = target[rest[0]], rest[1:]
     from compendium.agents import in_login
+
     if any(in_login(Path(word.split("=", 1)[-1])) for word in rest):  # an agent runs these without asking
         sys.exit("The folder .compendium/login is private: it holds the site's password.")
     module = importlib.import_module(target[0])

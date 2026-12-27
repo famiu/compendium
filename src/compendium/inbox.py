@@ -24,6 +24,7 @@ FILE is a path as `start` prints it, from the compendium folder. A folder stands
 DATA_DIR defaults to the compendium folder holding the working directory. The reports are in
 .compendium/reports/, one file for each batch.
 """
+
 import datetime as dt
 import hashlib
 import sys
@@ -115,17 +116,21 @@ def data_folder(argv: list[str]) -> Path:
 def main(argv: list[str]) -> None:
     data = data_folder(argv)
     recent, stale = unfinished(data)
-    lines = section("In the Inbox", [f.relative_to(data / INBOX).as_posix() for f in waiting(data / INBOX)]) \
-        + section("Materials without a text version", recent) \
+    lines = (
+        section("In the Inbox", [f.relative_to(data / INBOX).as_posix() for f in waiting(data / INBOX)])
+        + section("Materials without a text version", recent)
         + section("Materials changed since their text version was made", stale)
+    )
     print("\n".join(lines) or "nothing new")
 
 
 # ---------------------------------------------------------------- batches
 
+
 @dataclass
 class Item:
     """A file of a batch, by its path in Inbox/."""
+
     file: str
     digest: str = ""  # of its content when the batch began
     became: list[str] = field(default_factory=list)  # paths in the compendium folder
@@ -139,12 +144,23 @@ class Batch:
     items: list[Item]
 
     def save(self) -> None:
-        items = [{"file": i.file, "sha256": i.digest} | ({"became": i.became} if i.became else {}) | ({"left": i.left} if i.left else {})
-                 for i in self.items]
+        items = [
+            {"file": i.file, "sha256": i.digest}
+            | ({"became": i.became} if i.became else {})
+            | ({"left": i.left} if i.left else {})
+            for i in self.items
+        ]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         part = self.path.with_suffix(".part")  # only one command writes at a time (alone)
-        part.write_text(yaml.safe_dump({"started": f"{self.started:%Y-%m-%d %H:%M}", "items": items},
-                                       allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
+        part.write_text(
+            yaml.safe_dump(
+                {"started": f"{self.started:%Y-%m-%d %H:%M}", "items": items},
+                allow_unicode=True,
+                sort_keys=False,
+                width=1000,
+            ),
+            encoding="utf-8",
+        )
         part.replace(self.path)
 
 
@@ -154,8 +170,21 @@ def batches(data: Path) -> list[Batch]:
     for path in sorted((data / REPORTS).glob("*.yaml"), reverse=True):
         try:
             raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-            out.append(Batch(path, dt.datetime.strptime(str(raw["started"]), "%Y-%m-%d %H:%M"),
-                             [Item(str(i["file"]), str(i.get("sha256", "")), [str(b) for b in i.get("became", [])], str(i.get("left", ""))) for i in raw["items"]]))
+            out.append(
+                Batch(
+                    path,
+                    dt.datetime.strptime(str(raw["started"]), "%Y-%m-%d %H:%M"),
+                    [
+                        Item(
+                            str(i["file"]),
+                            str(i.get("sha256", "")),
+                            [str(b) for b in i.get("became", [])],
+                            str(i.get("left", "")),
+                        )
+                        for i in raw["items"]
+                    ],
+                )
+            )
         except (OSError, ValueError, KeyError, TypeError, AttributeError, yaml.YAMLError):
             continue
     return out
@@ -240,7 +269,9 @@ def named(data: Path, file: str) -> tuple[Batch, list[Item]]:
     names = under(inside(data, file), [i.file for i in batch.items])
     items = [i for i in batch.items if i.file in names]
     if not items:
-        sys.exit(f"{file} is not in the batch started {batch.started:%Y-%m-%d %H:%M}: one that arrived since is for the next")
+        sys.exit(
+            f"{file} is not in the batch started {batch.started:%Y-%m-%d %H:%M}: one that arrived since is for the next"
+        )
     return batch, items
 
 
@@ -269,7 +300,9 @@ def done(argv: list[str]) -> None:
                 remove(data, [source])
     for name in kept:
         print(f"{INBOX}/{name} is not the file it was when the batch began, so it stays for the next one")
-    print(f"{len(items)} file{'' if len(items) == 1 else 's'} done, {sum(not i.became and not i.left for i in batch.items)} to go")
+    print(
+        f"{len(items)} file{'' if len(items) == 1 else 's'} done, {sum(not i.became and not i.left for i in batch.items)} to go"
+    )
 
 
 def left(argv: list[str]) -> None:

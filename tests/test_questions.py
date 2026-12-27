@@ -1,4 +1,5 @@
 """Questions in documents: choices, the parts of a problem and sets of problems."""
+
 import re
 import unittest
 
@@ -47,34 +48,52 @@ class Questions(unittest.TestCase):
         self.assertIn('<span class="rn">2</span><span class="rt">Problem</span>', toc)
 
     def test_parts_are_lettered_answered_apart_and_add_up(self):
-        body = self.render(ask("q", "Shared.\n\n" + ask("a", "One?\n", "part", ' marks="2"') + "\n" + ask("b", CHOICES, "part", ' marks="1.5"')))["BODY"]
+        body = self.render(
+            ask(
+                "q",
+                "Shared.\n\n"
+                + ask("a", "One?\n", "part", ' marks="2"')
+                + "\n"
+                + ask("b", CHOICES, "part", ' marks="1.5"'),
+            )
+        )["BODY"]
         self.assertEqual(re.findall(r'class="part-letter"[^>]*>(\w)', body), ["a", "b"])
         self.assertIn("3.5 marks", body)
         self.assertEqual(body.count('class="answer-place"'), 1)
 
     def test_a_set_says_which_problems_share_it(self):
-        body = self.render(ask("a") + '\n<set title="A graph">\n\nLook.\n\n' + ask("b") + "\n" + ask("c") + "\n</set>\n")["BODY"]
+        body = self.render(
+            ask("a") + '\n<set title="A graph">\n\nLook.\n\n' + ask("b") + "\n" + ask("c") + "\n</set>\n"
+        )["BODY"]
         self.assertIn("Problems 2–3", body)
         self.assertRegex(body, r"(?s)Problems 2–3.*A graph.*Look\..*id=\"p2\".*id=\"p3\"")
 
     def test_mistakes_are_reported_where_they_are(self):
         part = ask("a", "One?\n", "part")
         for text, line, said in (
-                (ask("q", CHOICES.replace("[x]", "[ ]")), 9, "one choice is the right one"),
-                (ask("q", CHOICES.replace("[ ] $n^2$", "[x] $n^2$")), 9, "one choice is the right one"),
-                (ask("q", "<choices>\n- [x] One\n</choices>\n"), 9, "2 to 26 choices"),
-                (ask("q", CHOICES.replace("[ ] $n+2$", "$n+2$")), 14, "a choice starts with '[x]'"),
-                (ask("q", CHOICES + "\n" + CHOICES), 17, "answered in one way"),
-                (CHOICES, 7, "<choices> goes in a <problem> or a <part>"),
-                (part, 7, "a <part> goes in a <problem>"),
-                (ask("q", part), 9, "two parts or more"),
-                (ask("q", part + "\n" + part), 15, "another part of this problem has the id 'a'"),
-                (ask("q", part + "\n" + part.replace('"a"', '"b"') + "\n" + CHOICES), 21, "a problem with parts is answered in them"),
-                ("<set>\n\nLook.\n\n" + ask("q") + "\n</set>\n", 7, "two problems or more"),
-                ("<set>\n\n" + ask("q") + "\nLook.\n\n" + ask("r") + "\n</set>\n", 21, "goes before the first of them")):
+            (ask("q", CHOICES.replace("[x]", "[ ]")), 9, "one choice is the right one"),
+            (ask("q", CHOICES.replace("[ ] $n^2$", "[x] $n^2$")), 9, "one choice is the right one"),
+            (ask("q", "<choices>\n- [x] One\n</choices>\n"), 9, "2 to 26 choices"),
+            (ask("q", CHOICES.replace("[ ] $n+2$", "$n+2$")), 14, "a choice starts with '[x]'"),
+            (ask("q", CHOICES + "\n" + CHOICES), 17, "answered in one way"),
+            (CHOICES, 7, "<choices> goes in a <problem> or a <part>"),
+            (part, 7, "a <part> goes in a <problem>"),
+            (ask("q", part), 9, "two parts or more"),
+            (ask("q", part + "\n" + part), 15, "another part of this problem has the id 'a'"),
+            (
+                ask("q", part + "\n" + part.replace('"a"', '"b"') + "\n" + CHOICES),
+                21,
+                "a problem with parts is answered in them",
+            ),
+            ("<set>\n\nLook.\n\n" + ask("q") + "\n</set>\n", 7, "two problems or more"),
+            ("<set>\n\n" + ask("q") + "\nLook.\n\n" + ask("r") + "\n</set>\n", 21, "goes before the first of them"),
+        ):
             with self.subTest(text=text), self.assertRaises(document.BuildError) as caught:
                 self.render(text)
-            self.assertTrue(any(p.startswith(f"{line}: ") and said in p for p in caught.exception.problems), (text, line, caught.exception.problems))
+            self.assertTrue(
+                any(p.startswith(f"{line}: ") and said in p for p in caught.exception.problems),
+                (text, line, caught.exception.problems),
+            )
 
     def test_an_agent_asked_about_a_problem_in_a_set_gets_what_it_shares(self):
         lines = ("<set>\n\nLook here.\n\n" + ask("a", "One?\n") + "\n" + ask("b", "Two?\n") + "\n</set>\n").split("\n")

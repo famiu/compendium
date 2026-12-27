@@ -8,6 +8,7 @@ A mark is found the way document.py records it: its text (src), the lines
 text come before it there (nth). The block edited with it (block) holds at,
 and for a mark standing alone after display maths or a diagram, that block too.
 """
+
 import hashlib
 import re
 
@@ -85,7 +86,7 @@ def remove(text: str, start: int, end: int) -> str:
     in_code = text.count("\n", 0, start) in code_lines(make_md(True).parse(text))
     comment = COMMENT.search(before) if in_code else None
     if comment and re.fullmatch(r"[ \t]*" + re.escape(CLOSER.get(comment[1], "")) + r"[ \t]*", after):
-        line = before[:comment.start()]
+        line = before[: comment.start()]
     elif not before.strip():
         line = before + after.lstrip(" \t")  # the indent stays
     else:
@@ -133,7 +134,7 @@ def save(text: str, mark: dict, new_block: str, resolve: bool) -> tuple[str, boo
     m = old_block[s:e]
     if new_block[:e] == old_block[:e]:  # nothing before it or in it changed
         pos = s
-    elif len(new_block) - len(old_block) + s >= 0 and new_block[len(new_block) - len(old_block) + s:] == old_block[s:]:
+    elif len(new_block) - len(old_block) + s >= 0 and new_block[len(new_block) - len(old_block) + s :] == old_block[s:]:
         pos = len(new_block) - len(old_block) + s  # it and everything after it are unchanged
     else:
         # Changed on both sides: the same mark if the block has as many marks with its text as before.

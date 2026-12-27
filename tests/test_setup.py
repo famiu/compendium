@@ -1,4 +1,5 @@
 """Setup, safe resumption and skill export in a scratch home folder."""
+
 import contextlib
 import io
 import os
@@ -30,8 +31,11 @@ class Setup(unittest.TestCase):
 
     def run_setup(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch("sys.stdin.isatty", return_value=False), \
-                mock.patch.object(setup, "input", side_effect=AssertionError("asked"), create=True):
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch("sys.stdin.isatty", return_value=False),
+            mock.patch.object(setup, "input", side_effect=AssertionError("asked"), create=True),
+        ):
             try:
                 setup.setup_main(list(args))
                 code = 0
@@ -84,16 +88,24 @@ class Setup(unittest.TestCase):
 
     def services(self, installed: dict[int, Path]):
         """Stand-ins for the machine's services, kept in installed."""
+
         def apply(exe, data, port):
             installed[port] = data
-        for name, stand_in in (("installed", lambda: dict(installed)), ("apply", apply), ("remove", installed.pop),
-                               ("unavailable", lambda: None)):
+
+        for name, stand_in in (
+            ("installed", lambda: dict(installed)),
+            ("apply", apply),
+            ("remove", installed.pop),
+            ("unavailable", lambda: None),
+        ):
             patch = mock.patch.object(service, name, stand_in)
             patch.start()
             self.addCleanup(patch.stop)
-        for patch in (mock.patch.object(setup.status, "status", lambda data, site: ("serving", config.address(site))),
-                      mock.patch.object(setup, "executable", return_value=Path("compendium")),
-                      mock.patch.object(setup.socket, "create_connection", side_effect=ConnectionRefusedError)):
+        for patch in (
+            mock.patch.object(setup.status, "status", lambda data, site: ("serving", config.address(site))),
+            mock.patch.object(setup, "executable", return_value=Path("compendium")),
+            mock.patch.object(setup.socket, "create_connection", side_effect=ConnectionRefusedError),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -146,7 +158,9 @@ class Services(unittest.TestCase):
             self.assertEqual(units.installed(), {})
             units.folder().mkdir(parents=True)
             for port, data in self.folders.items():
-                units.unit(port, "service").write_text(units.service_text(Path("/bin/compendium"), data, port), encoding="utf-8")
+                units.unit(port, "service").write_text(
+                    units.service_text(Path("/bin/compendium"), data, port), encoding="utf-8"
+                )
             self.assertEqual(units.installed(), self.folders)
 
     def test_launchd(self):
@@ -155,21 +169,24 @@ class Services(unittest.TestCase):
             for port, data in self.folders.items():
                 launchd.plist(port).write_bytes(launchd.content(Path("/bin/compendium"), data, port))
             self.assertEqual(launchd.installed(), self.folders)
-            self.assertEqual(plistlib.loads(launchd.plist(8642).read_bytes())["ProgramArguments"][0],
-                             str(Path("/bin/compendium")))
+            self.assertEqual(
+                plistlib.loads(launchd.plist(8642).read_bytes())["ProgramArguments"][0], str(Path("/bin/compendium"))
+            )
 
     @unittest.skipUnless(sys.platform == "win32", "reads the Windows registry")
     def test_windows(self):
         import subprocess
         import winreg
+
         with mock.patch.object(startup, "KEY", r"Software\compendium-test"):
             self.assertEqual(startup.installed(), {})
             self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, startup.KEY)
             folders = {8642: Path(r"C:\University"), 8650: Path(r"C:\My University")}
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, startup.KEY) as key:
                 for port, data in folders.items():
-                    winreg.SetValueEx(key, startup.name(port), 0, winreg.REG_SZ,
-                                      subprocess.list2cmdline(startup.command(data, port)))
+                    winreg.SetValueEx(
+                        key, startup.name(port), 0, winreg.REG_SZ, subprocess.list2cmdline(startup.command(data, port))
+                    )
             self.assertEqual(startup.installed(), folders)
 
 
@@ -185,6 +202,9 @@ class Export(unittest.TestCase):
         self.assertTrue(all(n.startswith("compendium/") for n in names))
         self.assertIn("compendium/references/document-format.md", names)
         self.assertFalse(any("__pycache__" in n for n in names))
-        expected = {f"compendium/{p.relative_to(SKILL).as_posix()}" for p in SKILL.rglob("*")
-                    if p.is_file() and "__pycache__" not in p.parts}
+        expected = {
+            f"compendium/{p.relative_to(SKILL).as_posix()}"
+            for p in SKILL.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts
+        }
         self.assertEqual(set(names), expected)

@@ -5,6 +5,7 @@ Usage: uv run python -m unittest tests.test_source
 Filing keeps every page and never overwrites; matching finds the pages that are already
 filed; showing works for PDFs, photos and Office files.
 """
+
 import contextlib
 import io
 import tempfile
@@ -28,8 +29,11 @@ def sheet(lines: int, seed: int = 0, size: tuple[int, int] = (1654, 2339)) -> Im
         y = 200 + line * 90
         for word in range(9):
             x = 150 + word * 150
-            draw.line([(x, y), (x + 30, y - 20 - (seed + word * 7 + line) % 25), (x + 60, y), (x + 90, y - 15)],
-                      fill=(25, 30, 90), width=5)
+            draw.line(
+                [(x, y), (x + 30, y - 20 - (seed + word * 7 + line) % 25), (x + 60, y), (x + 90, y - 15)],
+                fill=(25, 30, 90),
+                width=5,
+            )
     return im
 
 
@@ -77,7 +81,7 @@ class Photos(Case):
         im.save(self.photo)
 
     def page(self, *options: str) -> Image.Image:
-        photo, = source.photos([*options, str(self.photo)])
+        (photo,) = source.photos([*options, str(self.photo)])
         return source.picture(photo)
 
     def test_turning_is_clockwise(self):
@@ -124,6 +128,7 @@ class Photos(Case):
 
     def test_a_heic_photo(self):
         from pillow_heif import from_pillow
+
         from_pillow(sheet(5, size=(800, 1000))).save(self.dir / "h.heic")
         self.run_command("show", self.dir / "out", self.dir / "h.heic")
         self.assertEqual(Image.open(self.dir / "out/h.jpg").size, (800, 1000))
@@ -177,8 +182,13 @@ class Adding(Case):
         filed = self.write("filed.pdf", scan(sheet(8), sheet(5, 3)))
         later = self.write("later.pdf", scan(sheet(8), sheet(9, 3), sheet(6, 11), sheet(2)))
         said = self.run_command("add", filed, later)
-        for line in ("page 1: already on page 1", "page 2: in place of page 2", "page 3: added as page 3",
-                     "page 4: already on page 1", "3 pages"):
+        for line in (
+            "page 1: already on page 1",
+            "page 2: in place of page 2",
+            "page 3: added as page 3",
+            "page 4: already on page 1",
+            "3 pages",
+        ):
             self.assertIn(line, said)
         found = self.run_command("match", later, filed)
         self.assertEqual([found.count(x) for x in ("same as", "part of")], [3, 1])
@@ -209,13 +219,18 @@ class Adding(Case):
                 note = pdf.raw.FPDFPage_CreateAnnot(doc[0], pdf.raw.FPDF_ANNOT_TEXT)
                 pdf.raw.FPDFAnnot_SetRect(note, pdf.raw.FS_RECTF(20, 60 + n * 30, 40, 40 + n * 30))
                 data = (text + "\0").encode("utf-16-le")
-                pdf.raw.FPDFAnnot_SetStringValue(note, b"Contents", pdf.ctypes.cast(data, pdf.ctypes.POINTER(pdf.raw.FPDF_WCHAR)))
+                pdf.raw.FPDFAnnot_SetStringValue(
+                    note, b"Contents", pdf.ctypes.cast(data, pdf.ctypes.POINTER(pdf.raw.FPDF_WCHAR))
+                )
                 pdf.raw.FPDFPage_CloseAnnot(note)
             return self.write(name, pdf.saved(doc))
+
         filed, first = self.dir / "filed.pdf", commented("first.pdf", "n is even – café")
         self.run_command("file", filed, first)
         self.run_command("show", self.dir / "out", filed)
-        self.assertIn("[comment on the page: n is even – café]", (self.dir / "out/filed.txt").read_text(encoding="utf-8"))
+        self.assertIn(
+            "[comment on the page: n is even – café]", (self.dir / "out/filed.txt").read_text(encoding="utf-8")
+        )
         self.assertIn("same as", self.run_command("match", first, filed))
         self.assertIn("page 1: new", self.run_command("match", commented("b.pdf", "n is odd"), filed))
         self.assertIn("page 1: added as page 2", self.run_command("add", filed, self.dir / "b.pdf"))
@@ -234,8 +249,10 @@ class Adding(Case):
         photo = self.dir / "more.jpg"
         sheet(4, 9).save(photo, quality=92)
         self.assertIn("added as page 2", self.run_command("add", filed, photo))
-        self.assertIn("page 3: added as page 3",
-                      self.run_command("add", filed, self.write("b.pdf", scan(sheet(1), sheet(1), sheet(7, 20))), "--pages", "3"))
+        self.assertIn(
+            "page 3: added as page 3",
+            self.run_command("add", filed, self.write("b.pdf", scan(sheet(1), sheet(1), sheet(7, 20))), "--pages", "3"),
+        )
         self.assertIn("added to a PDF only", self.refused("add", photo, filed))
 
 
@@ -281,7 +298,9 @@ class Showing(Case):
         sheet(2).save(self.dir / "a.jpg", exif=exif)
         sheet(2).save(self.dir / "b.jpg")
         sheet(2).save(self.dir / "c.heic", exif=exif)
-        said = self.run_command("show", self.dir / "out", self.dir / "a.jpg", self.dir / "b.jpg", self.dir / "c.heic").splitlines()
+        said = self.run_command(
+            "show", self.dir / "out", self.dir / "a.jpg", self.dir / "b.jpg", self.dir / "c.heic"
+        ).splitlines()
         self.assertEqual([line.endswith("(taken 2030-03-05 10:20)") for line in said[:-1]], [True, False, True])
         self.assertIn("not read yet", said[-1])
 
@@ -310,8 +329,13 @@ class Showing(Case):
         with mock.patch.object(office, "libreoffice", return_value=None):
             said = self.run_command("show", self.dir / "out", self.deck())
         text = (self.dir / "out/deck.txt").read_text(encoding="utf-8")
-        for part in ("## Slide 1: Heat engines", "- Efficiency is work out over heat in", "*Picture: ",
-                     "Not shown: 1 drawn shapes", "Speaker notes: Ask about friction"):
+        for part in (
+            "## Slide 1: Heat engines",
+            "- Efficiency is work out over heat in",
+            "*Picture: ",
+            "Not shown: 1 drawn shapes",
+            "Speaker notes: Ask about friction",
+        ):
             self.assertIn(part, text)
         self.assertEqual(len(list((self.dir / "out").glob("*.png"))), 1)
         self.assertIn("without LibreOffice", said)

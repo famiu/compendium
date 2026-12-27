@@ -1,5 +1,6 @@
 """Finding your coursework: the student says which folder of theirs to look in, and the agent copies the coursework it finds into
 their courses, in a job of its own. It is a page under the Inbox and a step of setup."""
+
 from __future__ import annotations
 
 from compendium.library import give

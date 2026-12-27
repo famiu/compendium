@@ -1,6 +1,7 @@
 """The Library on Windows: a program for each compendium folder, which the user's Run key
 starts when they log in, with no window, and which runs until they log out.
 """
+
 import os
 import re
 import signal
@@ -41,6 +42,7 @@ def command(data: Path, port: int) -> list[str]:
 def installed() -> dict[int, Path]:
     """The compendium folder each installed service serves, by port."""
     import winreg
+
     out = {}
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY) as key:
@@ -58,6 +60,7 @@ def running(data: Path, port: int) -> int | None:
     """The process id of the Library serving data on port, or None."""
     from compendium.library import status
     from compendium.library.addresses import folder_key
+
     i = status.info({"port": port})
     return i["pid"] if isinstance(i, dict) and i["folder"] == folder_key(data) else None
 
@@ -90,17 +93,25 @@ def apply(exe: Path, data: Path, port: int) -> None:
     import winreg
 
     from compendium.library.service import Failed
+
     stop(port)
     args = command(data, port)
     value = subprocess.list2cmdline(args)
     if len(value) > LONGEST:
-        raise Failed(f"the command that starts it is {len(value)} characters long, and Windows runs at most {LONGEST} "
-                     f"at login: move the compendium folder to a shorter path ({value})")
+        raise Failed(
+            f"the command that starts it is {len(value)} characters long, and Windows runs at most {LONGEST} "
+            f"at login: move the compendium folder to a shorter path ({value})"
+        )
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, KEY) as key:
         winreg.SetValueEx(key, name(port), 0, winreg.REG_SZ, value)
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
-             "cwd": Path.home(), "close_fds": True}
+    quiet = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "cwd": Path.home(),
+        "close_fds": True,
+    }
     try:  # outside the job of an agent's shell, which ends all it started
         subprocess.Popen(args, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **quiet)
     except OSError:
@@ -109,6 +120,7 @@ def apply(exe: Path, data: Path, port: int) -> None:
 
 def remove(port: int) -> None:
     import winreg
+
     stop(port)
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY, 0, winreg.KEY_SET_VALUE) as key:
         winreg.DeleteValue(key, name(port))

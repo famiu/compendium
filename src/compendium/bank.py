@@ -32,6 +32,7 @@ Rebuilding the page in place after the bank changes keeps the progress of every
 question whose `id` is unchanged; a question whose answer changed starts fresh.
 A page at another path starts with no progress.
 """
+
 import base64
 import html
 import json
@@ -82,7 +83,9 @@ SOURCE_REF = re.compile(
 # Spans the app treats specially, removed before looking for emphasis it does not render.
 FENCED_CODE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE = re.compile(r"`[^`\n]+`")
-MATH_OR_ESCAPE = re.compile(r"\\\$|\\\(.+?\\\)|\$\$.+?\$\$|(?<![A-Za-z0-9\\$])\$(?![\s$])(?:\\.|[^$\\\n])+?(?<![\s\\])\$(?![A-Za-z0-9$])")
+MATH_OR_ESCAPE = re.compile(
+    r"\\\$|\\\(.+?\\\)|\$\$.+?\$\$|(?<![A-Za-z0-9\\$])\$(?![\s$])(?:\\.|[^$\\\n])+?(?<![\s\\])\$(?![A-Za-z0-9$])"
+)
 BOLD = re.compile(r"(?<![A-Za-z0-9*])\*\*(?![\s*])(.+?)(?<![\s*])\*\*(?![A-Za-z0-9*])")
 
 # Emphasis the app does not render: a delimiter with no space just inside either end and no word
@@ -97,9 +100,18 @@ class CoreLoader(yaml.SafeLoader):
     """PyYAML loader for YAML 1.2 with the core schema."""
 
     yaml_implicit_resolvers: dict = {}
-    yaml_constructors = {tag: yaml.SafeLoader.yaml_constructors[tag] for tag in [
-        "tag:yaml.org,2002:null", "tag:yaml.org,2002:bool", "tag:yaml.org,2002:float",
-        "tag:yaml.org,2002:str", "tag:yaml.org,2002:seq", "tag:yaml.org,2002:map", None]}
+    yaml_constructors = {
+        tag: yaml.SafeLoader.yaml_constructors[tag]
+        for tag in [
+            "tag:yaml.org,2002:null",
+            "tag:yaml.org,2002:bool",
+            "tag:yaml.org,2002:float",
+            "tag:yaml.org,2002:str",
+            "tag:yaml.org,2002:seq",
+            "tag:yaml.org,2002:map",
+            None,
+        ]
+    }
 
     def construct_mapping(self, node, deep=False):
         seen = set()
@@ -110,8 +122,7 @@ class CoreLoader(yaml.SafeLoader):
             except TypeError:
                 continue
             if duplicate:
-                raise yaml.constructor.ConstructorError(
-                    None, None, f"duplicate key {key!r}", key_node.start_mark)
+                raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
             seen.add(key)
         return super().construct_mapping(node, deep)
 
@@ -128,13 +139,15 @@ CoreLoader.add_constructor("tag:yaml.org,2002:int", CoreLoader.construct_core_in
 for tag, pattern, first in [
     ("bool", r"true|True|TRUE|false|False|FALSE", "tTfF"),
     ("int", r"[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+", "-+0123456789"),
-    ("float", r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?"
-              r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)", "-+0123456789."),
+    (
+        "float",
+        r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?"
+        r"|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)",
+        "-+0123456789.",
+    ),
     ("null", r"~|null|Null|NULL|", ["~", "n", "N", ""]),
 ]:
     CoreLoader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(f"^(?:{pattern})$"), list(first))
-
-
 
 
 def js_str(v) -> str:
@@ -174,16 +187,20 @@ def emphasis_problems(where, fields) -> list[str]:
     problems = []
     for field, value in fields:
         if value is not None and (m := unrendered_emphasis(value)):
-            problems.append(f"{where}: {field} uses {m.group(0)!r}, which the app shows literally; "
-                            "use **bold** for emphasis or plain text")
+            problems.append(
+                f"{where}: {field} uses {m.group(0)!r}, which the app shows literally; "
+                "use **bold** for emphasis or plain text"
+            )
     return problems
 
 
 def check_bank(bank) -> list[str]:
     """The problems of a bank as CoreLoader reads it."""
     validator = jsonschema.Draft7Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
-    problems = [f"{'/'.join(map(str, err.absolute_path)) or '(top)'}: {err.message}"
-                for err in sorted(validator.iter_errors(bank), key=lambda e: list(map(str, e.absolute_path)))]
+    problems = [
+        f"{'/'.join(map(str, err.absolute_path)) or '(top)'}: {err.message}"
+        for err in sorted(validator.iter_errors(bank), key=lambda e: list(map(str, e.absolute_path)))
+    ]
     if problems:
         return problems
     ids: dict[str, str] = {}
@@ -192,11 +209,15 @@ def check_bank(bank) -> list[str]:
             problems += emphasis_problems(f"sections[{s}].questions[{e}]", [("context", entry.get("context"))])
     for where, q, in_set in questions(bank):
         if not in_set and (m := OUTSIDE_REF.search(js_str(q["question"]))):
-            problems.append(f"{where}: question refers to material outside itself ({m.group(0)!r}); "
-                            "put questions that share code or data in a set with `context`")
+            problems.append(
+                f"{where}: question refers to material outside itself ({m.group(0)!r}); "
+                "put questions that share code or data in a set with `context`"
+            )
         if m := SOURCE_REF.search(js_str(q["question"])):
-            problems.append(f"{where}: question points to the course material ({m.group(0)!r}); "
-                            "state the code, convention or claim it depends on, and put the origin in `source`")
+            problems.append(
+                f"{where}: question points to the course material ({m.group(0)!r}); "
+                "state the code, convention or claim it depends on, and put the origin in `source`"
+            )
         fields = [("question", q["question"]), ("answer", q["answer"]), ("why", q.get("why"))]
         for key in ("options", "wrong"):
             for o in q.get(key) or []:
@@ -269,8 +290,13 @@ def read_template() -> str:
         path = ASSETS / m[1]
         text = path.read_text(encoding="utf-8").rstrip()
         if path.suffix == ".css":
-            text = re.sub(r'url\("([^"]+\.woff2)"\)', lambda u: "url(data:font/woff2;base64,"
-                          + base64.b64encode((path.parent / u[1]).read_bytes()).decode() + ")", text)
+            text = re.sub(
+                r'url\("([^"]+\.woff2)"\)',
+                lambda u: (
+                    "url(data:font/woff2;base64," + base64.b64encode((path.parent / u[1]).read_bytes()).decode() + ")"
+                ),
+                text,
+            )
         elif path.parent != ASSETS / "shared":
             for name in re.findall(r"^(?:async )?(?:function\*?|const|let|class) +([\w$]+)", text, re.MULTILINE):
                 if name in names:
@@ -282,8 +308,10 @@ def read_template() -> str:
 
     template = re.sub(r"\{\{file ([^}]+)\}\}", include, SHELL.read_text(encoding="utf-8"))
     if sorted(PLACEHOLDER.findall(template)) != ["bank-data", "bank-fonts", "bank-html", "nav", "title"]:
-        sys.exit(f"{SHELL}: expected {{{{title}}}}, {{{{nav}}}}, {{{{bank-data}}}}, {{{{bank-html}}}} "
-                 "and {{{{bank-fonts}}}} once each")
+        sys.exit(
+            f"{SHELL}: expected {{{{title}}}}, {{{{nav}}}}, {{{{bank-data}}}}, {{{{bank-html}}}} "
+            "and {{{{bank-fonts}}}} once each"
+        )
     core = re.search(r'<script id="code-core">(.*?)</script>', template, re.DOTALL)[1]
     error = engine().eval(f"try {{ new Function({json.dumps(core)}); null }} catch (e) {{ String(e) }}")
     if error:
@@ -332,8 +360,13 @@ def page(path: Path, nav: str = "") -> tuple[str | None, list[str]]:
     if problems:
         return None, problems
     title = str(bank.get("title") or "").strip() or "Untitled question bank"
-    values = {"title": html.escape(title), "nav": nav, "bank-data": data, "bank-html": json_for_script_tag(rendered),
-              "bank-fonts": fonts_css("\n".join(rendered.values()), PAGE_FONTS)}
+    values = {
+        "title": html.escape(title),
+        "nav": nav,
+        "bank-data": data,
+        "bank-html": json_for_script_tag(rendered),
+        "bank-fonts": fonts_css("\n".join(rendered.values()), PAGE_FONTS),
+    }
     return PLACEHOLDER.sub(lambda m: values[m.group(1)], read_template()), []
 
 

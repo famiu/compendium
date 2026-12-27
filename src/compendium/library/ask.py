@@ -1,4 +1,5 @@
 """Ask: conversations that go on with the page closed, and answers as the reader shows them."""
+
 import datetime
 import errno
 import html
@@ -84,7 +85,11 @@ RESET = 30  # seconds after a limit resets until a conversation continues
 # course's notes, find coursework in a folder, and set up or update the degree. Each with its name; that of a course's notes is the course's.
 JOBS = {"inbox": "Inbox", "notes": "", "coursework": "Your coursework", "degree": "Degree and grades"}
 ASIDES = ("answer", *JOBS)  # what is asked outside the panel: to check an answer, and the jobs
-COPIES = ("Class Notes/Originals", "Materials/Originals", "Work")  # the folders of a course that coursework is copied to
+COPIES = (
+    "Class Notes/Originals",
+    "Materials/Originals",
+    "Work",
+)  # the folders of a course that coursework is copied to
 REMARK = 200  # characters: what is longer is an answer
 FIXES = 3  # how many times the agent is asked to fix what it made, before the student is told
 FIX = """Compendium cannot show what you made for the student, for the problems below. Fix them."""
@@ -110,7 +115,7 @@ def marking(reply: str, total: float) -> tuple[float, str]:
     if len(found) != 2:
         raise ValueError
     score, feedback = float(found[0]), found[1].strip()
-    if score > total or score % .5 or not feedback:
+    if score > total or score % 0.5 or not feedback:
         raise ValueError
     return int(score) if score.is_integer() else score, feedback
 
@@ -120,11 +125,14 @@ def answered(questions: list[dict], given: list) -> tuple[list[dict], list[dict]
     checked = []
     for q, a in zip(questions, given, strict=True):
         picked, typed = a["picked"], a["typed"].strip()
-        if not all(type(i) is int and 0 <= i < len(q["options"]) for i in picked) or len(picked) > 1 and not q["several"]:
+        if (
+            not all(type(i) is int and 0 <= i < len(q["options"]) for i in picked)
+            or len(picked) > 1
+            and not q["several"]
+        ):
             raise ValueError
         checked.append({"picked": picked, "typed": typed})
-    return checked, [{"question": q["question"], "answer": agents.in_words(q, a)}
-                     for q, a in zip(questions, checked)]
+    return checked, [{"question": q["question"], "answer": agents.in_words(q, a)} for q, a in zip(questions, checked)]
 
 
 def paired(answers: list[dict]) -> str:
@@ -132,8 +140,10 @@ def paired(answers: list[dict]) -> str:
 
 
 # Only frames built by document.render_body may run scripts, in their own sandbox.
-FRAME = re.compile(r'<iframe class="activity-frame" title="[^"]*" sandbox="allow-scripts" '
-                   r'loading="lazy"(?: style="[^"]*")? srcdoc="[^"]*"></iframe>')
+FRAME = re.compile(
+    r'<iframe class="activity-frame" title="[^"]*" sandbox="allow-scripts" '
+    r'loading="lazy"(?: style="[^"]*")? srcdoc="[^"]*"></iframe>'
+)
 LOCAL_ID = re.compile(r"""(\s(?:id|aria-labelledby)\s*=\s*["']?|\s(?:xlink:)?href\s*=\s*["']?#|url\(#)""", re.I)
 
 
@@ -142,7 +152,11 @@ def linked(data: Path, target: SplitResult) -> Path | None:
     drive = len(target.scheme) == 1  # of a Windows path
     if target.scheme not in ("", "file") and not drive or target.netloc not in ("", "localhost") or not target.path:
         return None
-    path = url2pathname(target.path) if target.scheme == "file" else unquote(f"{target.scheme}:{target.path}" if drive else target.path)
+    path = (
+        url2pathname(target.path)
+        if target.scheme == "file"
+        else unquote(f"{target.scheme}:{target.path}" if drive else target.path)
+    )
     try:
         file = Path(path).expanduser()
     except RuntimeError:  # no such user
@@ -174,7 +188,11 @@ def links(data: Path, body: str) -> str:
         if not file.exists():
             return f'title="{html.escape(file.name)} is not there any more"'
         addresses = addresses or Addresses(data)
-        rel = file.relative_to(data).as_posix() if file.is_relative_to(data) and inside(data, file) and file.is_file() else ""
+        rel = (
+            file.relative_to(data).as_posix()
+            if file.is_relative_to(data) and inside(data, file) and file.is_file()
+            else ""
+        )
         if not rel or not (href := addresses.checked(rel)):
             return f'role="button" tabindex="0" data-link="{m[1]}" data-folder="{html.escape(folder_of(data, file)[1])}" title="Show in folder"'
         if target.fragment:
@@ -188,6 +206,7 @@ def links(data: Path, body: str) -> str:
         if m[1] == "a":
             out = re.sub(r'\bhref="([^"]*)"', file_link, out)
         return out
+
     return diagrams.TAG.sub(tag, body)
 
 
@@ -197,12 +216,26 @@ def chats(data: Path, source: str) -> str:
     try:
         for item in yaml.safe_load(source):
             path = Path(str(item.get("course") or ""))
-            known = path.name and not path.anchor and ".." not in path.parts and inside(data, data / path) and (data / path).is_dir()
-            out.append({"path": path.as_posix() if known else "", "course": re.sub(r" \[[^\]]*\]$", "", path.name),
-                        "title": str(item["title"]).strip(), "prompt": str(item["prompt"]).strip()})
+            known = (
+                path.name
+                and not path.anchor
+                and ".." not in path.parts
+                and inside(data, data / path)
+                and (data / path).is_dir()
+            )
+            out.append(
+                {
+                    "path": path.as_posix() if known else "",
+                    "course": re.sub(r" \[[^\]]*\]$", "", path.name),
+                    "title": str(item["title"]).strip(),
+                    "prompt": str(item["prompt"]).strip(),
+                }
+            )
     except (yaml.YAMLError, TypeError, AttributeError, KeyError):
         return ""
-    return f'<div class="ask-chats" data-chats="{html.escape(json.dumps(out, ensure_ascii=False))}"></div>' if out else ""
+    return (
+        f'<div class="ask-chats" data-chats="{html.escape(json.dumps(out, ensure_ascii=False))}"></div>' if out else ""
+    )
 
 
 # The start of a tag at the end of what is written so far.
@@ -217,13 +250,18 @@ def render(renderer, answer: str, writing: bool = False) -> str:
         if writing:
             text = TAG_BEGUN.sub("", text)
             document.make_md(False, answer=True).parse(text, env := {})
-            text = "\n".join(text.split("\n")[:env.get("unfinished")])
+            text = "\n".join(text.split("\n")[: env.get("unfinished")])
         drawn, activities, offers = {}, [], []
         for t in document.make_md(False, answer=True).parse(text):
             # Markdown accepts an unclosed fence. Wait for its last line before drawing.
-            if (t.type == "fence" and t.map[1] - t.map[0] < len(t.content.splitlines()) + 2 or
-                    t.type == "inline" and t.content.startswith("$$") and "$$" not in t.content[2:]):
-                text = "\n".join(text.split("\n")[:t.map[0]])
+            if (
+                t.type == "fence"
+                and t.map[1] - t.map[0] < len(t.content.splitlines()) + 2
+                or t.type == "inline"
+                and t.content.startswith("$$")
+                and "$$" not in t.content[2:]
+            ):
+                text = "\n".join(text.split("\n")[: t.map[0]])
                 break
             if document.fence_name(t) == "chats" and not t.level and (offer := chats(renderer.data, t.content)):
                 offers.append((t.map, offer))
@@ -245,7 +283,9 @@ def render(renderer, answer: str, writing: bool = False) -> str:
             for t in activities:
                 if not document.fence_title(t) or not t.content.strip() or document.script_problems(t.content):
                     return f"<pre>{html.escape(text)}</pre>"
-            body, _ = document.render_body("\n".join(lines), False, None, answer=True, figures=lambda k, code: drawn[k, code])
+            body, _ = document.render_body(
+                "\n".join(lines), False, None, answer=True, figures=lambda k, code: drawn[k, code]
+            )
         if not diagrams.active_markup(FRAME.sub("", body)):
             body = links(renderer.data, body)
             for i, (_, offer) in enumerate(offers):
@@ -261,8 +301,13 @@ def made(data: Path) -> dict[str, int]:
     out = {}
     for f in data.glob("Terms/*/*/**/*"):
         place = f.relative_to(data).parts[3]
-        if f.suffix in (".md", ".yaml") and place not in ("Class Notes", "Materials", "Work") and inside(data, f) and f.is_file() \
-                and (place == "Practice" or PRACTICE_FORM.search(f.read_text(encoding="utf-8", errors="replace"))):
+        if (
+            f.suffix in (".md", ".yaml")
+            and place not in ("Class Notes", "Materials", "Work")
+            and inside(data, f)
+            and f.is_file()
+            and (place == "Practice" or PRACTICE_FORM.search(f.read_text(encoding="utf-8", errors="replace")))
+        ):
             out[f.relative_to(data).as_posix()] = f.stat().st_mtime_ns
     return out
 
@@ -300,10 +345,14 @@ def folders(text: str) -> tuple[Path, ...]:
         words, i = list(re.finditer(r"\S+", line)), 0
         while i < len(words):
             for n in range(min(len(words), i + 20), i, -1):  # a name may have spaces
-                said = line[words[i].start():words[n - 1].end()]
-                found = next((p for name in (said, said.strip("\"'`()[]<>.,;:!?")) if name and (p := folder(home, name))), None)
+                said = line[words[i].start() : words[n - 1].end()]
+                found = next(
+                    (p for name in (said, said.strip("\"'`()[]<>.,;:!?")) if name and (p := folder(home, name))), None
+                )
                 if found:
-                    out |= {p: None for p in (found, found.resolve()) if not home.resolve().is_relative_to(found.resolve())}
+                    out |= {
+                        p: None for p in (found, found.resolve()) if not home.resolve().is_relative_to(found.resolve())
+                    }
                     i = n - 1
                     break
             i += 1
@@ -429,20 +478,36 @@ class Conversation:
         first = asked[0]
         last = self.last_ask
         end = next(e for e in reversed(self.events) if "resume" not in e)
-        return {"id": self.path.stem, "title": self.title or " ".join(first["ask"].split())[:80],
-                "from": first.get("from"), "aside": first.get("aside", ""),
-                "listed": not all(e.get("aside") for e in asked), "done": end.get("end") == "done",
-                "at": last["at"], "agent": first["agent"], "model": last.get("model", ""),
-                "effort": last.get("effort", ""), "state": self.state, "asks": agents.AGENTS[first["agent"]][0] if self.asks else "", "resume": self.resume,
-                "asked": 1 + max(n for n, e in enumerate(self.events) if "ask" in e or "resume" in e),
-                "error": end.get("error", ""), "job": self.report() if self.job else None}
+        return {
+            "id": self.path.stem,
+            "title": self.title or " ".join(first["ask"].split())[:80],
+            "from": first.get("from"),
+            "aside": first.get("aside", ""),
+            "listed": not all(e.get("aside") for e in asked),
+            "done": end.get("end") == "done",
+            "at": last["at"],
+            "agent": first["agent"],
+            "model": last.get("model", ""),
+            "effort": last.get("effort", ""),
+            "state": self.state,
+            "asks": agents.AGENTS[first["agent"]][0] if self.asks else "",
+            "resume": self.resume,
+            "asked": 1 + max(n for n, e in enumerate(self.events) if "ask" in e or "resume" in e),
+            "error": end.get("error", ""),
+            "job": self.report() if self.job else None,
+        }
 
     def report(self) -> dict:
         """What the pages show of a job: its name, when it began and ended, and while it is under way what it does and asks for."""
         over = self.state == "idle"
         said = [] if over else remarks(self.events)
-        return {"name": JOBS[self.job] or self.title, "began": self.began, "ended": self.events[-1]["at"] if over else 0,
-                "doing": said[-1][1].rstrip(".:") if said else "", "asks": self.asks}
+        return {
+            "name": JOBS[self.job] or self.title,
+            "began": self.began,
+            "ended": self.events[-1]["at"] if over else 0,
+            "doing": said[-1][1].rstrip(".:") if said else "",
+            "asks": self.asks,
+        }
 
 
 def history(events: list[dict]) -> str:
@@ -471,12 +536,16 @@ def remarks(events: list[dict]) -> list[tuple[float, str]]:
             said.append((at, text + event["text"]))
             new = False
     # An answer is long, and a sentence may still be on its way.
-    return [(at, re.sub(r"\[([^\]]+)\]\([^)]*\)|`|\*\*", r"\1", text.strip())) for at, text in said if len(text) < REMARK and text.strip().endswith((".", "!", "?", "…", ":"))]
+    return [
+        (at, re.sub(r"\[([^\]]+)\]\([^)]*\)|`|\*\*", r"\1", text.strip()))
+        for at, text in said
+        if len(text) < REMARK and text.strip().endswith((".", "!", "?", "…", ":"))
+    ]
 
 
 def first(events: list[dict]) -> list[dict]:
     """The events of the first question and its answer, which may have paused for a limit."""
-    return events[:next((n for n, e in enumerate(events) if n and "ask" in e and not e.get("resumed")), len(events))]
+    return events[: next((n for n, e in enumerate(events) if n and "ask" in e and not e.get("resumed")), len(events))]
 
 
 def closing(events: list[dict]) -> str:
@@ -497,6 +566,7 @@ WORKING = {"error": "Wait for the answer or stop it first."}
 @dataclass
 class Sent:
     """A question the page sends."""
+
     text: str
     agent: str
     model: str
@@ -525,8 +595,14 @@ class Conversations:
                     if chat.events:
                         self.chats[path.stem] = chat
                         if chat.interrupted:
-                            chat.add({"error": "Compendium closed before the job finished." if chat.job else
-                                      "Compendium was interrupted. Send another message to continue."} | self.wrote(chat))
+                            chat.add(
+                                {
+                                    "error": "Compendium closed before the job finished."
+                                    if chat.job
+                                    else "Compendium was interrupted. Send another message to continue."
+                                }
+                                | self.wrote(chat)
+                            )
                 except (OSError, ValueError):
                     continue
 
@@ -580,7 +656,9 @@ class Conversations:
             if action == "answer":
                 return self.reply(chat, req, about, renderer)
             if action == "allow":
-                if not chat.turn or not chat.turn.reply("allow", req["id"], req["answer"], {"allowed": req["id"], "answer": req["answer"]}):
+                if not chat.turn or not chat.turn.reply(
+                    "allow", req["id"], req["answer"], {"allowed": req["id"], "answer": req["answer"]}
+                ):
                     return 409, ANSWERED
                 return 200, {}
             if action == "stop" and chat.turn:
@@ -617,15 +695,25 @@ class Conversations:
             raise ValueError
         about = self.about(req)
         start = {k: req[k] for k in ("title", "from", "aside") if req.get(k)}
-        if not isinstance(start.get("title", ""), str) or start.get("aside", "inbox") not in ASIDES or "from" in start and \
-                not all(isinstance(start["from"][k], str) for k in ("c", "item")):
+        if (
+            not isinstance(start.get("title", ""), str)
+            or start.get("aside", "inbox") not in ASIDES
+            or "from" in start
+            and not all(isinstance(start["from"][k], str) for k in ("c", "item"))
+        ):
             raise ValueError
         if start.get("aside") == "notes" and not about:
             raise ValueError
         if "attempt" in req:
             attempt, total = req["attempt"], req["marks"]
-            if req.get("c") or start.get("aside") != "answer" or not isinstance(attempt, str) or not attempt or \
-                    type(total) not in (float, int) or not 0 < total < math.inf:
+            if (
+                req.get("c")
+                or start.get("aside") != "answer"
+                or not isinstance(attempt, str)
+                or not attempt
+                or type(total) not in (float, int)
+                or not 0 < total < math.inf
+            ):
                 raise ValueError
             start.update(attempt=attempt, marks=total)
         edit = req.get("edit")
@@ -646,10 +734,23 @@ class Conversations:
             chat = next((c for c in self.chats.values() if c.events[0].get("attempt") == start["attempt"]), None)
         else:
             asked = {"ask": sent.text, "about": sent.about} | start
-            chat = next((c for c in before if asked.items() <= c.events[0].items() and (c.queued or start["aside"] != "inbox")), None)
+            chat = next(
+                (c for c in before if asked.items() <= c.events[0].items() and (c.queued or start["aside"] != "inbox")),
+                None,
+            )
         if not chat:
             chat = self.new()
-            chat.add({"ask": sent.text, "agent": sent.agent, "model": sent.model, "effort": sent.effort, "about": sent.about, "queued": True} | start)
+            chat.add(
+                {
+                    "ask": sent.text,
+                    "agent": sent.agent,
+                    "model": sent.model,
+                    "effort": sent.effort,
+                    "about": sent.about,
+                    "queued": True,
+                }
+                | start
+            )
             self.chats[chat.path.stem] = chat
             self.advance(renderer)
             self.news.notify_all()
@@ -691,17 +792,38 @@ class Conversations:
             chat.turn.reply("asked", req["id"], given, {"answered": req["id"], "answers": answers, "about": about})
         else:
             last = chat.last_ask
-            self.begin(chat, renderer, paired(answers), last["agent"], last["model"], last["effort"], about, {"answers": answers}, chat.session)
+            self.begin(
+                chat,
+                renderer,
+                paired(answers),
+                last["agent"],
+                last["model"],
+                last["effort"],
+                about,
+                {"answers": answers},
+                chat.session,
+            )
         return 200, {}
 
     def about(self, req: dict) -> list[dict]:
         """The files and selections a request is about, checked."""
-        about = [{"path": item["path"], "selection": item.get("selection", "")} | {k: item[k] for k in ("mark", "heading", "problem") if k in item} for item in req.get("about", [])]
+        about = [
+            {"path": item["path"], "selection": item.get("selection", "")}
+            | {k: item[k] for k in ("mark", "heading", "problem") if k in item}
+            for item in req.get("about", [])
+        ]
         for item in about:
             path, problem = Path(item["path"]), item.get("problem", {"number": 0, "id": ""})
-            if not isinstance(item["selection"], str) or not isinstance(item.get("heading", ""), str) or type(item.get("mark", 0)) is not int or \
-                    type(problem["number"]) is not int or not isinstance(problem["id"], str) or path.anchor or ".." in path.parts or \
-                    not inside(self.data, self.data / path):
+            if (
+                not isinstance(item["selection"], str)
+                or not isinstance(item.get("heading", ""), str)
+                or type(item.get("mark", 0)) is not int
+                or type(problem["number"]) is not int
+                or not isinstance(problem["id"], str)
+                or path.anchor
+                or ".." in path.parts
+                or not inside(self.data, self.data / path)
+            ):
                 raise ValueError
         return about
 
@@ -726,13 +848,19 @@ class Conversations:
         with self.news:
             answers = [text for c in reversed(self.chats.values()) for text in c.answers()]
         md = document.make_md(False, answer=True)
-        if not any(part.attrs.get("href") == link for text in answers for t in md.parse(text) for part in t.children or []):
+        if not any(
+            part.attrs.get("href") == link for text in answers for t in md.parse(text) for part in t.children or []
+        ):
             return 409, {"error": "This link is no longer in a conversation."}
         file = linked(self.data, urlsplit(link))
         if not file or not file.exists():
             return 409, {"error": "Compendium can no longer find this file."}
         folder, _ = folder_of(self.data, file)
-        return (200, {}) if service.show(folder) else (500, {"error": f"The folder could not be opened. It is at {folder}."})
+        return (
+            (200, {})
+            if service.show(folder)
+            else (500, {"error": f"The folder could not be opened. It is at {folder}."})
+        )
 
     def resume(self, renderer) -> None:
         """Continue the conversation that has waited longest for its limit to reset, one at a time so
@@ -743,9 +871,18 @@ class Conversations:
                 return
             chat = min(due, key=lambda c: c.resume)
             last, session = chat.last_ask, chat.session
-            self.begin(chat, renderer, "Continue", last["agent"], last["model"], last["effort"], [],
-                       {"resumed": True} | {k: last[k] for k in ("aside",) if k in last}, session,
-                       "" if session else history(list(chat.standing().values())))
+            self.begin(
+                chat,
+                renderer,
+                "Continue",
+                last["agent"],
+                last["model"],
+                last["effort"],
+                [],
+                {"resumed": True} | {k: last[k] for k in ("aside",) if k in last},
+                session,
+                "" if session else history(list(chat.standing().values())),
+            )
 
     def busy(self) -> bool:
         """Whether a conversation is being answered, or waits to begin or continue."""
@@ -754,24 +891,47 @@ class Conversations:
 
     def new(self) -> Conversation:
         self.folder.mkdir(parents=True, exist_ok=True)
-        (self.folder / ".gitignore").write_text("*\n", encoding="utf-8")  # private, in a compendium folder kept with git
+        (self.folder / ".gitignore").write_text(
+            "*\n", encoding="utf-8"
+        )  # private, in a compendium folder kept with git
         return Conversation(self.folder / f"{uuid.uuid4().hex}.jsonl")
 
-    def begin(self, chat: Conversation, renderer, text: str, agent: str, model: str, effort: str, about: list[dict],
-              start: dict, session: str | None = None, before: str = "") -> None:
+    def begin(
+        self,
+        chat: Conversation,
+        renderer,
+        text: str,
+        agent: str,
+        model: str,
+        effort: str,
+        about: list[dict],
+        start: dict,
+        session: str | None = None,
+        before: str = "",
+    ) -> None:
         """Ask the agent in a conversation, after what was said before when it has no session with it. A job that waited has its
         question already."""
         if not inside(self.data, self.scratch):
             raise OSError("The scratch folder is outside the compendium folder.")
         (self.scratch / chat.path.stem).mkdir(parents=True, exist_ok=True)
         (self.scratch / ".gitignore").write_text("*\n", encoding="utf-8")
+
         def place(item: dict) -> tuple:
             return item["path"], item["selection"], item.get("heading")
+
         asked = [] if session is None else [place(item) for e in chat.events for item in e.get("about", [])]
-        known = context.given(self.data, [item for item in about if place(item) not in asked],
-                              session is None, agent in agents.READ_AGENTS_MD, start.get("aside") == "answer")
-        chat.add({"started": True} if chat.events and chat.queued else
-                 {"ask": text, "agent": agent, "model": model, "effort": effort, "about": about} | start)
+        known = context.given(
+            self.data,
+            [item for item in about if place(item) not in asked],
+            session is None,
+            agent in agents.READ_AGENTS_MD,
+            start.get("aside") == "answer",
+        )
+        chat.add(
+            {"started": True}
+            if chat.events and chat.queued
+            else {"ask": text, "agent": agent, "model": model, "effort": effort, "about": about} | start
+        )
         self.chats[chat.path.stem] = chat
         chat.turn = self.ask(chat, known + before + question(text, about), agent, session, model, effort)
         self.turns += 1
@@ -781,7 +941,10 @@ class Conversations:
     def jobs(self, *states: str) -> list[Conversation]:
         """The jobs in one of the states, or all, in the order they were asked for."""
         with self.news:
-            return sorted((c for c in self.chats.values() if c.job and (not states or c.state in states)), key=lambda c: c.events[0]["at"])
+            return sorted(
+                (c for c in self.chats.values() if c.job and (not states or c.state in states)),
+                key=lambda c: c.events[0]["at"],
+            )
 
     def under_way(self) -> Conversation | None:
         """The job under way, one that is paused until a limit resets included."""
@@ -801,28 +964,56 @@ class Conversations:
                     self.delete(chat)
                     continue
                 try:
-                    self.begin(chat, renderer, asked["ask"], asked["agent"], asked["model"], asked["effort"], asked["about"], {"aside": asked["aside"]})
+                    self.begin(
+                        chat,
+                        renderer,
+                        asked["ask"],
+                        asked["agent"],
+                        asked["model"],
+                        asked["effort"],
+                        asked["about"],
+                        {"aside": asked["aside"]},
+                    )
                 except (OSError, ValueError) as e:
                     chat.turn = None
                     chat.add({"error": f"Compendium could not start the job: {e}"})
 
     def waiting(self, about: list[dict]) -> bool:
         """Whether the Inbox still holds something of what it was to be processed for."""
-        return any(inbox.waiting(path) if (path := self.data / item["path"]).is_dir() else path.exists() for item in about)
+        return any(
+            inbox.waiting(path) if (path := self.data / item["path"]).is_dir() else path.exists() for item in about
+        )
 
     def transcribing(self, course: str, last: bool = False) -> Conversation | None:
         """The job transcribing the notes of a course now, or with last, the last one that did."""
-        return next((c for c in reversed(self.jobs(*(() if last else ("running", "waiting")))) if c.job == "notes" and
-                     not c.queued and course in (a["path"] for a in c.events[0]["about"])), None)
+        return next(
+            (
+                c
+                for c in reversed(self.jobs(*(() if last else ("running", "waiting"))))
+                if c.job == "notes" and not c.queued and course in (a["path"] for a in c.events[0]["about"])
+            ),
+            None,
+        )
 
     def processing(self, last: bool = False) -> Conversation | None:
         """The job processing the Inbox now, or with last, the last one that did."""
-        return next((c for c in reversed(self.jobs(*(() if last else ("running", "waiting")))) if c.job == "inbox" and not c.queued), None)
+        return next(
+            (
+                c
+                for c in reversed(self.jobs(*(() if last else ("running", "waiting"))))
+                if c.job == "inbox" and not c.queued
+            ),
+            None,
+        )
 
     def ended(self, *kinds: str) -> list[Conversation]:
         """The conversations that began with one of these jobs, once that is over."""
         with self.news:
-            return [c for c in self.chats.values() if c.events[0].get("aside") in kinds and not (c.job and c.state != "idle")]
+            return [
+                c
+                for c in self.chats.values()
+                if c.events[0].get("aside") in kinds and not (c.job and c.state != "idle")
+            ]
 
     def began(self, started: float) -> Conversation | None:
         """The job in which the agent began a batch of the Inbox, once that is over."""
@@ -833,7 +1024,9 @@ class Conversations:
             chat.add(event)
             self.news.notify_all()
 
-    def ask(self, chat: Conversation, text: str, agent: str, session: str | None, model: str, effort: str) -> agents.Turn:
+    def ask(
+        self, chat: Conversation, text: str, agent: str, session: str | None, model: str, effort: str
+    ) -> agents.Turn:
         # Agents read only in the compendium folder, the pictures of pages they make included.
         scratch = (self.scratch / chat.path.stem).relative_to(self.data).as_posix()
         opening = next(e for e in chat.standing().values() if "ask" in e)
@@ -842,14 +1035,39 @@ class Conversations:
         subagents = agent == "claude" and kind in ("inbox", "notes")
         unnamed = "" if chat.title or opening.get("aside") else question(opening["ask"], opening["about"])[:2000]
         aside = chat.last_ask.get("aside")
-        extra = "".join(f"\n{part}" for part, on in ((NO_WEB, kind != "degree"), (PROGRESS, run), (FILED, kind == "inbox"), (NAMED, kind == "notes"),
-                                                          (COURSEWORK, kind == "coursework"), (DEGREE, kind == "degree"), (SUBAGENTS, subagents), (QUESTIONS, not aside)) if on)
+        extra = "".join(
+            f"\n{part}"
+            for part, on in (
+                (NO_WEB, kind != "degree"),
+                (PROGRESS, run),
+                (FILED, kind == "inbox"),
+                (NAMED, kind == "notes"),
+                (COURSEWORK, kind == "coursework"),
+                (DEGREE, kind == "degree"),
+                (SUBAGENTS, subagents),
+                (QUESTIONS, not aside),
+            )
+            if on
+        )
         if "attempt" in opening and aside == "answer":
             extra += "\n" + MARKING.format(total=opening["marks"])
-        return agents.Turn(agent, self.data, text, session, f"The compendium folder is your working directory, {self.data}\n"
-                           f"Your scratch directory is {scratch}, emptied after each reply.\n{INSTRUCTIONS}\n{dates.told(self.data)}{extra}", None, model, effort, subagents, unnamed,
-                           attended=aside != "answer", questions=not aside, web=kind == "degree",
-                           reads=folders("\n".join(e["ask"] for e in chat.events if "ask" in e)) if kind == "coursework" else ())
+        return agents.Turn(
+            agent,
+            self.data,
+            text,
+            session,
+            f"The compendium folder is your working directory, {self.data}\n"
+            f"Your scratch directory is {scratch}, emptied after each reply.\n{INSTRUCTIONS}\n{dates.told(self.data)}{extra}",
+            None,
+            model,
+            effort,
+            subagents,
+            unnamed,
+            attended=aside != "answer",
+            questions=not aside,
+            web=kind == "degree",
+            reads=folders("\n".join(e["ask"] for e in chat.events if "ask" in e)) if kind == "coursework" else (),
+        )
 
     def answer(self, chat: Conversation, renderer) -> None:
         """Answer the question, then put the quizzes and guides the agent made in their place and have
@@ -868,6 +1086,7 @@ class Conversations:
                 said += event.get("text", "")
                 if not exam or "text" not in event:
                     self.record(chat, event)
+
         turn.on = on
         turn.run()
         if last.get("end") != "done":
@@ -882,8 +1101,11 @@ class Conversations:
         end = last
         for left in reversed(range(FIXES + 1)):
             # Another conversation may be in the middle of a file of its own.
-            files = [f for f, at in made(self.data).items() if before.get(f) != at and
-                     (self.turns == 1 or f in own or Path(f).name in unquote(said))]
+            files = [
+                f
+                for f, at in made(self.data).items()
+                if before.get(f) != at and (self.turns == 1 or f in own or Path(f).name in unquote(said))
+            ]
             files = [f if f in before else placed(self.data, f) for f in files]
             own.update(files)
             broken = {f: found for f in files if (found := problems(renderer, f))}
@@ -901,17 +1123,35 @@ class Conversations:
         for f in files:
             if f not in broken and f not in unquote(said):
                 self.record(chat, {"text": f"\n\nSaved as [{Path(f).stem}]({quote(f)})."})
-        self.record(chat, (last if last.get("end") == "stopped" else end | ({"broken": list(broken)} if broken else {})) | self.wrote(chat))
+        self.record(
+            chat,
+            (last if last.get("end") == "stopped" else end | ({"broken": list(broken)} if broken else {}))
+            | self.wrote(chat),
+        )
 
     def wrote(self, chat: Conversation) -> dict:
         """What the end of a job says it did, from the files that arrived since it began: the names of the notes it transcribed, or
         the paths of the coursework it copied."""
+
         def new(files) -> list[Path]:
-            return sorted(f for f in files if f.is_file() and not f.name.startswith(".") and inbox.arrived(f) >= chat.began)
+            return sorted(
+                f for f in files if f.is_file() and not f.name.startswith(".") and inbox.arrived(f) >= chat.began
+            )
+
         if chat.job == "notes":
-            return {"transcribed": [f.stem for f in new((self.data / chat.events[0]["about"][0]["path"] / resolve.TRANSCRIBED).glob("*.md"))]}
+            return {
+                "transcribed": [
+                    f.stem
+                    for f in new((self.data / chat.events[0]["about"][0]["path"] / resolve.TRANSCRIBED).glob("*.md"))
+                ]
+            }
         if chat.job == "coursework":
-            return {"copied": [f.relative_to(self.data).as_posix() for f in new(f for to in COPIES for f in self.data.glob(f"Terms/*/*/{to}/**/*"))]}
+            return {
+                "copied": [
+                    f.relative_to(self.data).as_posix()
+                    for f in new(f for to in COPIES for f in self.data.glob(f"Terms/*/*/{to}/**/*"))
+                ]
+            }
         return {}
 
     def work(self, chat: Conversation, renderer) -> None:

@@ -1,6 +1,7 @@
 """The form of a term, whatever the university calls it: its name, dates and courses with when they
 meet. It edits a term, makes a new one, and is the second step of setup. What it does to the record
 and the folders is in compendium/term_edit.py, and what the page does in pages/term.js."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -32,17 +33,27 @@ def form(lib, at: TermAddress | None = None, fresh: bool = False) -> str:
     numbers = [n for n in range(1, max(NUMBERS, number, *others) + 1) if n not in others]
     first, last = (term.first_class, term.last_class) if term else (None, None)
     choose = "" if at or others else '<option value="">Choose</option>'  # of the first term, nothing says which it is
-    listed = choose + "".join(f'<option value="{n}"{" selected" if n == number and not choose else ""}>{ordinal(n)}</option>' for n in numbers)
-    data = {"version": term_edit.version(raw) if at else "", "today": str(today), "word": called, "fresh": fresh, "name": term.name if term else "",
-            "courses": term_edit.view(term, record, today) if term else []}
+    listed = choose + "".join(
+        f'<option value="{n}"{" selected" if n == number and not choose else ""}>{ordinal(n)}</option>' for n in numbers
+    )
+    data = {
+        "version": term_edit.version(raw) if at else "",
+        "today": str(today),
+        "word": called,
+        "fresh": fresh,
+        "name": term.name if term else "",
+        "courses": term_edit.view(term, record, today) if term else [],
+    }
     unset = "Not recorded" if at and not first else "Choose a date"
-    return ('<div class="panel fields is-term">'
-            + field("Name", "name", term.name if term else "", placeholder=f"Such as Fall {today.year}")
-            + f'<label class="field"><span>{esc(called.capitalize())} of your degree</span><select class="input" name="number" data-picker required>{listed}</select></label>'
-            + day("First day of classes", "first", first, unset, required=not at or first is not None)
-            + day("Last day of classes", "last", last, "Not known yet")
-            + f'<section class="field is-whole taken" data-term="{esc(json.dumps(data, ensure_ascii=False))}"><h2>Courses</h2></section></div>'
-            + f'<template data-clip>{icon("clip")}</template>')
+    return (
+        '<div class="panel fields is-term">'
+        + field("Name", "name", term.name if term else "", placeholder=f"Such as Fall {today.year}")
+        + f'<label class="field"><span>{esc(called.capitalize())} of your degree</span><select class="input" name="number" data-picker required>{listed}</select></label>'
+        + day("First day of classes", "first", first, unset, required=not at or first is not None)
+        + day("Last day of classes", "last", last, "Not known yet")
+        + f'<section class="field is-whole taken" data-term="{esc(json.dumps(data, ensure_ascii=False))}"><h2>Courses</h2></section></div>'
+        + f"<template data-clip>{icon('clip')}</template>"
+    )
 
 
 def foot(empty: str, filled: str) -> str:
@@ -66,10 +77,17 @@ def edit_page(lib, slug: str) -> str | None:
 
 def new_page(lib) -> str:
     called = word(lib)
-    return panel_page(lib, f"New {called}", posted(NEW, form(lib), foot("Create without courses", f"Create {called}")), up=("Home", "/"), script=script())
+    return panel_page(
+        lib,
+        f"New {called}",
+        posted(NEW, form(lib), foot("Create without courses", f"Create {called}")),
+        up=("Home", "/"),
+        script=script(),
+    )
 
 
 # ---------------------------------------------------------------- saving
+
 
 def date_of(sent: dict, name: str) -> dt.date | None:
     text = text_of(sent, name)
@@ -83,17 +101,37 @@ def filled(sent: dict) -> Filled:
     try:
         courses = []
         for c in sent["courses"]:
-            rows = [Time([int(d) for d in t["days"] if 0 <= int(d) < 7], text_of(t, "start"), text_of(t, "end"), text_of(t, "room"),
-                         None if t.get("was") is None else int(t["was"]), bool(t.get("gone")), date_of(t, "since") or term_edit.START) for t in c["times"]]
-            courses.append(Taken(text_of(c, "code"), text_of(c, "name"), text_of(c, "was"),
-                                 [t for t in rows if t.was is not None or t.days or t.start or t.end or t.room],
-                                 date_of(c, "since") or term_edit.START, date_of(c, "dropped"), [resolve.date(d) for d in c.get("unplanned", [])]))
+            rows = [
+                Time(
+                    [int(d) for d in t["days"] if 0 <= int(d) < 7],
+                    text_of(t, "start"),
+                    text_of(t, "end"),
+                    text_of(t, "room"),
+                    None if t.get("was") is None else int(t["was"]),
+                    bool(t.get("gone")),
+                    date_of(t, "since") or term_edit.START,
+                )
+                for t in c["times"]
+            ]
+            courses.append(
+                Taken(
+                    text_of(c, "code"),
+                    text_of(c, "name"),
+                    text_of(c, "was"),
+                    [t for t in rows if t.was is not None or t.days or t.start or t.end or t.room],
+                    date_of(c, "since") or term_edit.START,
+                    date_of(c, "dropped"),
+                    [resolve.date(d) for d in c.get("unplanned", [])],
+                )
+            )
         number = text_of(sent, "number")
         if number and not (number.isdecimal() and 0 < int(number) < 1000):
             raise ValueError
     except (KeyError, TypeError, ValueError, AttributeError):
         raise Refused("Compendium couldn’t read the request.") from None
-    return Filled(text_of(sent, "name", "The name"), int(number or 0), date_of(sent, "first"), date_of(sent, "last"), courses)
+    return Filled(
+        text_of(sent, "name", "The name"), int(number or 0), date_of(sent, "first"), date_of(sent, "last"), courses
+    )
 
 
 def save(lib, slug: str | None, sent: dict) -> dict | None:
@@ -103,7 +141,9 @@ def save(lib, slug: str | None, sent: dict) -> dict | None:
     if slug is not None and at is None:
         return None
     if term_edit.recover(lib.data):
-        raise Refused("Compendium restored the old folder names after an interruption. Reload the page and reapply your changes.")
+        raise Refused(
+            "Compendium restored the old folder names after an interruption. Reload the page and reapply your changes."
+        )
     if not want.number:
         raise Refused(f"Choose which {word(lib)} of your degree this is.", "number")
     try:

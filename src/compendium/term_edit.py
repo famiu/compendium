@@ -6,6 +6,7 @@ that a filled-in form makes of it. write() puts that on disk: it renames the fol
 writes Term.yaml and makes the folders new courses need. All of them raise Refused, with why, before
 anything is changed.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -28,7 +29,12 @@ HEAD = "# Format: compendium skill, references/term.schema.json\n"
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)(\..*)?", re.I)  # what Windows calls its devices
 RENAMING = Path(".compendium/renaming.json")  # what write() is doing to the folders, while it does
-RECORDED = {"Cancelled": "a cancelled class", "Moved": "a moved class", "Changed": "a changed class", "Missed": "a missed class"}
+RECORDED = {
+    "Cancelled": "a cancelled class",
+    "Moved": "a moved class",
+    "Changed": "a changed class",
+    "Missed": "a missed class",
+}
 
 
 class Refused(Exception):
@@ -42,9 +48,11 @@ class Refused(Exception):
 
 # ---------------------------------------------------------------- the form's side
 
+
 @dataclass
 class Time:
     """Classes at one time and place, on one or more weekdays."""
+
     days: list[int]
     start: str
     end: str
@@ -60,6 +68,7 @@ class Time:
 @dataclass
 class Taken:
     """A course as the form gives it."""
+
     code: str
     name: str
     was: str = ""  # its code before, "" for a new one
@@ -89,7 +98,10 @@ def grouped(slots: list[Slot]) -> list[Time]:
 
 def spoken(slots: list[Slot]) -> str:
     """Weekly classes in words."""
-    every = [", ".join(DAYS[d] for d in t.days) + f" {times(t.start, t.end)}" + (f", {t.room}" if t.room else "") for t in grouped(slots)]
+    every = [
+        ", ".join(DAYS[d] for d in t.days) + f" {times(t.start, t.end)}" + (f", {t.room}" if t.room else "")
+        for t in grouped(slots)
+    ]
     return "; ".join(every + [rhythm(s) for s in slots if s.every > 1]) or "no classes"
 
 
@@ -107,9 +119,15 @@ def standing(term: resolve.Term, today: dt.date) -> dt.date:
 def unused(term: resolve.Term, raw: dict, code: str) -> bool:
     """Whether nothing is filed for a course or recorded of it but its classes."""
     course = term.courses[code]
-    names = [c for e in raw.get("events", []) if e["scope"] != "All" for c in e["scope"]] + [x["course"] for x in raw.get("exceptions", [])]
+    names = [c for e in raw.get("events", []) if e["scope"] != "All" for c in e["scope"]] + [
+        x["course"] for x in raw.get("exceptions", [])
+    ]
     folder = term.dir / course.folder
-    return not course.grade and code not in names and not any(f.is_symlink() or f.is_file() and f.name != ".gitkeep" for f in folder.glob("**/*"))
+    return (
+        not course.grade
+        and code not in names
+        and not any(f.is_symlink() or f.is_file() and f.name != ".gitkeep" for f in folder.glob("**/*"))
+    )
 
 
 def view(term: resolve.Term, raw: dict, today: dt.date) -> list[dict]:
@@ -117,10 +135,18 @@ def view(term: resolve.Term, raw: dict, today: dt.date) -> list[dict]:
     at, out = standing(term, today), []
     for code, c in term.courses.items():
         pieces, now = timeline(c), c.slots_on(at)
-        out.append({"code": code, "name": c.name, "times": [{"days": t.days, "start": t.start, "end": t.end, "room": t.room} for t in grouped(now)],
-                    "kept": [rhythm(s) for s in now if s.every > 1],
-                    "planned": [{"date": str(d), "text": spoken(slots)} for d, slots in pieces if d > at],
-                    "added": str(c.added or ""), "dropped": str(c.dropped or ""), "unused": unused(term, raw, code)})
+        out.append(
+            {
+                "code": code,
+                "name": c.name,
+                "times": [{"days": t.days, "start": t.start, "end": t.end, "room": t.room} for t in grouped(now)],
+                "kept": [rhythm(s) for s in now if s.every > 1],
+                "planned": [{"date": str(d), "text": spoken(slots)} for d, slots in pieces if d > at],
+                "added": str(c.added or ""),
+                "dropped": str(c.dropped or ""),
+                "unused": unused(term, raw, code),
+            }
+        )
     return out
 
 
@@ -152,11 +178,14 @@ def reshaped(pieces: Pieces, at: dt.date, changes: list[tuple[list[Slot], list[S
         out.append((d, sorted(slots, key=lambda s: (s.day, s.start))))
     for old, _, since in changes:
         if since > at and old and not all(s in slots_at(pieces, since) for s in old):
-            raise Refused(f"{name} already has other classes from {short(max(d for d, _ in pieces if d <= since))}. Remove that change first.")
+            raise Refused(
+                f"{name} already has other classes from {short(max(d for d, _ in pieces if d <= since))}. Remove that change first."
+            )
     return out
 
 
 # ---------------------------------------------------------------- the record
+
 
 def code_for(name: str, taken: set[str]) -> str:
     """A short code for a course the university gives none, from its name."""
@@ -166,7 +195,9 @@ def code_for(name: str, taken: set[str]) -> str:
 
 def dated(raw: dict, first, last) -> dict:
     """The record with other first and last days of classes, None for one that is not known."""
-    return {k: v for k, v in raw.items() if k not in ("first_class", "last_class")} | {k: str(v) for k, v in (("first_class", first), ("last_class", last)) if v}
+    return {k: v for k, v in raw.items() if k not in ("first_class", "last_class")} | {
+        k: str(v) for k, v in (("first_class", first), ("last_class", last)) if v
+    }
 
 
 def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date) -> tuple[dict, dict[str, str]]:
@@ -212,8 +243,15 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
             old = grouped(slots_at(pieces, at))
             if any(t.was is not None and t.was >= len(old) for t in c.times):
                 raise edits.Changed("The courses changed just now, so nothing was saved. Reload the page.")
-            moves = [(old[t.was].slots() if t.was is not None else [], t.slots(), within(t.since) if t.since != START else START)
-                     for t in c.times if t.was is None or t.slots() != old[t.was].slots()]
+            moves = [
+                (
+                    old[t.was].slots() if t.was is not None else [],
+                    t.slots(),
+                    within(t.since) if t.since != START else START,
+                )
+                for t in c.times
+                if t.was is None or t.slots() != old[t.was].slots()
+            ]
             if moves or c.unplanned:
                 new = reshaped(pieces, at, moves, c.name)
                 set_slots(entry, new[0][1])
@@ -221,7 +259,9 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
                 changes = [x for x in changes if x not in had]
                 for (_, before), (d, slots) in zip(new, new[1:]):
                     if slots != before:
-                        placed(changes, {"date": str(d), "course": c.was, "kind": "Slots", "slots": list(map(str, slots))})
+                        placed(
+                            changes, {"date": str(d), "course": c.was, "kind": "Slots", "slots": list(map(str, slots))}
+                        )
             was = next(iter(of_course(c.was, ("Dropped",))), None)
             if str(c.dropped or "") != (was["date"] if was else ""):
                 changes = [x for x in changes if x is not was]
@@ -234,21 +274,30 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
             entry = {"code": code, "name": c.name}
             if c.since != START and within(c.since) != START:
                 fresh.append({"date": str(c.since), "course": code, "kind": "Added"})
-            set_slots(entry, sorted({str(s): s for t in c.times for s in t.slots()}.values(), key=lambda s: (s.day, s.start)))
+            set_slots(
+                entry, sorted({str(s): s for t in c.times for s in t.slots()}.values(), key=lambda s: (s.day, s.start))
+            )
         kept.append(entry)
     for code in entries.keys() - renamed.keys():
         if not unused(term, raw, code):
-            raise Refused(f"{term.courses[code].name} has notes, files or dates of its own, so it cannot be deleted. Drop it instead.")
+            raise Refused(
+                f"{term.courses[code].name} has notes, files or dates of its own, so it cannot be deleted. Drop it instead."
+            )
         changes = [c for c in changes if c["course"] != code]
     order = list(entries)
-    out["courses"] = sorted(kept, key=lambda e: next((order.index(w) for w, now in renamed.items() if now == e["code"]), len(order)))
+    out["courses"] = sorted(
+        kept, key=lambda e: next((order.index(w) for w, now in renamed.items() if now == e["code"]), len(order))
+    )
 
     def now(code: str) -> str:
         return renamed.get(code, code)
+
     if any(now(code) != code for code in renamed):
         changes = [c | {"course": now(c["course"])} for c in changes]
-        for part, change in (("events", lambda e: e if e["scope"] == "All" else e | {"scope": list(map(now, e["scope"]))}),
-                             ("exceptions", lambda x: x | {"course": now(x["course"])})):
+        for part, change in (
+            ("events", lambda e: e if e["scope"] == "All" else e | {"scope": list(map(now, e["scope"]))}),
+            ("exceptions", lambda x: x | {"course": now(x["course"])}),
+        ):
             if part in out:
                 out[part] = list(map(change, out[part]))
     for change in fresh:
@@ -272,6 +321,7 @@ def apart(folder: Path, record: dict, today: dt.date) -> list[dict]:
     def alone(e: dict) -> bool:
         d = resolve.date(e["date"])
         return bool(e.get("in_class")) and d >= today and not term.classes(d, d, e["scope"])
+
     return [{k: v for k, v in e.items() if k != "in_class"} if alone(e) else e for e in record["events"]]
 
 
@@ -301,6 +351,7 @@ def placed(changes: list[dict], change: dict) -> None:
 
 
 # ---------------------------------------------------------------- on disk
+
 
 def version(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()[:16]
@@ -340,7 +391,10 @@ def recover(data: Path) -> bool:
     record = target / "Term.yaml"
     if record.is_file() and version(record.read_bytes()) == told["version"]:
         follow(data, folder, target, moves)
-    elif not undo([(folder / a, folder / b) for a, b in moves] + [(folder, target)] * (folder != target), [folder / n for n in told["made"]]):
+    elif not undo(
+        [(folder / a, folder / b) for a, b in moves] + [(folder, target)] * (folder != target),
+        [folder / n for n in told["made"]],
+    ):
         raise OSError("a folder is in use")
     path.unlink()
     return True
@@ -354,7 +408,13 @@ def misfit(raw: dict, error: str) -> str:
     entry = raw[m[1]][int(m[2])]
     day, names = short(resolve.date(entry["date"]), True), {c["code"]: c["name"] for c in raw["courses"]}
     course = names.get(entry.get("course", ""), "")
-    what = f"“{entry['title']}”" if m[1] == "events" else "a change to the schedule" if m[1] == "changes" else RECORDED.get(entry["kind"], f"“{entry['kind']}”")
+    what = (
+        f"“{entry['title']}”"
+        if m[1] == "events"
+        else "a change to the schedule"
+        if m[1] == "changes"
+        else RECORDED.get(entry["kind"], f"“{entry['kind']}”")
+    )
     return f"{'Compendium has ' if m[1] == 'events' else 'Compendium has recorded '}{what}{f' of {course}' if course else ''} on {day}, which would no longer fit. Choose other days, or ask your agent to correct it."
 
 
@@ -364,7 +424,14 @@ def set_last_day(data: Path, term: resolve.Term, day: dt.date) -> None:
         raise Refused("The last day of classes must be after the first.")
     raw = (term.dir / "Term.yaml").read_bytes()
     record = resolve.loads(raw.decode("utf-8"))
-    write(data, term.dir, raw, dated(record, record.get("first_class"), day), {c["code"]: c["code"] for c in record["courses"]}, True)
+    write(
+        data,
+        term.dir,
+        raw,
+        dated(record, record.get("first_class"), day),
+        {c["code"]: c["code"] for c in record["courses"]},
+        True,
+    )
 
 
 def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[str, str], busy: bool) -> Path:
@@ -386,7 +453,9 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
         if same(name) == same(want["name"]):
             raise Refused(f"There is already a {name}.", "name")
     target = data / "Terms" / folders.file_name(folders.render(templates["term"], folders.TERM_FIELDS, want))
-    if folders.template_pattern(templates["term"], folders.TERM_FIELDS).fullmatch(target.name) is None or not nameable(target.name):
+    if folders.template_pattern(templates["term"], folders.TERM_FIELDS).fullmatch(target.name) is None or not nameable(
+        target.name
+    ):
         raise Refused(f"“{want['name']}” cannot name a folder.", "name")
     old = resolve.loads(raw.decode("utf-8")) if raw else {"courses": []}
     now = {c["code"]: folders.course_folder(templates["course"], c) for c in want["courses"]}
@@ -395,9 +464,19 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
     for c in want["courses"]:
         name = now[c["code"]]
         if not nameable(name):
-            raise Refused(f"“{c['name']}” is too long for the name of a folder." if len(name) > 40 else f"“{c['name']}” cannot name a folder.", f"name:{c['name']}")
+            raise Refused(
+                f"“{c['name']}” is too long for the name of a folder."
+                if len(name) > 40
+                else f"“{c['name']}” cannot name a folder.",
+                f"name:{c['name']}",
+            )
         if other := names.get(same(name)):
-            raise Refused(f"Two courses are called {name}." if other == c["name"] else f"{c['name']} and {other} would have the same folder, {name}.", f"name:{c['name']}")
+            raise Refused(
+                f"Two courses are called {name}."
+                if other == c["name"]
+                else f"{c['name']} and {other} would have the same folder, {name}.",
+                f"name:{c['name']}",
+            )
         names[same(name)] = c["name"]
     before = set(records.entry_errors(folder, old)) if raw else set()
     if new := [e for e in records.entry_errors(target, want) if e not in before]:
@@ -406,10 +485,19 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
 
     moves = []
     if folder:
-        moves = in_turn(folder, [(had[a], now[b]) for a, b in codes.items() if had[a] != now[b] and (folder / had[a]).is_dir()])
+        moves = in_turn(
+            folder, [(had[a], now[b]) for a, b in codes.items() if had[a] != now[b] and (folder / had[a]).is_dir()]
+        )
         if (moves or target != folder) and busy:
-            raise Refused("An agent is at work in your compendium, so nothing can be renamed now. Try again once it is done.")
-    if target != folder and target.exists() and (not folder or not target.samefile(folder)) and (folder or (target / "Term.yaml").exists()):
+            raise Refused(
+                "An agent is at work in your compendium, so nothing can be renamed now. Try again once it is done."
+            )
+    if (
+        target != folder
+        and target.exists()
+        and (not folder or not target.samefile(folder))
+        and (folder or (target / "Term.yaml").exists())
+    ):
         raise Refused(f"Terms already has a folder called {target.name}.")
     if folder and (folder / "Term.yaml").read_bytes() != raw:
         raise edits.Changed("Term.yaml changed just now, so nothing was saved. Try again.")
@@ -423,13 +511,28 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
     done: list[tuple[Path, Path]] = []
     try:
         if renames:
-            edits.save((note, note.read_bytes() if note.is_file() else b"", json.dumps(
-                {"folder": folder.relative_to(data).as_posix(), "target": target.relative_to(data).as_posix(), "moves": moves, "made": made, "version": version(text)}).encode()))
+            edits.save(
+                (
+                    note,
+                    note.read_bytes() if note.is_file() else b"",
+                    json.dumps(
+                        {
+                            "folder": folder.relative_to(data).as_posix(),
+                            "target": target.relative_to(data).as_posix(),
+                            "moves": moves,
+                            "made": made,
+                            "version": version(text),
+                        }
+                    ).encode(),
+                )
+            )
         for a, b in renames:
             try:
                 a.rename(b)
             except OSError:
-                raise Refused("A folder could not be renamed. Close the programs that have files of it open, then try again.") from None
+                raise Refused(
+                    "A folder could not be renamed. Close the programs that have files of it open, then try again."
+                ) from None
             done.append((a, b))
         for name in now.values():
             notes = target / name / "Class Notes"
@@ -486,7 +589,9 @@ def resource(path: Path, old: str, new: str) -> None:
     except yaml.YAMLError:
         return
     if isinstance(source, str) and source.startswith(f"{old}/"):
-        text = text[:line.start(1)] + json.dumps(new + source.removeprefix(old), ensure_ascii=False) + text[line.end(1):]
+        text = (
+            text[: line.start(1)] + json.dumps(new + source.removeprefix(old), ensure_ascii=False) + text[line.end(1) :]
+        )
         edits.save((path, raw, text.encode("utf-8", errors="surrogateescape")))
 
 
@@ -494,18 +599,26 @@ def follow(data: Path, folder: Path, target: Path, moves: list[tuple[str, str]])
     """Give the new names to what names a renamed folder: the source of each transcript and text version,
     and the reports of the Inbox."""
     for old, new in moves:
-        for path in [*(target / new / "Class Notes" / "Transcribed").glob("*.md"), *(target / new / "Materials" / "Transcribed").glob("**/*.md")]:
+        for path in [
+            *(target / new / "Class Notes" / "Transcribed").glob("*.md"),
+            *(target / new / "Materials" / "Transcribed").glob("**/*.md"),
+        ]:
             try:
                 resource(path, old, new)
             except (OSError, edits.Changed) as e:  # the others still follow
                 print(f"{path}: its source keeps the old name: {e}", file=sys.stderr)
-    places = [(f"{folder.relative_to(data).as_posix()}/{old}/", f"{target.relative_to(data).as_posix()}/{new}/") for old, new in moves] \
-        + [(f"{folder.relative_to(data).as_posix()}/", f"{target.relative_to(data).as_posix()}/")]
+    places = [
+        (f"{folder.relative_to(data).as_posix()}/{old}/", f"{target.relative_to(data).as_posix()}/{new}/")
+        for old, new in moves
+    ] + [(f"{folder.relative_to(data).as_posix()}/", f"{target.relative_to(data).as_posix()}/")]
     with inbox.alone(data):
         for batch in inbox.batches(data):
             changed = False
             for item in batch.items:
-                became = [next((new + b.removeprefix(old) for old, new in places if b.startswith(old)), b) for b in item.became]
+                became = [
+                    next((new + b.removeprefix(old) for old, new in places if b.startswith(old)), b)
+                    for b in item.became
+                ]
                 changed, item.became = changed or became != item.became, became
             if changed:
                 batch.save()

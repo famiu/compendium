@@ -10,6 +10,7 @@ was not checked. Otherwise prints why there is no address and exits non-zero: th
 Library does not show FILE, is not running or its port is another compendium
 folder's.
 """
+
 import json
 import sys
 import urllib.error
@@ -44,13 +45,21 @@ def status(data: Path, library: dict) -> tuple[str, str]:
                 return "broken", f"the site was started for the address {i['address']}: run `compendium setup`"
             return "serving", i["address"]
         owner = installed.get(library["port"])
-        return "other", another(data, library["port"], owner if owner and i["folder"] == folder_key(owner) else "another compendium")
+        return "other", another(
+            data, library["port"], owner if owner and i["folder"] == folder_key(owner) else "another compendium"
+        )
     if library["port"] not in installed:
         ports = [port for port, served in installed.items() if served == data]
         if ports:
-            return "broken", f"the site is set up on port {ports[0]}, and site.port is now {library['port']}: " \
-                             f'run `compendium setup "{data}"`'
-        return "off", f'the site is not running (`compendium serve` runs it, and `compendium setup "{data}"` installs it as a service)'
+            return (
+                "broken",
+                f"the site is set up on port {ports[0]}, and site.port is now {library['port']}: "
+                f'run `compendium setup "{data}"`',
+            )
+        return (
+            "off",
+            f'the site is not running (`compendium serve` runs it, and `compendium setup "{data}"` installs it as a service)',
+        )
     if installed[library["port"]] != data:
         return "other", another(data, library["port"], installed[library["port"]])
     return "broken", f"the site does not answer: {i}"
@@ -80,8 +89,10 @@ def main(argv: list[str]) -> None:
     if address is None:
         place = addresses.place(unquote(addresses.of(rel) or ""))
         if place and place.kind == "clash":
-            sys.exit(f"{target.with_suffix('.md').name} and {target.with_suffix('.yaml').name} share a name, "
-                     "so the site shows neither: rename one")
+            sys.exit(
+                f"{target.with_suffix('.md').name} and {target.with_suffix('.yaml').name} share a name, "
+                "so the site shows neither: rename one"
+            )
         sys.exit(f"the site shows nothing at {target}")
     if state == "broken":
         print(f"Not checked: {detail}", file=sys.stderr)

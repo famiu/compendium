@@ -1,5 +1,6 @@
 """Records in Term.yaml that the user missed a class, that it taught nothing new, or that
 nobody's notes of it are coming, and takes such an entry out again. The rest of the file stays as it is written."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -37,8 +38,13 @@ def marked(folder: Path, entries: list[dict], on: bool) -> tuple[Path, bytes, by
     new = old
     for entry in entries:
         day = resolve.date(entry["date"])
-        if entry["course"] not in term.courses or not any(c.is_at(entry.get("at")) for c in term.classes(day, day, [entry["course"]])):
-            raise Unchanged(("One of these classes" if len(entries) > 1 else "This class") + " is no longer in the record. Reload the page.")
+        if entry["course"] not in term.courses or not any(
+            c.is_at(entry.get("at")) for c in term.classes(day, day, [entry["course"]])
+        ):
+            raise Unchanged(
+                ("One of these classes" if len(entries) > 1 else "This class")
+                + " is no longer in the record. Reload the page."
+            )
         new = changed(new, entry, on)
     if set(records.entry_errors(folder, resolve.loads(new))) - set(records.entry_errors(folder, resolve.loads(old))):
         raise Unchanged("The record for this class has changed. Reload the page.")

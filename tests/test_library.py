@@ -2,6 +2,7 @@
 
 Usage: uv run python -m unittest tests.test_library
 """
+
 import datetime as dt
 import html
 import io
@@ -115,7 +116,9 @@ class Pages(unittest.TestCase):
         for part in self.around:
             self.assertEqual(viewed.count(part), 1)
             viewed = viewed.replace(part, "")
-        self.assertEqual(FONTS.sub("", viewed.replace(" in-site has-contents", " has-contents", 1)), FONTS.sub("", exported))
+        self.assertEqual(
+            FONTS.sub("", viewed.replace(" in-site has-contents", " has-contents", 1)), FONTS.sub("", exported)
+        )
 
     def test_exported_document_is_the_built_page(self):
         out = Path(self.tmp.name) / "built.html"
@@ -131,7 +134,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(bank.build(self.data / self.bank, out), [])
         self.assertIn('class="lib-nav', viewed)
         # Only the page in the Library may ask it for something.
-        strip = lambda s: BANK_FONTS.sub("", s.replace(self.around[0], "")).replace("connect-src 'self'", "connect-src 'none'")  # noqa: E731
+        strip = lambda s: BANK_FONTS.sub("", s.replace(self.around[0], "")).replace(
+            "connect-src 'self'", "connect-src 'none'"
+        )  # noqa: E731
         self.assertIn("connect-src 'none'", exported)
         self.assertEqual(strip(viewed), strip(exported))
         self.assertEqual(strip(exported), strip(out.read_text(encoding="utf-8")))
@@ -184,7 +189,9 @@ class Figures(unittest.TestCase):
         self.lib = server.Library(self.data, Path(self.tmp.name) / "cache", "http://compendium.localhost:8642")
         self.draws = []
         real = diagrams.draw
-        patcher = mock.patch.object(diagrams, "draw", side_effect=lambda *a, **k: self.draws.append(a[:2]) or real(*a, **k))
+        patcher = mock.patch.object(
+            diagrams, "draw", side_effect=lambda *a, **k: self.draws.append(a[:2]) or real(*a, **k)
+        )
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -266,9 +273,11 @@ class Marks(unittest.TestCase):
 
 def two_page_pdf(path: Path) -> None:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
+
     with PdfPages(path) as pdf:
         for n in (1, 2):
             fig = plt.figure(figsize=(6, 8))
@@ -280,6 +289,7 @@ def two_page_pdf(path: Path) -> None:
 def address(href: str) -> str:
     """An address as the server's route takes it: decoded."""
     from urllib.parse import unquote
+
     return unquote(href)
 
 
@@ -349,14 +359,18 @@ class Review(unittest.TestCase):
     def test_resolving_several_marks_removes_each_from_the_source(self):
         page = self.page()
         marks = self.marks(page)
-        status, reply = self.post({"action": "resolve", "version": self.version(page),
-                                   "marks": [marks[0], marks[4], marks[5], marks[2]]})
+        status, reply = self.post(
+            {"action": "resolve", "version": self.version(page), "marks": [marks[0], marks[4], marks[5], marks[2]]}
+        )
         self.assertEqual((status, reply), (200, {"removed": True}))
-        self.assertEqual([m["src"] for m in self.marks(self.page())],
-                         ["[? p1: could be K]", "[fixed p2: the scan writes 5]"])
+        self.assertEqual(
+            [m["src"] for m in self.marks(self.page())], ["[? p1: could be K]", "[fixed p2: the scan writes 5]"]
+        )
         page, before = self.page(), self.src.read_text(encoding="utf-8")
         gone = self.marks(page)[0] | {"nth": 1}
-        status, _ = self.post({"action": "resolve", "version": self.version(page), "marks": [self.marks(page)[1], gone]})
+        status, _ = self.post(
+            {"action": "resolve", "version": self.version(page), "marks": [self.marks(page)[1], gone]}
+        )
         self.assertEqual(status, 409)
         self.assertEqual(self.src.read_text(encoding="utf-8"), before)
 
@@ -370,7 +384,10 @@ class Review(unittest.TestCase):
         self.assertIsNone(self.offer(page))
         self.assertEqual(self.post({"action": "resolve", "version": self.version(page), "marks": marks[:3]})[0], 200)
         page = self.page()
-        self.assertEqual(self.offer(page) | {"seconds": 0}, {"marks": 3, "edited": False, "at": -1, "seconds": 0, "of": server.UNDO_SECONDS})
+        self.assertEqual(
+            self.offer(page) | {"seconds": 0},
+            {"marks": 3, "edited": False, "at": -1, "seconds": 0, "of": server.UNDO_SECONDS},
+        )
         self.assertGreater(self.offer(page)["seconds"], server.UNDO_SECONDS - 5)
         undo = {"action": "undo", "version": self.version(page)}
         self.assertEqual(self.post(undo), (200, {}))
@@ -383,8 +400,13 @@ class Review(unittest.TestCase):
         page = self.page()
         self.post({"action": "resolve", "version": self.version(page), "marks": self.marks(page)[:1]})
         page = self.page()
-        save = self.marks(page)[0] | {"action": "save", "version": self.version(page), "text": "The rate is $k$.",
-                                      "resolve": False, "reopen": 0}
+        save = self.marks(page)[0] | {
+            "action": "save",
+            "version": self.version(page),
+            "text": "The rate is $k$.",
+            "resolve": False,
+            "reopen": 0,
+        }
         self.assertEqual(self.post(save), (200, {"removed": False}))
         after = self.src.read_text(encoding="utf-8")
         self.assertIsNone(self.offer(self.page()))
@@ -419,7 +441,13 @@ class Review(unittest.TestCase):
 
     def test_an_old_page_or_another_site_changes_nothing(self):
         page = self.page()
-        save = self.marks(page)[0] | {"action": "save", "version": self.version(page), "text": "## Rates", "resolve": False, "reopen": 0}
+        save = self.marks(page)[0] | {
+            "action": "save",
+            "version": self.version(page),
+            "text": "## Rates",
+            "resolve": False,
+            "reopen": 0,
+        }
         self.assertEqual(self.post(save, origin="http://example.com")[0], 403)
         self.src.write_text(TRANSCRIPT + "\nMore.\n", encoding="utf-8")
         self.assertEqual(self.post(save)[0], 409)
@@ -431,26 +459,37 @@ class Review(unittest.TestCase):
         status, block = self.post(marks[0] | {"action": "read", "version": version})
         self.assertEqual((status, block["text"], block["line"]), (200, "## Rates [? p1]\n", 7))
         self.assertEqual(block["text"][slice(*block["mark"])], "[? p1]")
-        self.assertEqual(self.post({"action": "refer", "version": version, "marks": marks[:2]}),
-                         (200, {"marks": [{"text": "[? p1]", "line": 7}, {"text": "[? p1: could be K]", "line": 9}]}))
+        self.assertEqual(
+            self.post({"action": "refer", "version": version, "marks": marks[:2]}),
+            (200, {"marks": [{"text": "[? p1]", "line": 7}, {"text": "[? p1: could be K]", "line": 9}]}),
+        )
         self.assertEqual(self.post(marks[0] | {"action": "read", "version": "0"})[0], 409)
         self.assertEqual(self.src.read_text(encoding="utf-8"), TRANSCRIPT)
 
     def test_a_request_that_is_not_understood_changes_nothing(self):
         page = self.page()
         mark, version = self.marks(page)[0], self.version(page)
-        for bad in ({}, {"action": "erase", "version": version}, {"action": "read", "version": version},
-                    {"action": "resolve", "version": version, "marks": [mark | {"at": [1]}]},
-                    mark | {"action": "save", "version": version, "text": "x", "resolve": True},
-                    mark | {"action": "read", "version": version, "nth": "one"}):
+        for bad in (
+            {},
+            {"action": "erase", "version": version},
+            {"action": "read", "version": version},
+            {"action": "resolve", "version": version, "marks": [mark | {"at": [1]}]},
+            mark | {"action": "save", "version": version, "text": "x", "resolve": True},
+            mark | {"action": "read", "version": version, "nth": "one"},
+        ):
             with self.subTest(bad=bad):
                 self.assertEqual(self.post(bad)[0], 400)
         self.assertEqual(self.src.read_text(encoding="utf-8"), TRANSCRIPT)
 
     def test_an_edit_that_breaks_the_transcript_is_not_saved(self):
         page = self.page()
-        save = self.marks(page)[2] | {"action": "save", "version": self.version(page), "text": "$$v = \\frac{k$$",
-                                      "resolve": True, "reopen": 0}
+        save = self.marks(page)[2] | {
+            "action": "save",
+            "version": self.version(page),
+            "text": "$$v = \\frac{k$$",
+            "resolve": True,
+            "reopen": 0,
+        }
         status, reply = self.post(save)
         self.assertEqual(status, 422)
         self.assertTrue(reply["problems"])
@@ -485,9 +524,15 @@ class Dates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             term = Path(tmp) / "data/Terms/01. Test 2026-27"
             term.mkdir(parents=True)
-            (term / "Term.yaml").write_text(TERM.replace("events: []", """events:
-  - {date: 2026-11-09, scope: [TST1001], kind: Assessment, title: Quiz 1, in_class: true, time: "09:20-09:40", room: "205"}""")
-                                               + "  - {date: 2026-11-11, course: TST1001, kind: Changed, room: '102'}\n", encoding="utf-8")
+            (term / "Term.yaml").write_text(
+                TERM.replace(
+                    "events: []",
+                    """events:
+  - {date: 2026-11-09, scope: [TST1001], kind: Assessment, title: Quiz 1, in_class: true, time: "09:20-09:40", room: "205"}""",
+                )
+                + "  - {date: 2026-11-11, course: TST1001, kind: Changed, room: '102'}\n",
+                encoding="utf-8",
+            )
             lib = server.Library(term.parents[1], Path(tmp) / "cache", "http://compendium.localhost:8642")
             found = entries([courses.read_term(lib, lib.addresses.terms[0])], dt.datetime(2026, 11, 8, 12))
             quiz = next(e for e in found if e.title == "Quiz 1")
@@ -526,26 +571,40 @@ class ClassNotes(unittest.TestCase):
         with mock.patch.object(server.Addresses, "now", dt.datetime.fromisoformat(f"{today}T{time}")):
             page = self.lib.route("/inbox", "")[2].decode()
         text = lambda h: html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
-        return [(text(d), text(c) + (" Missed" if key == "missed-classes" else ""))
-                for key, rows in re.findall(r'<section id="(notes-to-add|missed-classes)">(.*?)</section>', page)
-                for d, c in re.findall(r'<li [^>]*><span>(.*?)</span><b>(.*?)</b>', rows)]
+        return [
+            (text(d), text(c) + (" Missed" if key == "missed-classes" else ""))
+            for key, rows in re.findall(r'<section id="(notes-to-add|missed-classes)">(.*?)</section>', page)
+            for d, c in re.findall(r"<li [^>]*><span>(.*?)</span><b>(.*?)</b>", rows)
+        ]
 
     def mark(self, kind: str, on: bool, *dates: str) -> int:
         """Record classes of the course Test, by their dates."""
-        body = {"action": "class", "kind": kind, "on": on,
-                "classes": [{"term": "test-2026-27", "course": "TST1001", "date": d} for d in dates or ("2026-11-16",)]}
+        body = {
+            "action": "class",
+            "kind": kind,
+            "on": on,
+            "classes": [{"term": "test-2026-27", "course": "TST1001", "date": d} for d in dates or ("2026-11-16",)],
+        }
         with mock.patch.object(server.Addresses, "now", dt.datetime.fromisoformat("2026-11-18T08:00")):
-            return self.lib.post("/inbox", {"Origin": self.lib.address, "Content-Type": "application/json"}, json.dumps(body).encode())[0]
+            return self.lib.post(
+                "/inbox", {"Origin": self.lib.address, "Content-Type": "application/json"}, json.dumps(body).encode()
+            )[0]
 
     def notes(self) -> list[tuple[str, str]]:
         """Each row of the course page's notes: its day or topic with whose they are, and what there is to do."""
         page = self.lib.route("/test-2026-27/TST1001/", "")[2].decode()
-        section = "".join(re.findall(r'<div class="waits">.*?<ul>(.*?)</ul>', page)).replace("</li>", "Not transcribed</li>") \
+        section = (
+            "".join(re.findall(r'<div class="waits">.*?<ul>(.*?)</ul>', page)).replace("</li>", "Not transcribed</li>")
             + re.search(r'<ol class="notes">(.*?)</ol>', page)[1]
+        )
         text = lambda h: html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
-        return [(" ".join(text(re.search(r'class="day-date"[^>]*>(.*?)</a>', li)[1]).split()),
-                 " ".join(re.findall("Not transcribed|Only course admin|1 place to check", li)))
-                for li in re.findall(r'<li>(.*?)</li>', section)]
+        return [
+            (
+                " ".join(text(re.search(r'class="day-date"[^>]*>(.*?)</a>', li)[1]).split()),
+                " ".join(re.findall("Not transcribed|Only course admin|1 place to check", li)),
+            )
+            for li in re.findall(r"<li>(.*?)</li>", section)
+        ]
 
     def test_classes_without_notes_are_listed_the_latest_first(self):
         for d in ("2026-11-04", "2026-11-09"):
@@ -554,8 +613,14 @@ class ClassNotes(unittest.TestCase):
         self.add("Test", "2026-11-11.pdf", "scan")
         # A scan without a transcript is no gap; the lab of 17 Nov has no notes, and 18 Nov is today.
         self.assertEqual(self.rows(), [("Mon 16 Nov", "Test"), ("Tue 10 Nov", "Test Lab"), ("Mon 2 Nov", "Test")])
-        self.assertEqual(self.notes(), [("11 November Wednesday", "Not transcribed"), ("9 November Monday", "1 place to check"),
-                                        ("4 November Wednesday", "1 place to check")])
+        self.assertEqual(
+            self.notes(),
+            [
+                ("11 November Wednesday", "Not transcribed"),
+                ("9 November Monday", "1 place to check"),
+                ("4 November Wednesday", "1 place to check"),
+            ],
+        )
 
     def test_a_missed_class_stays_until_its_notes_are_done_or_none_are_coming(self):
         record = self.term / "Term.yaml"
@@ -600,8 +665,10 @@ class ClassNotes(unittest.TestCase):
         self.assertEqual((record.read_text(encoding="utf-8"), self.rows()), (before, rows))
 
     def test_a_class_that_does_not_take_place_is_not_coming_up(self):
-        changes = ("  - {date: 2026-11-23, course: TST1001, kind: Cancelled}\n"
-                   "  - {date: 2026-11-25, course: TST1001, kind: Moved, to: 2026-11-26}\n")
+        changes = (
+            "  - {date: 2026-11-23, course: TST1001, kind: Cancelled}\n"
+            "  - {date: 2026-11-25, course: TST1001, kind: Moved, to: 2026-11-26}\n"
+        )
         (self.term / "Term.yaml").write_text(TERM + changes, encoding="utf-8")
         now = dt.datetime.fromisoformat("2026-11-18T08:00")
         with mock.patch.object(server.Addresses, "now", now):
@@ -614,7 +681,9 @@ class ClassNotes(unittest.TestCase):
         for clock, day in (("08:00", "Today"), ("10:31", "Mon 23 Nov")):
             with mock.patch.object(server.Addresses, "now", dt.datetime.fromisoformat(f"2026-11-18T{clock}")):
                 page = self.lib.route("/", "")[2].decode()
-            self.assertRegex(page, rf'<section class="now"><h2 class="label">{day}</h2><ul><li class="meeting"><span>09:00</span>')
+            self.assertRegex(
+                page, rf'<section class="now"><h2 class="label">{day}</h2><ul><li class="meeting"><span>09:00</span>'
+            )
 
     def test_someone_elses_notes_are_external_and_named_only_to_tell_several_apart(self):
         self.add("Test", "2026-11-09.md")
@@ -622,28 +691,53 @@ class ClassNotes(unittest.TestCase):
         self.add("Test", "2026-11-11_Sam.pdf", "scan")
         self.assertEqual([n for n, _ in self.notes()], ["11 November Wednesday · External", "9 November Monday"])
         self.add("Test", "2026-11-11_Alex.pdf", "scan")
-        self.assertEqual([n for n, _ in self.notes()], ["11 November Wednesday · External (Alex)", "11 November Wednesday · External (Sam)",
-                                                        "9 November Monday"])
+        self.assertEqual(
+            [n for n, _ in self.notes()],
+            ["11 November Wednesday · External (Alex)", "11 November Wednesday · External (Sam)", "9 November Monday"],
+        )
 
     def test_the_notes_to_transcribe_show_how_far_the_agent_is(self):
         def box():
             page = self.lib.route("/test-2026-27/TST1001/", "")[2].decode()
             found = re.search(r'<div class="waits.*?(?=<ol class="notes">)', page, re.S)
             return " ".join(re.sub(r"<[^>]+>", " ", found[0]).split()) if found else ""
+
         for d in ("2026-11-02", "2026-11-04", "2026-11-09"):
             self.add("Test", d + ".pdf", "scan")
-        (self.term / "Term.yaml").write_text(TERM.replace("exceptions:\n", "exceptions:\n  - {date: 2026-11-02, course: TST1001, kind: Admin only}\n"), encoding="utf-8")
-        self.assertEqual(self.notes(), [("9 November Monday", "Not transcribed"), ("4 November Wednesday", "Not transcribed"), ("2 November Monday", "Only course admin")])
+        (self.term / "Term.yaml").write_text(
+            TERM.replace("exceptions:\n", "exceptions:\n  - {date: 2026-11-02, course: TST1001, kind: Admin only}\n"),
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            self.notes(),
+            [
+                ("9 November Monday", "Not transcribed"),
+                ("4 November Wednesday", "Not transcribed"),
+                ("2 November Monday", "Only course admin"),
+            ],
+        )
         self.assertRegex(box(), "^2 classes not transcribed .*Transcribe$")
         run = self.lib.ask.new()
         self.lib.ask.chats[run.path.stem] = run
         run.turn = mock.Mock(asked=None)
-        run.events = [{"ask": "", "agent": "claude", "aside": "inbox", "title": "Test", "about": [{"path": "Inbox"}], "at": 1.0}]
+        run.events = [
+            {"ask": "", "agent": "claude", "aside": "inbox", "title": "Test", "about": [{"path": "Inbox"}], "at": 1.0}
+        ]
         self.assertRegex(box(), "Transcribe$")  # it waits for the Inbox then
         path = self.term.relative_to(self.lib.data).as_posix() + "/Test"
         after = self.lib.ask.new()
         self.lib.ask.chats[after.path.stem] = after
-        after.events = [{"ask": "", "agent": "claude", "aside": "notes", "title": "Test", "about": [{"path": path}], "queued": True, "at": 2.0}]
+        after.events = [
+            {
+                "ask": "",
+                "agent": "claude",
+                "aside": "notes",
+                "title": "Test",
+                "about": [{"path": path}],
+                "queued": True,
+                "at": 2.0,
+            }
+        ]
         self.assertRegex(box(), "^2 classes not transcribed .*Starts next Cancel$")
         del self.lib.ask.chats[after.path.stem]
         run.events[0].update(aside="notes", about=[{"path": self.term.relative_to(self.lib.data).as_posix() + "/Test"}])
@@ -674,12 +768,21 @@ class ClassNotes(unittest.TestCase):
         self.add("Test", "Module 10.docx", "x")
         self.add("Test", "Module 9_Sam.txt", "Series\n")
         self.add("Test", "2026-11-09.md")
-        self.assertEqual(self.notes(), [("Module 9 · External", "Not transcribed"), ("Module 10", "Not transcribed"),
-                                        ("9 November Monday", "1 place to check"), ("Limits", "1 place to check")])
+        self.assertEqual(
+            self.notes(),
+            [
+                ("Module 9 · External", "Not transcribed"),
+                ("Module 10", "Not transcribed"),
+                ("9 November Monday", "1 place to check"),
+                ("Limits", "1 place to check"),
+            ],
+        )
         status, _, body = self.lib.route("/test-2026-27/TST1001/notes/Limits", "")
         self.assertEqual(status, 200, body.decode()[-300:])
         status, headers, body = self.lib.route("/test-2026-27/TST1001/notes/Module 9_Sam.txt", "")
-        self.assertEqual((status, headers["Content-Type"], body.split()), (200, "text/plain; charset=utf-8", [b"Series"]))
+        self.assertEqual(
+            (status, headers["Content-Type"], body.split()), (200, "text/plain; charset=utf-8", [b"Series"])
+        )
 
 
 class Exceptions(unittest.TestCase):
@@ -691,19 +794,30 @@ class Exceptions(unittest.TestCase):
     def test_an_entry_goes_in_by_date_and_out_again(self):
         first, last = "{date: 2026-11-02, course: A, kind: Missed}", "{date: 2026-12-01, course: A, kind: Missed}"
         for before, after in (
-                ("number: 1\n", f"number: 1\n\nexceptions:\n  - {self.ITEM}\n"),
-                ("exceptions: []\nnumber: 1\n", f"exceptions:\n  - {self.ITEM}\nnumber: 1\n"),
-                (f"exceptions:\n- {first}  # why\n\n# later\n- {last}\n", f"exceptions:\n- {first}  # why\n- {self.ITEM}\n\n# later\n- {last}\n"),
-                ("exceptions:\n  - date: 2026-11-02\n    course: A\n    kind: Missed\nnumber: 1", f"exceptions:\n  - date: 2026-11-02\n    course: A\n    kind: Missed\n  - {self.ITEM}\nnumber: 1"),
-                (f"exceptions: [{first}, {last}]\n", f"exceptions: [{first}, {self.ITEM}, {last}]\n")):
+            ("number: 1\n", f"number: 1\n\nexceptions:\n  - {self.ITEM}\n"),
+            ("exceptions: []\nnumber: 1\n", f"exceptions:\n  - {self.ITEM}\nnumber: 1\n"),
+            (
+                f"exceptions:\n- {first}  # why\n\n# later\n- {last}\n",
+                f"exceptions:\n- {first}  # why\n- {self.ITEM}\n\n# later\n- {last}\n",
+            ),
+            (
+                "exceptions:\n  - date: 2026-11-02\n    course: A\n    kind: Missed\nnumber: 1",
+                f"exceptions:\n  - date: 2026-11-02\n    course: A\n    kind: Missed\n  - {self.ITEM}\nnumber: 1",
+            ),
+            (f"exceptions: [{first}, {last}]\n", f"exceptions: [{first}, {self.ITEM}, {last}]\n"),
+        ):
             with self.subTest(before=before):
                 self.assertEqual(exceptions.changed(before, self.NEW, True), after)
-                self.assertEqual(resolve.loads(exceptions.changed(after, self.NEW, False)).get("exceptions") or [],
-                                 resolve.loads(before).get("exceptions") or [])
+                self.assertEqual(
+                    resolve.loads(exceptions.changed(after, self.NEW, False)).get("exceptions") or [],
+                    resolve.loads(before).get("exceptions") or [],
+                )
 
     def test_an_entry_that_says_more_stays(self):
         with self.assertRaises(exceptions.Unchanged):
-            exceptions.changed("exceptions:\n  - {date: 2026-11-16, course: TST1001, kind: Missed, reason: Ill}\n", self.NEW, False)
+            exceptions.changed(
+                "exceptions:\n  - {date: 2026-11-16, course: TST1001, kind: Missed, reason: Ill}\n", self.NEW, False
+            )
 
     def test_the_time_tells_two_classes_of_a_day_apart(self):
         new = exceptions.changed("exceptions: []\n", self.NEW | {"at": "09:00"}, True)
@@ -732,8 +846,10 @@ class Delete(unittest.TestCase):
         """The files the course page lists, as it names them for deleting."""
         status, _, body = self.lib.route(self.course, "")
         self.assertEqual(status, 200)
-        return [{"path": html.unescape(n), "version": v}
-                for n, v in re.findall(r'data-path="([^"]*)" data-version="([0-9a-f.-]+)"', body.decode())]
+        return [
+            {"path": html.unescape(n), "version": v}
+            for n, v in re.findall(r'data-path="([^"]*)" data-version="([0-9a-f.-]+)"', body.decode())
+        ]
 
     def post(self, value: dict, origin="http://compendium.localhost:8642", path=None) -> tuple[int, dict]:
         headers = {"Origin": origin, "Content-Type": "application/json"}
@@ -772,27 +888,51 @@ class Delete(unittest.TestCase):
 
     def test_only_practice_material_of_the_course_and_only_from_the_library(self):
         files = self.files()
-        self.assertEqual(self.post({"action": "delete", "from": "practice", "files": files}, origin="http://example.com")[0], 403)
+        self.assertEqual(
+            self.post({"action": "delete", "from": "practice", "files": files}, origin="http://example.com")[0], 403
+        )
         version = review.version(b"not practice material")
         for name in ("notes.txt", "../Practice/2026-11-09 Test MCQs.yaml", "2026-11-09 x/../../y.md"):
-            self.assertEqual(self.post({"action": "delete", "from": "practice", "files": [{"path": name, "version": version}]})[0], 400, name)
+            self.assertEqual(
+                self.post({"action": "delete", "from": "practice", "files": [{"path": name, "version": version}]})[0],
+                400,
+                name,
+            )
         self.assertEqual(self.post({"action": "delete", "from": "practice", "files": []})[0], 400)
         self.assertEqual(self.post({"action": "delete", "files": files})[0], 400)
         self.assertEqual(self.post({"action": "delete", "from": "practice", "files": files[:1] * 2})[0], 400)
-        self.assertEqual(self.post({"action": "delete", "from": "practice", "files": files}, path=self.course.rstrip("/"))[0], 404)
+        self.assertEqual(
+            self.post({"action": "delete", "from": "practice", "files": files}, path=self.course.rstrip("/"))[0], 404
+        )
         self.assertEqual(len(list(self.folder.iterdir())), 4)
 
     def test_a_material_goes_with_its_copies_and_its_text_version(self):
         folder = self.folder.parent / "Materials"
-        for rel in ("Originals/Unit 1/Lecture 3.pdf", "Originals/Unit 1/Lecture 3.pptx", "Originals/Unit 1/Lecture 4.pdf",
-                    "Transcribed/Unit 1/Lecture 3.md"):
+        for rel in (
+            "Originals/Unit 1/Lecture 3.pdf",
+            "Originals/Unit 1/Lecture 3.pptx",
+            "Originals/Unit 1/Lecture 4.pdf",
+            "Transcribed/Unit 1/Lecture 3.md",
+        ):
             (folder / rel).parent.mkdir(parents=True, exist_ok=True)
             (folder / rel).write_text(MATERIAL if rel.endswith(".md") else "x", encoding="utf-8")
         listed = html.unescape(self.lib.route(self.course, "")[2].decode())
-        self.assertIn('["Originals/Unit 1/Lecture 3.pdf", "Originals/Unit 1/Lecture 3.pptx", "Transcribed/Unit 1/Lecture 3.md"]', listed)
+        self.assertIn(
+            '["Originals/Unit 1/Lecture 3.pdf", "Originals/Unit 1/Lecture 3.pptx", "Transcribed/Unit 1/Lecture 3.md"]',
+            listed,
+        )
         picked = [f for f in self.files() if "Lecture 3" in f["path"]]
         self.assertEqual(len(picked), 1)
-        self.assertEqual(self.post({"action": "delete", "from": "materials", "files": [picked[0] | {"path": "Originals/Unit 1/../Unit 1/Lecture 4.pdf"}]})[0], 409)
+        self.assertEqual(
+            self.post(
+                {
+                    "action": "delete",
+                    "from": "materials",
+                    "files": [picked[0] | {"path": "Originals/Unit 1/../Unit 1/Lecture 4.pdf"}],
+                }
+            )[0],
+            409,
+        )
         self.assertEqual(self.post({"action": "delete", "from": "materials", "files": picked}), (200, {"deleted": 1}))
         self.assertEqual([f.name for f in folder.rglob("*") if f.is_file()], ["Lecture 4.pdf"])
 
@@ -841,11 +981,13 @@ class Materials(unittest.TestCase):
 
     def test_related_material_accepts_a_course_relative_text_path(self):
         from compendium.library import related
+
         self.text("Unit 1/Lecture 3.pdf")
         two_page_pdf(self.original("Unit 1/Lecture 3.pdf"))
         guide = self.course / "Practice/2026-11-09 Worked examples.md"
         guide.parent.mkdir()
-        guide.write_text("""---
+        guide.write_text(
+            """---
 title: Worked examples
 course: TST1001
 date: 2026-11-09
@@ -860,7 +1002,9 @@ sources: ["Materials/Transcribed/Unit 1/Lecture 3.md"]
 ```
 
 Compare the rates.
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         self.lib.addresses = server.Addresses(self.data)
         groups = related.groups(self.lib, guide.relative_to(self.data))
         self.assertEqual(len(groups), 1)
@@ -876,8 +1020,7 @@ Compare the rates.
 
     def count(self) -> int | None:
         """The count on the course page's Materials tab, or None without the tab."""
-        m = re.search(r'<a href="#materials">Materials<span class="count">(\d+)</span>',
-                      self.course_page())
+        m = re.search(r'<a href="#materials">Materials<span class="count">(\d+)</span>', self.course_page())
         return int(m[1]) if m else None
 
     def cards(self) -> list[tuple]:
@@ -885,10 +1028,12 @@ Compare the rates.
         item, as (name, address of its main link, the line under the name, [(label, address of
         each link under it), ...]), in order."""
         out = []
-        for m in re.finditer(r'<details class="mat-group fold"( open)?><summary>(.*?)<span class="count">(\d+)</span>|'
-                             r'<li class="mat".*?<a class="t" href="([^"]*)">(.*?)</a>.*?</p>'
-                             r'(?:<p class="sub">(.*?)</p>)?(?:<p class="copies">(.*?)</p>)?</div></li>',
-                             self.course_page()):
+        for m in re.finditer(
+            r'<details class="mat-group fold"( open)?><summary>(.*?)<span class="count">(\d+)</span>|'
+            r'<li class="mat".*?<a class="t" href="([^"]*)">(.*?)</a>.*?</p>'
+            r'(?:<p class="sub">(.*?)</p>)?(?:<p class="copies">(.*?)</p>)?</div></li>',
+            self.course_page(),
+        ):
             if m[2] is not None:
                 out.append(("", f"{html.unescape(m[2])} ({m[3]})", bool(m[1])))
                 continue
@@ -911,12 +1056,18 @@ Compare the rates.
         o = self.address + "materials/Mid Term/"
         for name in ("Lecture 1.pptx", "Lecture 1.pdf", "Lecture 1.docx"):
             self.original("Mid Term/" + name)
-        self.assertEqual(self.cards(), [
-            ("", "Mid Term (1)", True),
-            ("Lecture 1", o + "Lecture 1.pdf", "", [("PDF", o + "Lecture 1.pdf")]),
-        ])
+        self.assertEqual(
+            self.cards(),
+            [
+                ("", "Mid Term (1)", True),
+                ("Lecture 1", o + "Lecture 1.pdf", "", [("PDF", o + "Lecture 1.pdf")]),
+            ],
+        )
         self.text("Mid Term/Lecture 1.pdf")
-        self.assertEqual(self.cards()[1][1:], (o + "Lecture 1.pdf", "Lecture 3", [("Text", o + "Lecture 1"), ("PDF", o + "Lecture 1.pdf")]))
+        self.assertEqual(
+            self.cards()[1][1:],
+            (o + "Lecture 1.pdf", "Lecture 3", [("Text", o + "Lecture 1"), ("PDF", o + "Lecture 1.pdf")]),
+        )
         self.assertEqual(self.count(), 1)
 
     def test_a_material_page_can_be_previewed_without_downloading_the_pdf(self):
@@ -944,12 +1095,14 @@ Compare the rates.
         other = self.data / "Terms/01. Test 2026-27/Other [B]/Materials/Originals/Lecture 1.pdf"
         other.parent.mkdir(parents=True)
         other.write_bytes(b"other")
-        for source in ("Other [B]/Materials/Originals/Lecture 1.pdf",
-                       "Test [A]/Materials/Originals/../../Other [B]/Materials/Originals/Lecture 1.pdf",
-                       "Test [A]/Materials/Originals/Missing.pdf"):
+        for source in (
+            "Other [B]/Materials/Originals/Lecture 1.pdf",
+            "Test [A]/Materials/Originals/../../Other [B]/Materials/Originals/Lecture 1.pdf",
+            "Test [A]/Materials/Originals/Missing.pdf",
+        ):
             self.text("Lecture 1.pdf", MATERIAL.replace("Test [A]/Materials/Originals/Unit 1/Lecture 3.pdf", source))
             page = self.get(self.address + "materials/Lecture 1")[2].decode()
-            self.assertNotIn('<span>Original</span>', page, source)
+            self.assertNotIn("<span>Original</span>", page, source)
 
     def test_only_originals_inside_the_data_folder_are_served(self):
         outside = Path(self.tmp.name) / "secret.pdf"
@@ -961,7 +1114,13 @@ Compare the rates.
         self.assertEqual(self.get(base + "Link.pdf", "raw")[0], 404)
         self.assertEqual(self.get(base + "Link.pdf")[0], 404)
         self.assertEqual(self.get(base + "Inner.pdf", "raw")[0], 200)
-        for path in ("../../../../../../secret.pdf", "Unit 1/../../Practice/x.md", "../Transcribed/x.md", "/etc/passwd", ".lock"):
+        for path in (
+            "../../../../../../secret.pdf",
+            "Unit 1/../../Practice/x.md",
+            "../Transcribed/x.md",
+            "/etc/passwd",
+            ".lock",
+        ):
             self.assertEqual(self.get(base + path)[0], 404, path)
             self.assertEqual(self.get(base + path, "raw")[0], 404, path)
         self.assertEqual([c[0] for c in self.cards()], ["Inner", "Real"])
@@ -976,7 +1135,9 @@ class Addresses(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.data = Path(self.tmp.name) / "data"
         (self.data / ".compendium").mkdir(parents=True)
-        (self.data / ".compendium/config.yaml").write_text('folders:\n  course: "{name}< [{section}]>"\n', encoding="utf-8")
+        (self.data / ".compendium/config.yaml").write_text(
+            'folders:\n  course: "{name}< [{section}]>"\n', encoding="utf-8"
+        )
         self.term = self.data / "Terms/01. Test 2026-27"
         self.term.mkdir(parents=True)
         self.record("A")
@@ -996,7 +1157,9 @@ class Addresses(unittest.TestCase):
     def test_overlapping_terms_label_classes_and_assessments_even_for_the_same_course(self):
         events = "[{date: 2026-11-19, scope: [TST1001], kind: Assessment, title: Quiz}]"
         self.record("A", events)
-        other = (self.term / "Term.yaml").read_text().replace("Test 2026-27", "Second").replace("number: 1", "number: 2")
+        other = (
+            (self.term / "Term.yaml").read_text().replace("Test 2026-27", "Second").replace("number: 1", "number: 2")
+        )
         self.write("Terms/02. Second/Term.yaml", other)
         with mock.patch.object(server.Addresses, "now", dt.datetime(2026, 11, 18, 8)):
             page = self.lib.route("/", "")[2].decode()
@@ -1006,7 +1169,9 @@ class Addresses(unittest.TestCase):
                 self.assertIn(name, section)
 
     def test_an_event_has_its_details_under_it(self):
-        self.record("A", "[{date: 2026-11-19, scope: [TST1001], kind: Exam, title: Midterm, details: Bring <two> pens.}]")
+        self.record(
+            "A", "[{date: 2026-11-19, scope: [TST1001], kind: Exam, title: Midterm, details: Bring <two> pens.}]"
+        )
         with mock.patch.object(server.Addresses, "now", dt.datetime(2026, 11, 18, 8)):
             pages = [self.lib.route(a, "")[2].decode() for a in ("/", "/test-2026-27/TST1001/")]
         for page in pages:
@@ -1022,8 +1187,10 @@ class Addresses(unittest.TestCase):
         file = self.data / ".compendium/config.yaml"
         good = file.read_text(encoding="utf-8")
         course = "/test-2026-27/TST1001/"
-        for text, line, message in ((good + "site: {port: 8642\nnotes: 1\n", "line 4", "that starts on line 3"),
-                                    ("folders: 5\n", "", "folders: 5 is not of type")):
+        for text, line, message in (
+            (good + "site: {port: 8642\nnotes: 1\n", "line 4", "that starts on line 3"),
+            ("folders: 5\n", "", "folders: 5 is not of type"),
+        ):
             file.write_text(text, encoding="utf-8")
             started = server.Library(self.data, self.data.parent / "cache2", "http://compendium.localhost:8642")
             for lib in (self.lib, started):
@@ -1043,13 +1210,17 @@ class Addresses(unittest.TestCase):
                 self.assertEqual(lib.route(course, "")[0], 200)
 
     def test_a_mixed_guide_is_one_file_and_its_export_leaves_reading_data_behind(self):
-        guide = DOCUMENT.replace("Problem set", "Study guide").replace("## A. Code", "## Reading\n\nTry a sum.\n\n## Practice")
+        guide = DOCUMENT.replace("Problem set", "Study guide").replace(
+            "## A. Code", "## Reading\n\nTry a sum.\n\n## Practice"
+        )
         self.write(self.base + "Practice/2026-11-09 Example.md", guide)
         path = "/test-2026-27/TST1001/practice/2026-11-09 Example"
         course = address(self.lib.route("/test-2026-27/TST1001/", "")[2].decode())
         self.assertEqual(course.count(f'href="{path}"'), 1)
         self.assertNotIn("Add each element", course)
-        other = server.Library(self.data.parent / "other", self.data.parent / "cache2", "http://compendium.localhost:8642")
+        other = server.Library(
+            self.data.parent / "other", self.data.parent / "cache2", "http://compendium.localhost:8642"
+        )
         self.assertNotEqual(self.lib.dataset, other.dataset)
         status, _, viewed = self.lib.route(path, "")
         self.assertEqual(status, 200)
@@ -1120,9 +1291,18 @@ class Search(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.data = Path(self.tmp.name) / "data"
         self.course = self.data / "Terms/01. Test 2026-27/Test [A]"
-        self.write("Class Notes/Transcribed/2026-11-09.md", class_transcript(
-            "TST1001", "2026-11-09", "## Rates\n\nThe **reaction rate** grows with heat.\n\n## Heat\n\nNo rate here.\n"))
-        self.write("Class Notes/Transcribed/2026-11-11.md", class_transcript("TST1001", "2026-11-11", "## Kinetics\n\nReaction only.\n"))
+        self.write(
+            "Class Notes/Transcribed/2026-11-09.md",
+            class_transcript(
+                "TST1001",
+                "2026-11-09",
+                "## Rates\n\nThe **reaction rate** grows with heat.\n\n## Heat\n\nNo rate here.\n",
+            ),
+        )
+        self.write(
+            "Class Notes/Transcribed/2026-11-11.md",
+            class_transcript("TST1001", "2026-11-11", "## Kinetics\n\nReaction only.\n"),
+        )
         self.write("Materials/Transcribed/Unit 1/Lecture 3.md", MATERIAL)
         self.write("Practice/2026-11-09 Test MCQs.yaml", BANK)
         self.write("Practice/.2026-11-09 Hidden.md", "reaction rate")
@@ -1142,8 +1322,10 @@ class Search(unittest.TestCase):
         self.assertEqual(status, 200)
         page = body.decode()
         text = lambda h: html.unescape(re.sub(r"<[^>]+>", "", h))
-        return [(address(html.unescape(href)), [text(x) for x in re.findall(r'<p class="hit-line">(.*?)</p>', inner)])
-                for href, inner in re.findall(r'<a class="hit passage" href="([^"]*)">(.*?)</a>', page, re.DOTALL)]
+        return [
+            (address(html.unescape(href)), [text(x) for x in re.findall(r'<p class="hit-line">(.*?)</p>', inner)])
+            for href, inner in re.findall(r'<a class="hit passage" href="([^"]*)">(.*?)</a>', page, re.DOTALL)
+        ]
 
     def test_the_best_passage_links_to_the_rendered_block_and_section(self):
         for query in ("REACTION rate", "rate reaction"):
@@ -1157,7 +1339,9 @@ class Search(unittest.TestCase):
         self.assertEqual(self.hits("reaction here")[0], ("/test-2026-27/Test [A]/notes/2026-11-09", []))
 
     def test_numbers_and_private_parts_of_sources(self):
-        self.write("Practice/2026-11-10 Areas.md", """---
+        self.write(
+            "Practice/2026-11-10 Areas.md",
+            """---
 title: Areas
 ---
 ## Rectangle
@@ -1171,7 +1355,8 @@ fields: [[Area, 12345, hiddenclue]]
 <solution>
 A privateanswer.
 </solution>
-""")
+""",
+        )
         for query in ("85", "12345", "hiddenclue", "0123456789abcdef", "16"):
             self.assertEqual(self.hits(query), [], query)
             self.assertEqual(json.loads(self.lib.route("/search", "suggest=1&q=" + query)[2])["results"], [], query)
@@ -1184,15 +1369,25 @@ A privateanswer.
 
     def test_without_words_the_newest_files_are_listed(self):
         found = json.loads(self.lib.route("/search", "suggest=1&q=")[2])["results"]
-        self.assertEqual([r["title"] for r in found], ["Lecture 3", "Notes of Wed 11 Nov", "Test MCQs", "Notes of Mon 9 Nov"])
+        self.assertEqual(
+            [r["title"] for r in found], ["Lecture 3", "Notes of Wed 11 Nov", "Test MCQs", "Notes of Mon 9 Nov"]
+        )
         self.assertEqual(address(found[1]["url"]), "/test-2026-27/Test [A]/notes/2026-11-11")
-        self.assertEqual([h[0] for h in self.hits("&kind=practice")], ["/test-2026-27/Test [A]/practice/2026-11-09 Test MCQs"])
+        self.assertEqual(
+            [h[0] for h in self.hits("&kind=practice")], ["/test-2026-27/Test [A]/practice/2026-11-09 Test MCQs"]
+        )
         self.assertEqual(self.hits("&course=/other/"), [])
 
     def test_an_activity_is_found_by_the_text_it_shows_not_by_its_code(self):
-        self.write("Practice/2026-11-10 Waves.md", "---\ntitle: Waves\n---\n\n```activity Scaling\n"
-                   "<label for=s>Wavelength slider</label>\n<script>const hiddenVariable = 1;</script>\n```\n")
-        self.assertEqual([h[0].split("?")[0] for h in self.hits("wavelength slider")], ["/test-2026-27/Test [A]/practice/2026-11-10 Waves"])
+        self.write(
+            "Practice/2026-11-10 Waves.md",
+            "---\ntitle: Waves\n---\n\n```activity Scaling\n"
+            "<label for=s>Wavelength slider</label>\n<script>const hiddenVariable = 1;</script>\n```\n",
+        )
+        self.assertEqual(
+            [h[0].split("?")[0] for h in self.hits("wavelength slider")],
+            ["/test-2026-27/Test [A]/practice/2026-11-10 Waves"],
+        )
         self.assertEqual(self.hits("hiddenVariable"), [])
 
 
@@ -1216,7 +1411,9 @@ class Photos(unittest.TestCase):
 
     def saved(self, kind: str, *more: Image.Image) -> bytes:
         buf = io.BytesIO()
-        Image.new("RGB", (3000, 1000), "white").save(buf, kind, **({"save_all": True, "append_images": more} if more else {}))
+        Image.new("RGB", (3000, 1000), "white").save(
+            buf, kind, **({"save_all": True, "append_images": more} if more else {})
+        )
         return buf.getvalue()
 
     def kept(self) -> int:
@@ -1227,7 +1424,9 @@ class Photos(unittest.TestCase):
         self.assertEqual((status, len(reply["photos"])), (200, 1))
         address = "/_library/ask/photos/" + reply["photos"][0]
         status, headers, body = self.lib.route(address, "")
-        self.assertEqual((status, headers["Content-Type"], max(Image.open(io.BytesIO(body)).size)), (200, "image/jpeg", 2200))
+        self.assertEqual(
+            (status, headers["Content-Type"], max(Image.open(io.BytesIO(body)).size)), (200, "image/jpeg", 2200)
+        )
         self.assertEqual(self.lib.ask.post("forget", json.dumps({"photo": reply["photos"][0]}).encode(), None)[0], 200)
         self.assertEqual(self.lib.route(address, "")[0], 404)
 
@@ -1267,24 +1466,48 @@ class Inbox(unittest.TestCase):
         return self.lib.add(name, {"Origin": origin}, len(content), io.BytesIO(content))[0]
 
     def post(self, **request) -> int:
-        return self.lib.post("/inbox", {"Origin": self.ORIGIN, "Content-Type": "application/json"}, json.dumps(request).encode())[0]
+        return self.lib.post(
+            "/inbox", {"Origin": self.ORIGIN, "Content-Type": "application/json"}, json.dumps(request).encode()
+        )[0]
 
     def page(self) -> str:
         status, _, body = self.lib.route("/inbox", "")
         self.assertEqual(status, 200)
-        return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body.decode().split('<section id="files">')[1].split('<section id="notes-to-add">')[0])))
+        return html.unescape(
+            re.sub(
+                r"\s+",
+                " ",
+                re.sub(
+                    r"<[^>]+>",
+                    " ",
+                    body.decode().split('<section id="files">')[1].split('<section id="notes-to-add">')[0],
+                ),
+            )
+        )
 
     def job(self, kind, path="", at=1.0, queued=False):
         chat = self.lib.ask.new()
         self.lib.ask.chats[chat.path.stem] = chat
-        chat.events = [{"ask": "", "agent": "claude", "aside": kind, "title": "Test", "about": [{"path": path}] if path else [], "at": at} | ({"queued": True} if queued else {})]
+        chat.events = [
+            {
+                "ask": "",
+                "agent": "claude",
+                "aside": kind,
+                "title": "Test",
+                "about": [{"path": path}] if path else [],
+                "at": at,
+            }
+            | ({"queued": True} if queued else {})
+        ]
         return chat
 
     def test_files_and_folders_are_added_under_free_names(self):
         for name in ("scan.pdf", "scan.pdf", "Week 5/Sheet.pdf"):
             self.assertEqual(self.add(name), 200)
-        self.assertEqual(sorted(f.relative_to(self.inbox).as_posix() for f in self.inbox.rglob("*") if f.is_file()),
-                         ["Week 5/Sheet.pdf", "scan (2).pdf", "scan.pdf"])
+        self.assertEqual(
+            sorted(f.relative_to(self.inbox).as_posix() for f in self.inbox.rglob("*") if f.is_file()),
+            ["Week 5/Sheet.pdf", "scan (2).pdf", "scan.pdf"],
+        )
         self.assertIn("Week 5 1 file", self.page())
 
     def test_nothing_is_added_outside_the_inbox_or_by_another_site(self):
@@ -1314,8 +1537,11 @@ class Inbox(unittest.TestCase):
                 if not source.tell():
                     self.assertEqual(self.add("scan.pdf", b"second"), 200)
                 return super().read(n)
+
         self.assertEqual(self.lib.add("scan.pdf", {"Origin": self.ORIGIN}, 5, Slow(b"first"))[0], 200)
-        self.assertEqual({f.name: f.read_bytes() for f in self.inbox.iterdir()}, {"scan.pdf": b"second", "scan (2).pdf": b"first"})
+        self.assertEqual(
+            {f.name: f.read_bytes() for f in self.inbox.iterdir()}, {"scan.pdf": b"second", "scan (2).pdf": b"first"}
+        )
 
     @unittest.skipIf(os.name == "nt", "links need a permission on Windows")
     def test_nothing_is_added_through_a_link_out_of_the_inbox(self):
@@ -1332,41 +1558,74 @@ class Inbox(unittest.TestCase):
         run = self.job("inbox", "Inbox/a.pdf", at=time.time() - 5)
         run.turn = mock.Mock(asked=None)
         # before the agent has begun the batch, of the files it was asked for
-        self.assertRegex(self.page(), "Inbox 0 of 1 done Looking through your files Stop a.pdf Waiting 2 files waiting .* b.pdf PDF c.pdf PDF .* Sort only Sort and transcribe")
+        self.assertRegex(
+            self.page(),
+            "Inbox 0 of 1 done Looking through your files Stop a.pdf Waiting 2 files waiting .* b.pdf PDF c.pdf PDF .* Sort only Sort and transcribe",
+        )
         run.events[0]["about"] = [{"path": "Inbox"}]
-        self.assertIn("Inbox 0 of 3 done Looking through your files Stop a.pdf Waiting b.pdf Waiting c.pdf Waiting Nothing else waiting", self.page())
+        self.assertIn(
+            "Inbox 0 of 3 done Looking through your files Stop a.pdf Waiting b.pdf Waiting c.pdf Waiting Nothing else waiting",
+            self.page(),
+        )
         run.turn.asked = {"allow": "1", "wants": "Codex wants to run a command", "what": "git push"}
-        self.assertIn(f'data-c="{run.path.stem}" data-allow="{{&quot;allow&quot;', self.lib.route("/inbox", "")[2].decode())
+        self.assertIn(
+            f'data-c="{run.path.stem}" data-allow="{{&quot;allow&quot;', self.lib.route("/inbox", "")[2].decode()
+        )
         run.turn.asked = None
         at = dt.datetime(2026, 11, 10, 9, 5, tzinfo=self.lib.addresses.now.tzinfo).timestamp()
-        run.events += [{"text": "Looking through", "at": at}, {"text": " `your` 3 files.", "at": at + 1}, {"step": "1", "at": at + 2},
-                       {"text": "\n\nWriting up Test.", "at": at + 60}, {"text": "\n\nWri", "at": at + 120}]
+        run.events += [
+            {"text": "Looking through", "at": at},
+            {"text": " `your` 3 files.", "at": at + 1},
+            {"step": "1", "at": at + 2},
+            {"text": "\n\nWriting up Test.", "at": at + 60},
+            {"text": "\n\nWri", "at": at + 120},
+        ]
         (originals / "2026-11-09.pdf").write_bytes(b"x")
         reports = self.data / ".compendium/reports"
         reports.mkdir(parents=True)
-        (reports / "2026-11-10 0900.yaml").write_text("""started: 2026-11-10 09:00
+        (reports / "2026-11-10 0900.yaml").write_text(
+            """started: 2026-11-10 09:00
 items:
 - file: a.pdf
   became: [Terms/01. Test 2026-27/Test/Class Notes/Originals/2026-11-09.pdf]
 - file: b.pdf
 - file: c.pdf
   left: Which course is this from?
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         (self.inbox / "a.pdf").unlink()
         self.add("d.pdf")
         page = self.page()
         self.assertNotIn("Latest report", page)  # it is under way
-        self.assertRegex(page, "2 files waiting Add files Add folder c.pdf PDF Which course is this from\\? d.pdf PDF .*Show in folder Sort only Sort and transcribe")
-        self.assertIn("Inbox 0 of 3 done Writing up Test 09:05 Looking through your 3 files 09:06 Writing up Test Stop a.pdf Being transcribed b.pdf Waiting c.pdf Which course", page)
+        self.assertRegex(
+            page,
+            "2 files waiting Add files Add folder c.pdf PDF Which course is this from\\? d.pdf PDF .*Show in folder Sort only Sort and transcribe",
+        )
+        self.assertIn(
+            "Inbox 0 of 3 done Writing up Test 09:05 Looking through your 3 files 09:06 Writing up Test Stop a.pdf Being transcribed b.pdf Waiting c.pdf Which course",
+            page,
+        )
         (originals.parent / "Transcribed").mkdir()
-        (originals.parent / "Transcribed/2026-11-09.md").write_text(class_transcript("TST1001", "2026-11-09"), encoding="utf-8")
+        (originals.parent / "Transcribed/2026-11-09.md").write_text(
+            class_transcript("TST1001", "2026-11-09"), encoding="utf-8"
+        )
         # each job that waits has its files, and those left are offered
         self.job("inbox", "Inbox/d.pdf", at=time.time(), queued=True)
-        self.assertRegex(self.page(), "Inbox 1 file Starts next Cancel d.pdf PDF 1 file waiting .* c.pdf PDF .* Sort only Sort and transcribe")
+        self.assertRegex(
+            self.page(),
+            "Inbox 1 file Starts next Cancel d.pdf PDF 1 file waiting .* c.pdf PDF .* Sort only Sort and transcribe",
+        )
         self.job("degree", at=time.time() + 1, queued=True)
         self.job("inbox", "Inbox", at=time.time() + 2, queued=True)
-        self.assertRegex(self.page(), "Degree and grades Waiting Cancel Inbox 1 file Waiting Cancel c.pdf PDF .* Nothing else waiting")
-        self.assertIn("Inbox 1 of 3 done Writing up Test 09:05 Looking through your 3 files 09:06 Writing up Test Stop a.pdf Test: Notes of Mon 9 Nov", self.page())
+        self.assertRegex(
+            self.page(),
+            "Degree and grades Waiting Cancel Inbox 1 file Waiting Cancel c.pdf PDF .* Nothing else waiting",
+        )
+        self.assertIn(
+            "Inbox 1 of 3 done Writing up Test 09:05 Looking through your 3 files 09:06 Writing up Test Stop a.pdf Test: Notes of Mon 9 Nov",
+            self.page(),
+        )
         # once it failed, its report has what was done and what went wrong
         self.lib.ask.chats = {run.path.stem: run}
         run.turn = None
@@ -1386,29 +1645,39 @@ items:
             self.assertIn("resumes on Friday at 15:02", self.page())
 
     def test_an_empty_inbox_leads_to_finding_coursework(self):
-        self.assertIn("Nothing waiting Add files Add folder Add notes, slides or anything else from your courses. "
-                      "Coursework mixed in with other files? Let your agent pick it out Reports All reports", self.page())
+        self.assertIn(
+            "Nothing waiting Add files Add folder Add notes, slides or anything else from your courses. "
+            "Coursework mixed in with other files? Let your agent pick it out Reports All reports",
+            self.page(),
+        )
         self.assertIn('href="/inbox/find"', self.lib.route("/inbox", "")[2].decode())
         page = self.lib.route("/inbox/find", "")[2].decode()
         self.assertIn('data-give="coursework" data-title="Your coursework"', page)
-        self.assertNotIn("data-clip", page.split('data-give="coursework"')[1].split("</textarea>")[1].split("</div></div>")[0])
+        self.assertNotIn(
+            "data-clip", page.split('data-give="coursework"')[1].split("</textarea>")[1].split("</div></div>")[0]
+        )
         self.assertEqual(self.lib.route("/inbox/find/", "")[:2], (301, {"Location": "/inbox/find"}))
 
     def test_a_report_says_what_each_file_became_or_why_it_stays(self):
         notes = self.data / "Terms/01. Test 2026-27/Test/Class Notes"
         for name, folder in (("2026-11-09.pdf", "Originals"), ("2026-11-09.md", "Transcribed")):
             (notes / folder).mkdir(parents=True)
-            (notes / folder / name).write_text(class_transcript("TST1001", "2026-11-09") if name.endswith(".md") else "scan", encoding="utf-8")
+            (notes / folder / name).write_text(
+                class_transcript("TST1001", "2026-11-09") if name.endswith(".md") else "scan", encoding="utf-8"
+            )
         self.add("odd.pdf")
         reports = self.data / ".compendium/reports"
         reports.mkdir(parents=True)
-        (reports / "2026-11-10 0900.yaml").write_text("""started: 2026-11-10 09:00
+        (reports / "2026-11-10 0900.yaml").write_text(
+            """started: 2026-11-10 09:00
 items:
 - file: scan.pdf
   became: [Terms/01. Test 2026-27/Test/Class Notes/Originals/2026-11-09.pdf]
 - file: odd.pdf
   left: Which course is this from?
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         waiting, reported = self.page().split("Latest report All reports")
         self.assertIn("odd.pdf PDF Which course is this from?", waiting)
         self.assertIn("2 files, 1 not processed, 1 place to check", reported)
@@ -1417,8 +1686,17 @@ items:
         # under them, what the agent said at the end of the run that began the batch
         at = dt.datetime(2026, 11, 10, 9, tzinfo=self.lib.addresses.now.tzinfo).timestamp()
         self.lib.ask.chats["run"] = run = self.lib.ask.new()
-        run.events = [{"ask": "", "agent": "claude", "aside": "inbox", "at": at - 5}, {"text": "Reading."}, {"step": "1"}, {"text": "**Check** the last"},
-                      {"text": " line."}, {"end": "done", "at": at + 60}, {"ask": "Thanks", "at": at + 90}, {"text": "Bye."}, {"end": "done", "at": at + 95}]
+        run.events = [
+            {"ask": "", "agent": "claude", "aside": "inbox", "at": at - 5},
+            {"text": "Reading."},
+            {"step": "1"},
+            {"text": "**Check** the last"},
+            {"text": " line."},
+            {"end": "done", "at": at + 60},
+            {"ask": "Thanks", "at": at + 90},
+            {"text": "Bye."},
+            {"end": "done", "at": at + 95},
+        ]
         self.assertRegex(self.page(), "odd.pdf Which course is this from\\? Check the last line. Ask about this *$")
         self.assertNotIn("Reading.", self.page())
         for change in ({"end": "stopped", "at": at + 60}, {"end": "done", "at": at - 1}):
@@ -1428,12 +1706,17 @@ items:
     def test_a_report_groups_files_by_where_they_went(self):
         reports, term = self.data / ".compendium/reports", "Terms/01. Test 2026-27"
         reports.mkdir(parents=True)
-        items = "".join(f"- file: chem/{n}.pdf\n  became: ['{term}/Test/Materials/Originals/Sheet {n}.pdf']\n" for n in range(1, 7))
+        items = "".join(
+            f"- file: chem/{n}.pdf\n  became: ['{term}/Test/Materials/Originals/Sheet {n}.pdf']\n" for n in range(1, 7)
+        )
         items += f"- file: plan.pdf\n  became: ['{term}/Exam plan.pdf']\n- file: card.pdf\n  became: [Extra/Card.pdf]\n- file: page 1.jpg\n  became: [Extra/Pages.pdf]\n- file: page 2.jpg\n  became: [Extra/Pages.pdf]\n- file: late.pdf\n"
         (reports / "2026-11-10 090000.yaml").write_text("started: 2026-11-10 09:00\nitems:\n" + items, encoding="utf-8")
         page = self.page()
-        self.assertRegex(page, "11 files, 1 not processed Tue 10 Nov, 09:00 Test Sheet 1.pdf Sheet 2.pdf Sheet 3.pdf 3 more Sheet 4.pdf Sheet 5.pdf Sheet 6.pdf "
-                               "Test 2026-27 Exam plan.pdf Extra Card.pdf Pages.pdf Not processed late.pdf Ask about this")
+        self.assertRegex(
+            page,
+            "11 files, 1 not processed Tue 10 Nov, 09:00 Test Sheet 1.pdf Sheet 2.pdf Sheet 3.pdf 3 more Sheet 4.pdf Sheet 5.pdf Sheet 6.pdf "
+            "Test 2026-27 Exam plan.pdf Extra Card.pdf Pages.pdf Not processed late.pdf Ask about this",
+        )
 
     def test_help_links_to_the_pages_it_speaks_of(self):
         status, _, body = self.lib.route("/help", "")
@@ -1457,14 +1740,29 @@ items:
     def test_reports_lists_every_run_the_latest_first(self):
         reports = self.data / ".compendium/reports"
         reports.mkdir(parents=True)
-        (reports / "2026-11-10 090000.yaml").write_text("started: 2026-11-10 09:00\nitems:\n- file: odd.pdf\n  left: Which course?\n", encoding="utf-8")
+        (reports / "2026-11-10 090000.yaml").write_text(
+            "started: 2026-11-10 09:00\nitems:\n- file: odd.pdf\n  left: Which course?\n", encoding="utf-8"
+        )
         at = dt.datetime(2026, 11, 10, 9, tzinfo=self.lib.addresses.now.tzinfo).timestamp()
         self.lib.ask.chats["run"] = run = self.lib.ask.new()
-        run.events = [{"ask": "", "about": [{"path": "Terms/01. Test 2026-27/Test"}], "agent": "claude", "aside": "notes", "title": "Test", "at": at + 3600},
-                      {"text": "The notes of 9 November stop early."}, {"end": "done", "at": at + 3700, "transcribed": ["2026-11-02", "2026-11-09"]}]
+        run.events = [
+            {
+                "ask": "",
+                "about": [{"path": "Terms/01. Test 2026-27/Test"}],
+                "agent": "claude",
+                "aside": "notes",
+                "title": "Test",
+                "at": at + 3600,
+            },
+            {"text": "The notes of 9 November stop early."},
+            {"end": "done", "at": at + 3700, "transcribed": ["2026-11-02", "2026-11-09"]},
+        ]
         page = self.lib.route("/reports", "")[2].decode()
-        body = " ".join(re.sub("<[^>]+>", " ", page[page.index('class="listed'):page.index("</main>")]).split())
-        self.assertRegex(body, "Test 2 classes transcribed Tue 10 Nov, 10:01 The notes of 9 November stop early. Ask about this Inbox 1 file, 1 not processed Tue 10 Nov, 09:00 Not processed odd.pdf Which course\\?")
+        body = " ".join(re.sub("<[^>]+>", " ", page[page.index('class="listed') : page.index("</main>")]).split())
+        self.assertRegex(
+            body,
+            "Test 2 classes transcribed Tue 10 Nov, 10:01 The notes of 9 November stop early. Ask about this Inbox 1 file, 1 not processed Tue 10 Nov, 09:00 Not processed odd.pdf Which course\\?",
+        )
         run.events[1:] = [{"error": "It ended.", "at": at + 3700}]
         self.assertRegex(self.reports(), "^Test Failed Tue 10 Nov, 10:01 It ended. Ask about this Inbox 1 file")
         run.events[1]["transcribed"] = ["2026-11-02"]
@@ -1474,21 +1772,34 @@ items:
 
     def reports(self):
         page = self.lib.route("/reports", "")[2].decode()
-        return " ".join(re.sub("<[^>]+>", " ", page[page.index('class="listed'):page.index("</main>")]).split()).removeprefix('class="listed reports"> ')
+        return " ".join(
+            re.sub("<[^>]+>", " ", page[page.index('class="listed') : page.index("</main>")]).split()
+        ).removeprefix('class="listed reports"> ')
 
     def test_reports_of_coursework_and_the_degree(self):
         at = dt.datetime(2026, 11, 10, 9, tzinfo=self.lib.addresses.now.tzinfo).timestamp()
         term, chat = "Terms/01. Test 2026-27", self.job("coursework", at=at)
-        files = [f"{term}/Test/Class Notes/Originals/2026-11-09.pdf"] + [f"{term}/Test/Materials/Originals/Sheet {n}.pdf" for n in range(1, 6)] + [f"{term}/Other/Work/Essay/essay.docx"]
+        files = (
+            [f"{term}/Test/Class Notes/Originals/2026-11-09.pdf"]
+            + [f"{term}/Test/Materials/Originals/Sheet {n}.pdf" for n in range(1, 6)]
+            + [f"{term}/Other/Work/Essay/essay.docx"]
+        )
         chat.events += [{"text": "I left out **Games**.", "at": at}, {"end": "done", "copied": files, "at": at + 60}]
-        self.job("degree", at=at).events.extend([{"text": "What is an A+ worth?", "at": at}, {"end": "done", "at": at + 120}])
-        self.job("inbox", "Inbox", at=at).events.extend([{"text": "Nothing to sort.", "at": at}, {"end": "done", "at": at + 180}])
+        self.job("degree", at=at).events.extend(
+            [{"text": "What is an A+ worth?", "at": at}, {"end": "done", "at": at + 120}]
+        )
+        self.job("inbox", "Inbox", at=at).events.extend(
+            [{"text": "Nothing to sort.", "at": at}, {"end": "done", "at": at + 180}]
+        )
         self.job("inbox", "Inbox", at=at).events.append({"error": "It could not start.", "at": at + 240})
         self.job("degree", at=at).events.append({"end": "stopped", "at": at + 300})
-        self.assertEqual(self.reports(), "Inbox Failed Tue 10 Nov, 09:04 It could not start. Ask about this Inbox Tue 10 Nov, 09:03 Nothing to sort. Ask about this "
-                                         "Degree and grades Tue 10 Nov, 09:02 What is an A+ worth? Ask about this Your coursework 7 files copied Tue 10 Nov, 09:01 "
-                                         "Other Test 2026-27 essay.docx Test Test 2026-27 Notes of Mon 9 Nov Sheet 1.pdf Sheet 2.pdf 3 more Sheet 3.pdf Sheet 4.pdf Sheet 5.pdf "
-                                         "I left out Games . Ask about this")
+        self.assertEqual(
+            self.reports(),
+            "Inbox Failed Tue 10 Nov, 09:04 It could not start. Ask about this Inbox Tue 10 Nov, 09:03 Nothing to sort. Ask about this "
+            "Degree and grades Tue 10 Nov, 09:02 What is an A+ worth? Ask about this Your coursework 7 files copied Tue 10 Nov, 09:01 "
+            "Other Test 2026-27 essay.docx Test Test 2026-27 Notes of Mon 9 Nov Sheet 1.pdf Sheet 2.pdf 3 more Sheet 3.pdf Sheet 4.pdf Sheet 5.pdf "
+            "I left out Games . Ask about this",
+        )
 
 
 class WrittenCode(unittest.TestCase):

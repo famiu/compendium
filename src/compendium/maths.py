@@ -1,5 +1,6 @@
 """Formulas in LaTeX as MathML: KaTeX's, changed where browsers draw it differently, and
 split so that a formula wider than the page wraps."""
+
 import html
 import re
 import unicodedata
@@ -7,9 +8,18 @@ import unicodedata
 from compendium.engine import engine
 
 UNARY = re.compile(r"(<mo\b[^>]*>([^<)\]}⟩⌋⌉!′″|‖⋯…⋮⋱]+)</mo>)<mo>([+−±∓])</mo>")
-VARIANT = re.compile(r'<mi mathvariant="(script|double-struck|fraktur|bold|bold-italic|bold-script|sans-serif)">([A-Za-z0-9]+)</mi>')
-VARIANT_NAMES = {"script": "SCRIPT", "double-struck": "DOUBLE-STRUCK", "fraktur": "FRAKTUR", "bold": "BOLD",
-                 "bold-italic": "BOLD ITALIC", "bold-script": "BOLD SCRIPT", "sans-serif": "SANS-SERIF"}
+VARIANT = re.compile(
+    r'<mi mathvariant="(script|double-struck|fraktur|bold|bold-italic|bold-script|sans-serif)">([A-Za-z0-9]+)</mi>'
+)
+VARIANT_NAMES = {
+    "script": "SCRIPT",
+    "double-struck": "DOUBLE-STRUCK",
+    "fraktur": "FRAKTUR",
+    "bold": "BOLD",
+    "bold-italic": "BOLD ITALIC",
+    "bold-script": "BOLD SCRIPT",
+    "sans-serif": "SANS-SERIF",
+}
 LETTERLIKE = {"SCRIPT": "SCRIPT", "DOUBLE-STRUCK": "DOUBLE-STRUCK", "FRAKTUR": "BLACK-LETTER"}
 
 
@@ -18,7 +28,11 @@ def styled(variant: str, text: str) -> str:
     browser draws, unlike the mathvariant attribute."""
     name, out = VARIANT_NAMES[variant], []
     for c in text:
-        kind = "DIGIT " + unicodedata.name(c).split()[-1] if c.isdigit() else ("CAPITAL " if c.isupper() else "SMALL ") + c.upper()
+        kind = (
+            "DIGIT " + unicodedata.name(c).split()[-1]
+            if c.isdigit()
+            else ("CAPITAL " if c.isupper() else "SMALL ") + c.upper()
+        )
         for candidate in (f"MATHEMATICAL {name} {kind}", f"{LETTERLIKE.get(name, name)} {kind}"):
             try:
                 out.append(unicodedata.lookup(candidate))
@@ -30,7 +44,9 @@ def styled(variant: str, text: str) -> str:
     return "".join(out)
 
 
-WORDS = re.compile(r"(?<=</mo>)<mtext>([^<]*[^<\s][^<]*)</mtext>|<mtext>([^<]*[^<\s][^<]*)</mtext>(?=<mo\b)")  # beside an operator
+WORDS = re.compile(
+    r"(?<=</mo>)<mtext>([^<]*[^<\s][^<]*)</mtext>|<mtext>([^<]*[^<\s][^<]*)</mtext>(?=<mo\b)"
+)  # beside an operator
 TEX: dict[tuple[str, bool], dict] = {}  # KaTeX's output, by formula and display
 TEX_KEEP = 50_000  # formulas remembered at most
 
@@ -45,7 +61,11 @@ def prerender_tex(formulas) -> None:
     TEX.update(zip(todo, engine().call("texs", [list(f) for f in todo])))
 
 
-MATH_DISPLAY = {"math_inline": False, "math_inline_double": True, "math_block": True}  # each math token: whether display
+MATH_DISPLAY = {
+    "math_inline": False,
+    "math_inline_double": True,
+    "math_block": True,
+}  # each math token: whether display
 
 
 def render_tex(src: str, display: bool) -> str:
@@ -56,10 +76,24 @@ def render_tex(src: str, display: bool) -> str:
     if "error" in r:
         raise ValueError(r["error"])
     # The TeX source KaTeX keeps beside the MathML is never shown; leave it out.
-    out = re.sub(r"<semantics>(.*)<annotation encoding=\"application/x-tex\">.*?</annotation></semantics>", r"\1",
-                 r["html"], flags=re.DOTALL)
-    out = VARIANT.sub(lambda m: (f'<mi mathvariant="normal">{styled(m[1], m[2])}</mi>' if len(m[2]) == 1 else f"<mi>{styled(m[1], m[2])}</mi>")
-                      if styled(m[1], m[2]) else m[0], out)
+    out = re.sub(
+        r"<semantics>(.*)<annotation encoding=\"application/x-tex\">.*?</annotation></semantics>",
+        r"\1",
+        r["html"],
+        flags=re.DOTALL,
+    )
+    out = VARIANT.sub(
+        lambda m: (
+            (
+                f'<mi mathvariant="normal">{styled(m[1], m[2])}</mi>'
+                if len(m[2]) == 1
+                else f"<mi>{styled(m[1], m[2])}</mi>"
+            )
+            if styled(m[1], m[2])
+            else m[0]
+        ),
+        out,
+    )
     # Browsers take <mtext> for a space, so the operator of "rate = speed" would have its room around the formula.
     out = WORDS.sub(r'<mi mathvariant="normal">\1\2</mi>', out)
     # A sign right after another operator, as in x = -1, is unary: browsers would space it as binary.
@@ -75,7 +109,7 @@ def boxes(m: str) -> str:
     draws a border round: Chromium does not draw menclose."""
     out, stack, at = [], [], 0
     for t in MENCLOSE.finditer(m):
-        out.append(m[at:t.start()])
+        out.append(m[at : t.start()])
         if t[0].startswith("</"):
             out.append("</mrow>" if stack.pop() else t[0])
         else:
@@ -105,7 +139,7 @@ def math_children(s: str) -> list[str]:
         elif m[1]:
             depth -= 1
             if depth == 0:
-                out.append(s[start:m.end()])
+                out.append(s[start : m.end()])
         else:
             if depth == 0:
                 start = m.start()
@@ -115,8 +149,19 @@ def math_children(s: str) -> list[str]:
 
 APPLY = "<mo>\u2061</mo>"  # what KaTeX puts after a function name, and browsers draw as nothing
 THIN = '<mspace width="0.1667em"></mspace>'
-FUNCTION = re.compile(rf"<(?:msup|msub|msubsup|munder|mover|munderover)><mrow><mi\b[^>]*>[^<]+</mi>{APPLY}</mrow>")  # with a script or limits
-ROWS = {"math", "mrow", "mstyle", "mtd", "msqrt", "mpadded", "mphantom", "menclose"}  # elements that set their children in a row
+FUNCTION = re.compile(
+    rf"<(?:msup|msub|msubsup|munder|mover|munderover)><mrow><mi\b[^>]*>[^<]+</mi>{APPLY}</mrow>"
+)  # with a script or limits
+ROWS = {
+    "math",
+    "mrow",
+    "mstyle",
+    "mtd",
+    "msqrt",
+    "mpadded",
+    "mphantom",
+    "menclose",
+}  # elements that set their children in a row
 SPACE = re.compile(r"<mspace\b|<mtext>\s*</mtext>")
 BRACKETED = re.compile(r"<mrow><mo\b[^>]*>[(\[{⟨⌊⌈]</mo>")
 
@@ -125,22 +170,30 @@ def space_functions(m: str) -> str:
     """MathML with the thin space TeX sets between a function name and what stands beside
     it, as in 2 ln x. An operator or bracket beside the name keeps its own spacing."""
     tag = MATH_TAG.match(m)
-    if APPLY not in m or not (kids := math_children(m[tag.end():m.rindex("</")])):
+    if APPLY not in m or not (kids := math_children(m[tag.end() : m.rindex("</")])):
         return m
     kids = [space_functions(k) for k in kids]
     if tag[2] not in ROWS:  # each child has a place of its own, as in a fraction or a superscript
-        return tag[0] + "".join(k for k in kids if k != APPLY) + m[m.rindex("</"):]
+        return tag[0] + "".join(k for k in kids if k != APPLY) + m[m.rindex("</") :]
     out = kids[:1]
     for i, (a, b) in enumerate(zip(kids, kids[1:]), 1):
         after = a == APPLY or FUNCTION.match(a)
-        before = b != APPLY and (kids[i + 1:i + 2] == [APPLY] or FUNCTION.match(b))
+        before = b != APPLY and (kids[i + 1 : i + 2] == [APPLY] or FUNCTION.match(b))
         op = MATH_OP.match(a)
-        if (not SPACE.match(a) and not SPACE.match(b)
-                and (after and not b.startswith("<mo") and not BRACKETED.match(b)
-                     or before and (not op or op[1] in CLOSING or op[1] == "!"))):
+        if (
+            not SPACE.match(a)
+            and not SPACE.match(b)
+            and (
+                after
+                and not b.startswith("<mo")
+                and not BRACKETED.match(b)
+                or before
+                and (not op or op[1] in CLOSING or op[1] == "!")
+            )
+        ):
             out.append(THIN)
         out.append(b)
-    return tag[0] + "".join(out) + m[m.rindex("</"):]
+    return tag[0] + "".join(out) + m[m.rindex("</") :]
 
 
 def break_ops(kids: list[str]) -> dict[int, str]:
@@ -179,7 +232,7 @@ def wrap_points(m: str) -> str:
     kids = math_children(root[2])
     pieces, start = [], 0
     for i in break_ops(kids):
-        pieces.append("".join(kids[start:i + 1]))
+        pieces.append("".join(kids[start : i + 1]))
         start = i + 1
     if not pieces:
         return m
@@ -194,9 +247,13 @@ CONNECTIVE = re.compile(r"^<(mo|mtext)\b[^>]*>[^<]*</\1>$")
 def stack_equations(m: str) -> str:
     """Give each equation its own row when uneven rows of independent equations
     would leave gaps as wide as the longest result in each column."""
-    table = re.fullmatch(r'(<span class="katex"><math [^>]*>)(<mtable [^>]*?)'
-                         r'columnalign="right left(?: right left)+" columnspacing="[^"]+">'
-                         r'(.*)</mtable></math></span>', m, re.DOTALL)
+    table = re.fullmatch(
+        r'(<span class="katex"><math [^>]*>)(<mtable [^>]*?)'
+        r'columnalign="right left(?: right left)+" columnspacing="[^"]+">'
+        r"(.*)</mtable></math></span>",
+        m,
+        re.DOTALL,
+    )
     if not table:
         return m
     rows = [math_children(row.removeprefix("<mtr>").removesuffix("</mtr>")) for row in math_children(table[3])]
@@ -208,8 +265,13 @@ def stack_equations(m: str) -> str:
             if not re.sub(r"<[^>]+>", "", lhs).strip() or not re.sub(r"<[^>]+>", "", rhs).lstrip().startswith("="):
                 return m
             lines.append(f"<mtr>{lhs}{rhs}</mtr>")
-    return (table[1] + table[2] + 'columnalign="right left" columnspacing="0em">'
-            + "".join(lines) + "</mtable></math></span>")
+    return (
+        table[1]
+        + table[2]
+        + 'columnalign="right left" columnspacing="0em">'
+        + "".join(lines)
+        + "</mtable></math></span>"
+    )
 
 
 def flow_points(m: str) -> str:
@@ -231,7 +293,7 @@ def flow_points(m: str) -> str:
     def piece(kids, first):
         if not first and MATH_OP.match(kids[0]):  # an operator that opens a line keeps its spacing
             kids = [kids[0].replace("<mo", '<mo form="infix"', 1), *kids[1:]]
-        return f"""<span class="mf-piece">{open_tag}<mrow>{''.join(kids)}</mrow></math></span>"""
+        return f"""<span class="mf-piece">{open_tag}<mrow>{"".join(kids)}</mrow></math></span>"""
 
     def group(kids):
         out = []
@@ -260,4 +322,8 @@ def flow_points(m: str) -> str:
         return m
     wide = any(QUAD.match(kids[i])[1] == "2" for i in gaps)
     cls = "katex math-flow" + (" mf-qq" if wide else " mf-q" if gaps else "")
-    return f'<span class="{cls}">' + " ".join('<span class="mf-group">' + "<wbr>".join(g) + "</span>" for g in groups) + "</span>"
+    return (
+        f'<span class="{cls}">'
+        + " ".join('<span class="mf-group">' + "<wbr>".join(g) + "</span>" for g in groups)
+        + "</span>"
+    )

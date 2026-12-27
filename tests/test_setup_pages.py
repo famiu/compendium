@@ -7,9 +7,30 @@ from unittest import mock
 from compendium import config, resolve
 from compendium.library import agents_page, server, setup_pages, studies
 
-STUDIES = {"university": "University of Example", "short": "UE", "program": "Biology", "term": "quarter", "zone": "Europe/London", "dates": "Wed 10 Feb, 14:00", "name": ""}
-TERM = {"name": "Fall 2030", "number": "1", "first": "2030-09-02", "last": "", "version": "",
-        "courses": [{"code": "BIO101", "name": "Biology", "was": "", "times": [{"days": [0], "start": "09:00", "end": "10:00", "room": ""}]}]}
+STUDIES = {
+    "university": "University of Example",
+    "short": "UE",
+    "program": "Biology",
+    "term": "quarter",
+    "zone": "Europe/London",
+    "dates": "Wed 10 Feb, 14:00",
+    "name": "",
+}
+TERM = {
+    "name": "Fall 2030",
+    "number": "1",
+    "first": "2030-09-02",
+    "last": "",
+    "version": "",
+    "courses": [
+        {
+            "code": "BIO101",
+            "name": "Biology",
+            "was": "",
+            "times": [{"days": [0], "start": "09:00", "end": "10:00", "room": ""}],
+        }
+    ],
+}
 
 
 class Setup(unittest.TestCase):
@@ -20,7 +41,19 @@ class Setup(unittest.TestCase):
         self.data.mkdir()
         config.init(self.data)
         self.agent = True
-        self.enterContext(mock.patch.object(agents_page.agents, "status", lambda agent: {"id": agent, "name": agent, "installed": True, "usable": self.agent, "reason": "" if self.agent else "No."}))
+        self.enterContext(
+            mock.patch.object(
+                agents_page.agents,
+                "status",
+                lambda agent: {
+                    "id": agent,
+                    "name": agent,
+                    "installed": True,
+                    "usable": self.agent,
+                    "reason": "" if self.agent else "No.",
+                },
+            )
+        )
         self.enterContext(mock.patch.object(agents_page, "last", (0, [])))
         self.enterContext(mock.patch.object(agents_page, "NOW", 0))
         self.lib = server.Library(self.data, self.data.parent / "cache", "http://localhost:8642")
@@ -33,7 +66,11 @@ class Setup(unittest.TestCase):
     def post(self, step="", status=200, **sent):
         if step == "studies":
             sent["version"] = studies.version(self.lib)
-        code, _, body = self.lib.post("/setup" + ("/" + step if step else ""), {"Origin": self.lib.address, "Content-Type": "application/json"}, json.dumps(sent).encode())
+        code, _, body = self.lib.post(
+            "/setup" + ("/" + step if step else ""),
+            {"Origin": self.lib.address, "Content-Type": "application/json"},
+            json.dumps(sent).encode(),
+        )
         self.assertEqual(code, status, body)
         return json.loads(body).get("go")
 
@@ -42,7 +79,16 @@ class Setup(unittest.TestCase):
         self.assertIn('href="/setup/studies">Get started', self.get("/setup/welcome"))  # an agent is ready
         self.assertIn("Step 1 of 6", self.get("/setup/studies"))
         self.assertEqual(self.get("/setup/term"), "/")  # not reached
-        self.assertIn("missing", json.loads(self.lib.post("/setup/studies", {"Origin": self.lib.address, "Content-Type": "application/json"}, json.dumps(STUDIES | {"program": "", "version": studies.version(self.lib)}).encode())[2])["error"])
+        self.assertIn(
+            "missing",
+            json.loads(
+                self.lib.post(
+                    "/setup/studies",
+                    {"Origin": self.lib.address, "Content-Type": "application/json"},
+                    json.dumps(STUDIES | {"program": "", "version": studies.version(self.lib)}).encode(),
+                )[2]
+            )["error"],
+        )
         self.assertEqual(self.post("studies", **STUDIES), "/setup/term")
         self.assertEqual(self.get("/"), "/setup/term")
         self.assertEqual(self.get("/setup/welcome"), "/")  # once only
@@ -56,7 +102,12 @@ class Setup(unittest.TestCase):
         self.assertIn("BIO101", page)
         self.assertEqual(self.post("studies", **STUDIES), "/setup/term")
         self.assertEqual(self.get("/"), "/setup/study")  # as far as it was
-        for step, to in (("study", "/setup/degree"), ("degree", "/setup/coursework"), ("coursework", "/setup/calendar"), ("calendar", "/")):
+        for step, to in (
+            ("study", "/setup/degree"),
+            ("degree", "/setup/coursework"),
+            ("coursework", "/setup/calendar"),
+            ("calendar", "/"),
+        ):
             self.assertEqual(self.post(next=step), to)
         self.assertFalse((self.data / setup_pages.STATE).exists())
         self.assertIn("<main", self.get("/"))
@@ -105,7 +156,9 @@ class Setup(unittest.TestCase):
         self.assertEqual(self.post(done=True), "/")
 
     def test_a_folder_that_was_set_up_already_has_no_setup(self):
-        (self.data / "Degree.yaml").write_text("university: U\nuniversity_short: U\nprogram: P\ntimezone: Europe/London\n", encoding="utf-8")
+        (self.data / "Degree.yaml").write_text(
+            "university: U\nuniversity_short: U\nprogram: P\ntimezone: Europe/London\n", encoding="utf-8"
+        )
         self.assertIn("<main", self.get("/"))
         self.assertEqual(self.get("/setup/studies"), "/")
 

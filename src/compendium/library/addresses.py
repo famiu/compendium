@@ -28,6 +28,7 @@ when a folder is renamed, as when a section changes. A text version's address is
 original's without the extension, so an original without an extension has no address
 while its item has a text version.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -53,7 +54,17 @@ SETUP = "/setup"
 NEW = "/new"
 EDIT = "/edit"
 HELP = "/help"
-RESERVED = {"degree", "edit", "help", "inbox", "new", "reports", "search", "settings", "setup"}  # first parts of the Library's other pages, which no term takes
+RESERVED = {
+    "degree",
+    "edit",
+    "help",
+    "inbox",
+    "new",
+    "reports",
+    "search",
+    "settings",
+    "setup",
+}  # first parts of the Library's other pages, which no term takes
 
 
 def inside(data: Path, path: Path) -> bool:
@@ -90,6 +101,7 @@ class TermAddress:
 @dataclass
 class Place:
     """What an address names."""
+
     kind: str  # term, course, transcript, notes, practice, bank, material, original, or clash
     term: TermAddress
     course: str | None = None  # the course's folder name
@@ -259,5 +271,6 @@ class Addresses:
         if address is None or address.endswith("/") or "#" in address or address == DEGREE:
             return address
         from urllib.parse import unquote
+
         place = self.place(unquote(address))
         return address if place and place.rel == rel.strip("/") else None

@@ -35,6 +35,7 @@ earlier terms still without a grade. A term's GPA counts its graded courses;
 the CGPA counts each course's grades as retakes says. Grades without points count toward
 neither. status checks first and stops on errors; neither command writes anything.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -65,10 +66,11 @@ YEAR = re.compile(r"\{(yyyy|yy)(\+1)?\}")  # the placeholders of terms in Degree
 def names_after(formats: list[str], name: str, n: int) -> list[str] | None:
     """The names of the n terms after the one called name, from the formats of a year's terms
     in order (terms in Degree.yaml); None when name fits none of them."""
+
     def named(i: int) -> str:
         """The i-th term, counted from the first one of year 0."""
         year, at = divmod(i, len(formats))
-        return YEAR.sub(lambda m: f"{year + bool(m[2]):04}"[-len(m[1]):], formats[at])
+        return YEAR.sub(lambda m: f"{year + bool(m[2]):04}"[-len(m[1]) :], formats[at])
 
     # A name with two digits of the year fits one year in each century: the one nearest to now.
     now = dt.date.today().year
@@ -183,8 +185,10 @@ def read(data_dir: Path, shown: bool = False) -> tuple[Data | None, list[str]]:
     if deg.get("terms") and terms and not shown:
         latest = max(terms, key=lambda s: s.number)
         if names_after(deg["terms"], latest.name, 0) is None:
-            errors.append(f"{data_dir / 'Degree.yaml'}: terms: the latest term, {latest.name!r}, is named like none of them:"
-                          " correct terms, or the term's name")
+            errors.append(
+                f"{data_dir / 'Degree.yaml'}: terms: the latest term, {latest.name!r}, is named like none of them:"
+                " correct terms, or the term's name"
+            )
     grades = Scale.of(deg)
     unlisted: list[str] = []
     for term in terms:
@@ -207,8 +211,11 @@ def read(data_dir: Path, shown: bool = False) -> tuple[Data | None, list[str]]:
     active = {s.number for s in selection.terms} if selection.state == "active" or not dated else set()
     future = {s.number for s in terms if s.first_class and s.first_class > today}
     if dated:
-        future.update(s.number for s in terms if not s.first_class and s.number > max(dated)
-                      and not any(c.grade for c in s.courses.values()))
+        future.update(
+            s.number
+            for s in terms
+            if not s.first_class and s.number > max(dated) and not any(c.grade for c in s.courses.values())
+        )
     return Data(deg, cur, courses, terms, grades, active, future, unlisted), errors
 
 
@@ -408,17 +415,39 @@ def counted_twice(d: Data) -> list[str]:
 def progress(d: Data) -> Progress:
     passed, pending = d.passed(), d.pending()
     core = [code for code, c in d.courses.items() if c.get("core") and code not in passed]
-    pools = [Pool(kind, p["name"], Decimal(p["credits"]), d.credits(set(p["courses"]) & passed), d.credits(set(p["courses"]) & pending))
-             for kind, p in pools_followed(d)]
+    pools = [
+        Pool(
+            kind,
+            p["name"],
+            Decimal(p["credits"]),
+            d.credits(set(p["courses"]) & passed),
+            d.credits(set(p["courses"]) & pending),
+        )
+        for kind, p in pools_followed(d)
+    ]
     attempts = d.attempts()
-    terms = [TermGrades(s, [a for a in attempts if a.term is s], gpa(d, [a for a in attempts if a.term is s]),
-                        cgpa(d, [a for a in attempts if a.term.number <= s.number]))
-             for s in d.terms]
+    terms = [
+        TermGrades(
+            s,
+            [a for a in attempts if a.term is s],
+            gpa(d, [a for a in attempts if a.term is s]),
+            cgpa(d, [a for a in attempts if a.term.number <= s.number]),
+        )
+        for s in d.terms
+    ]
     unfinished = d.active | d.future
-    return Progress(Decimal(d.curriculum["credits"]), d.credits(passed), d.credits(pending), core,
-                    [c for c in core if c in pending], pools, chain(d), terms,
-                    cgpa(d, attempts),
-                    [a for a in attempts if not a.grade and a.term.number not in unfinished])
+    return Progress(
+        Decimal(d.curriculum["credits"]),
+        d.credits(passed),
+        d.credits(pending),
+        core,
+        [c for c in core if c in pending],
+        pools,
+        chain(d),
+        terms,
+        cgpa(d, attempts),
+        [a for a in attempts if not a.grade and a.term.number not in unfinished],
+    )
 
 
 def status(d: Data) -> list[str]:
@@ -430,8 +459,10 @@ def status(d: Data) -> list[str]:
         lines.append(f"{title}:")
         for o, opens in rows:
             c = d.courses[o.code]
-            lines.append(f"  {o.code} | {c['name']} | {credits(Decimal(c['credits']))}"
-                         f" | opens {opens}" + "".join(f" | {n}" for n in o.notes))
+            lines.append(
+                f"  {o.code} | {c['name']} | {credits(Decimal(c['credits']))}"
+                f" | opens {opens}" + "".join(f" | {n}" for n in o.notes)
+            )
         if not rows:
             lines.append("  none")
 
@@ -440,17 +471,23 @@ def status(d: Data) -> list[str]:
     extra = f" ({number(p.in_progress)} in progress)" if p.in_progress else ""
     lines.append(f"  credits: {number(p.passed)} of {number(p.need)} passed{extra}")
     started = p.core_in_progress
-    lines.append(f"  core courses left: {len(p.core_left)}" + (f", {len(started)} of them in progress" if started else ""))
+    lines.append(
+        f"  core courses left: {len(p.core_left)}" + (f", {len(started)} of them in progress" if started else "")
+    )
     for pool in p.pools:
-        lines.append(f"  {pool.kind} {pool.name}: {number(pool.passed)} of {number(pool.need)} credits passed"
-                     + (f" ({number(pool.in_progress)} in progress)" if pool.in_progress else ""))
+        lines.append(
+            f"  {pool.kind} {pool.name}: {number(pool.passed)} of {number(pool.need)} credits passed"
+            + (f" ({number(pool.in_progress)} in progress)" if pool.in_progress else "")
+        )
     if p.chain:
         n = len(p.chain)
         lines.append(f"  {d.word}s left: at least {n}, for {' -> '.join(p.chain)}")
     for t in p.terms:
         if t.gpa:
             lines.append(f"  {d.grades.mean} {t.term.name}: {t.gpa[0]} ({number(t.gpa[1])} credits)")
-    lines.append(f"  {d.grades.overall}: " + (f"{p.cgpa[0]} ({number(p.cgpa[1])} credits)" if p.cgpa else "no grades yet"))
+    lines.append(
+        f"  {d.grades.overall}: " + (f"{p.cgpa[0]} ({number(p.cgpa[1])} credits)" if p.cgpa else "no grades yet")
+    )
     if p.missing:
         lines.append("  missing grades: " + "; ".join(f"{a.term.name} {a.code}" for a in p.missing))
     return lines

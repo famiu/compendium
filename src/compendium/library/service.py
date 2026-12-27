@@ -9,6 +9,7 @@ installs or updates a service and starts it with the package as it is now, or ra
 stop(port); remove(port); log(port), where a service's messages are; and show(folder), which
 opens a folder in the file manager.
 """
+
 import sys
 
 

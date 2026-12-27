@@ -4,6 +4,7 @@ layout stay, and only what differs is written.
 edited() gives the text of a file that is to hold other data, and raises Unchanged when what it
 wrote does not read back as exactly that. save() writes files unless one has changed since it was read.
 """
+
 from __future__ import annotations
 
 import json
@@ -58,7 +59,7 @@ def lines_ended(text: str, new: str) -> str:
     plain, usual = [line.replace("\r\n", "\n") for line in had], "\r\n" if had[0].endswith("\r\n") else "\n"
     out = [line.replace("\n", usual) for line in now]
     for a, b, size in SequenceMatcher(None, plain, now, autojunk=False).get_matching_blocks():
-        out[b:b + size] = had[a:a + size]
+        out[b : b + size] = had[a : a + size]
     return "".join(out)
 
 
@@ -119,7 +120,9 @@ class Writer:
             return str(value)
         if value and value == value.strip() and "\n" not in value and not re.match(r"\d[\d:-]*:", value):
             try:
-                if self.load(f"[{value}]" if flow else f"- {value}\n") == [value] and self.load(f"k: {value}\n") == {"k": value}:
+                if self.load(f"[{value}]" if flow else f"- {value}\n") == [value] and self.load(f"k: {value}\n") == {
+                    "k": value
+                }:
                     return value
             except yaml.YAMLError:
                 pass
@@ -182,10 +185,16 @@ class Writer:
             if key is not None and self.in_block(key) and isinstance(want, (dict, list)) and want:
                 colon = self.text.index(":", key.end_mark.index) + 1
                 line_end = self.text.index("\n", node.end_mark.index)
-                rest = self.text[node.end_mark.index:line_end].rstrip()
+                rest = self.text[node.end_mark.index : line_end].rstrip()
                 new = self.after_key(key.value, want, key.start_mark.column)
-                return self.put(colon, line_end + 1, rest + new if new.startswith("\n") else new.rstrip("\n") + rest + "\n")
-            return self.put_flow(node.start_mark.index, node.end_mark.index, self.flow(want) if isinstance(want, (dict, list)) else self.scalar(want, True))
+                return self.put(
+                    colon, line_end + 1, rest + new if new.startswith("\n") else new.rstrip("\n") + rest + "\n"
+                )
+            return self.put_flow(
+                node.start_mark.index,
+                node.end_mark.index,
+                self.flow(want) if isinstance(want, (dict, list)) else self.scalar(want, True),
+            )
         if key is None:
             raise ValueError("a whole block to replace")
         colon = self.text.index(":", key.end_mark.index) + 1
@@ -195,7 +204,7 @@ class Writer:
     def in_block(self, key) -> bool:
         """Whether a key starts its line, or its item of a block list."""
         line = self.text.rfind("\n", 0, key.start_mark.index) + 1
-        return not self.text[line:key.start_mark.index].strip(" -")
+        return not self.text[line : key.start_mark.index].strip(" -")
 
     def without(self, pairs: list, n: int) -> None:
         """Take part n out of a {...} or [...], given where each starts and ends."""
@@ -214,7 +223,7 @@ class Writer:
                 if len(gone) > 1:
                     return self.put_flow(node.start_mark.index, node.end_mark.index, self.flow(want))
                 self.without(places, order.index(k))
-            elif self.text[self.lines_of(*nodes[k])[0]:nodes[k][0].start_mark.index].strip():
+            elif self.text[self.lines_of(*nodes[k])[0] : nodes[k][0].start_mark.index].strip():
                 raise ValueError("the first line of an item")
             else:
                 self.put(*self.lines_of(*nodes[k]), "")
@@ -235,7 +244,11 @@ class Writer:
 
     def sequence(self, node, had: list, want: list, key) -> None:
         def names(items: list) -> list:
-            return [v["code"] if isinstance(v, dict) and "code" in v else json.dumps(v, sort_keys=True, default=str) for v in items]
+            return [
+                v["code"] if isinstance(v, dict) and "code" in v else json.dumps(v, sort_keys=True, default=str)
+                for v in items
+            ]
+
         spread = key is not None and key.value in SPREAD and not is_flow(node.value[-1])
         for what, a, b, c, d in SequenceMatcher(None, names(had), names(want), autojunk=False).get_opcodes():
             if what == "equal" or what == "replace" and b - a == d - c:
@@ -254,7 +267,11 @@ class Writer:
                 at = node.value[a - 1].end_mark.index if a else node.value[0].start_mark.index
                 self.put(at, at, f", {new}" if a else f"{new}, ")
             else:
-                at = self.lines_of(node.value[a - 1], node.value[a - 1])[1] if a else self.lines_of(node.value[0], node.value[0])[0]
+                at = (
+                    self.lines_of(node.value[a - 1], node.value[a - 1])[1]
+                    if a
+                    else self.lines_of(node.value[0], node.value[0])[0]
+                )
                 self.put(at, at, "".join(self.item(v, node.start_mark.column, spread) for v in want[c:d]))
 
     def change_item(self, node, n: int, had, want, spread: bool) -> None:
