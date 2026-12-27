@@ -313,7 +313,6 @@ class Library:
             text = setup_pages.step_page(self, path.removeprefix(SETUP + "/")) if setup_pages.under_way(self) else None
             return self.html(200, text) if text else (302, {"Location": "/", "Cache-Control": "no-store"}, b"")
         if path == "/":
-            self.renderer.prune()
             return self.html(200, home(self))
         if path in (INBOX + "/", FIND + "/", REPORTS + "/", DEGREE + "/", SETTINGS + "/", HELP + "/"):
             return 301, {"Location": path.rstrip("/")}, b""
@@ -351,7 +350,6 @@ class Library:
         if place.kind in ("term", "course"):
             if not path.endswith("/"):
                 return 301, {"Location": quote(path) + "/"}, b""
-            self.renderer.prune()
             text = (
                 home(self, place.term)
                 if place.kind == "term"
@@ -615,7 +613,7 @@ class Library:
             return self.reply(409, {"error": STALE})
         except OSError as e:
             return self.reply(500, {"error": unsaved(e)})
-        self.renderer.store(rel, content, src.stat().st_mtime_ns)
+        self.renderer.keep(self.renderer.entry(rel), content, self.renderer.draws)
         return None
 
     def delete(self, place: Place, body: bytes) -> tuple[int, dict[str, str], bytes]:

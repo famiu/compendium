@@ -344,6 +344,11 @@ class FrontMatter(unittest.TestCase):
         self.assertNotIn("None", header)
         self.assertNotIn("eacher", header)
 
+    def test_a_formula_in_the_front_matter_that_does_not_render_is_a_problem(self):
+        with self.assertRaises(document.BuildError) as e:
+            document.render_text("---\ntitle: Limits of $\\frac{1$\n---\n\nText.\n")
+        self.assertTrue(e.exception.problems[0].startswith("1: maths in the front matter does not render"))
+
     def test_a_documents_language_is_on_its_text_and_not_in_its_header(self):
         content = document.render_text('---\ntitle: T\nlang: "es"\n---\n\nTexto.\n')
         self.assertNotIn("lang", content["HEADER"])

@@ -5,7 +5,7 @@ The pages themselves are home.py, course_page.py, inbox_page.py, search.py and
 degree_pages.py. What a page lists follows from the compendium folder's files and records alone;
 each link is an address from addresses.py. A page that shows what a transcript covered, how
 many review marks it has, or what a teaching document is about, asks the server's renderer
-for its content without waiting for its diagrams (lib.renderer.content(rel, wait=False)).
+for what the lists say of it (lib.renderer.listed(rel)).
 """
 
 from __future__ import annotations
@@ -269,7 +269,7 @@ def page(lib, title: str, body: str, at: str = "", script: str = "", subject: di
 def review_marks(lib, rel: str) -> int | None:
     """How many review marks a transcript has; None when it fails its checks."""
     try:
-        return lib.renderer.content(rel, wait=False)["marks"]
+        return lib.renderer.listed(rel)["marks"]
     except document.BuildError:
         return None
 

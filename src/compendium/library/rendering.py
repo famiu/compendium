@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import html
 import json
 import os
 import re
@@ -15,7 +16,7 @@ from pathlib import Path
 
 from compendium import PACKAGE, bank, dates, diagrams, document, pdf
 from compendium.engine import engine
-from compendium.library import review
+from compendium.library import review, teaching
 from compendium.library.views import FONT_PREFIX
 
 NAV_SLOT = "<!--library-nav-->"  # where a cached bank page takes its bar and trail
@@ -23,10 +24,11 @@ NAV_SLOT = "<!--library-nav-->"  # where a cached bank page takes its bar and tr
 # detail the scan has, within these bounds; a page without one is drawn at SCAN_DPI.
 SCAN_DPI, SCAN_DPI_MIN, SCAN_DPI_MAX = 200, 72, 400
 CACHED = re.compile(
-    r"(.+)\.(json\.gz|html\.gz|p\d+\.jpg|thumb\.jpg)"
+    r"(.+)\.(json\.gz|list\.json|html\.gz|p\d+\.jpg|thumb\.jpg)"
 )  # a cache entry: its source's path, then what it holds
 THUMB_PX = 480  # the longer side of a material's thumbnail
 WORKERS = max(2, min(4, (os.cpu_count() or 2) // 2))  # the most diagrams drawn at the same time
+CLEAN_EVERY = 24 * 60 * 60  # seconds between two cleanings of the cache by a server that stays up
 WORKERS_REST = 120  # seconds without a diagram after which a process that draws them ends
 # Front matter keys a document of each role must have, as the skill builds them.
 REQUIRE = {
@@ -37,8 +39,8 @@ REQUIRE = {
 
 
 class Renderer:
-    """Renders documents and banks, and keeps each document's rendered content, each
-    diagram and each bank's page in the cache until its source changes.
+    """Renders documents and banks, and keeps each document's rendered content and what the
+    lists say of it, each diagram and each bank's page in the cache until its source changes.
 
     Documents and banks render one at a time (the V8 engine is not thread-safe), a
     request's before the background's (turn). So do `dot` diagrams, which the engine draws;
@@ -57,7 +59,7 @@ class Renderer:
         self.slots = threading.BoundedSemaphore(max(1, workers - 1))  # the background's share of the places
         self.flight = threading.Lock()
         self.drawing: dict[str, Future] = {}  # by figure_key, the diagrams being drawn
-        self.partial: dict[str, tuple[int, int, dict]] = {}  # by document, content with diagrams left to draw
+        self.partial: dict[Path, tuple[int, dict]] = {}  # by cache entry, what has diagrams left to draw
         self.draws = 0  # diagrams drawn so far, which makes partial content out of date
 
     @contextmanager
@@ -84,36 +86,62 @@ class Renderer:
     def entry(self, rel: str) -> Path:
         return self.cache / (rel + ".json.gz")
 
-    def cached(self, rel: str) -> dict | None:
-        """A document's rendered content from the cache, or None when it has none newer than the source."""
+    def current(self, entry: Path, version: str, partial: bool) -> dict | None:
+        """What the cache entry holds, or None unless it was made from this version of its
+        source. With partial, also what is complete but for diagrams that are still not drawn."""
+        draws, kept = self.partial.get(entry, (None, {}))
+        if partial and draws == self.draws and kept["version"] == version:
+            return kept
         try:
-            if self.entry(rel).stat().st_mtime_ns > (self.data / rel).stat().st_mtime_ns:
-                return json.loads(gzip.decompress(self.entry(rel).read_bytes()))
-        except (OSError, ValueError):
-            pass
-        return None
+            raw = entry.read_bytes()
+            kept = json.loads(gzip.decompress(raw) if entry.suffix == ".gz" else raw)
+        except (OSError, ValueError, EOFError):
+            return None
+        return kept if kept["version"] == version else None
+
+    def keep(self, entry: Path, made: dict, draws: int) -> None:
+        """Keep what was made of a source: in the cache, or in memory while it has diagrams left
+        to draw, until one more than the draws so far is drawn."""
+        if made["pending"]:
+            self.partial[entry] = draws, made
+            return
+        self.partial.pop(entry, None)
+        raw = json.dumps(made).encode()
+        self.write(entry, gzip.compress(raw, 6) if entry.suffix == ".gz" else raw)
 
     def content(self, rel: str, wait: bool = True, background: bool = False) -> dict:
         """A document's rendered content (document.render_text), with "version",
         the version of the source it was rendered from; raises BuildError. With
         wait False, the diagrams not yet drawn are left as placeholders ("pending"
         counts them)."""
-        content = self.cached(rel)
-        if content is not None:
-            return content
-        src = self.data / rel
-        stamp = src.stat().st_mtime_ns
-        draws = self.draws
-        if not wait and self.partial.get(rel, (None,))[:2] == (stamp, draws):
-            return self.partial[rel][2]
-        raw = src.read_bytes()
-        content = self.render(rel, raw, wait, background)
-        if content["pending"]:
-            self.partial[rel] = stamp, draws, content
-        else:
-            self.partial.pop(rel, None)
-            self.store(rel, content, stamp)
+        raw, draws = (self.data / rel).read_bytes(), self.draws
+        content = self.current(self.entry(rel), review.version(raw), partial=not wait)
+        if content is None:
+            content = self.render(rel, raw, wait, background)
+            self.keep(self.entry(rel), content, draws)
         return content
+
+    def listed(self, rel: str) -> dict:
+        """What the lists say of a document: "title", "outline", "marks" and "shortcuts" as in its
+        content, and "summary", as HTML, its front matter's or its first sentences; raises
+        BuildError for the problems that its page shows. Nothing is drawn or coloured for it, and
+        a diagram counts as a problem once it was drawn and failed."""
+        raw, draws = (self.data / rel).read_bytes(), self.draws
+        entry = self.cache / (rel + ".list.json")
+        found = self.current(entry, review.version(raw), partial=True)
+        if found is None:
+            role = document.role_at(Path(rel))
+            with self.turn():
+                content = document.render_text(
+                    document.decoded(raw), role, REQUIRE[role], figures=self.drawn, plain=True
+                )
+            found = {k: content[k] for k in ("outline", "marks", "shortcuts", "pending")} | {
+                "title": content["TITLE"],
+                "summary": html.escape(content["summary"]) or teaching.lead(content["BODY"]),
+                "version": review.version(raw),
+            }
+            self.keep(entry, found, draws)
+        return found
 
     def render(self, rel: str, raw: bytes, wait: bool = True, background: bool = False) -> dict:
         """The rendered content of raw as the source of the document at rel (see content)."""
@@ -197,13 +225,9 @@ class Renderer:
                 fig = {"svg": fig["svg"], "width": fig["width"]}
             except diagrams.DiagramError as e:
                 fig = {"error": str(e)}
-        self.write(self.figure_entry(kind, code), json.dumps(fig).encode(), time.time_ns())
+        self.write(self.figure_entry(kind, code), json.dumps(fig).encode())
         self.draws += 1
         return fig
-
-    def store(self, rel: str, content: dict, stamp: int) -> None:
-        """Cache content as rendered from the source whose mtime was stamp."""
-        self.write(self.entry(rel), gzip.compress(json.dumps(content).encode(), 6), stamp)
 
     def page(self, content: dict, around: tuple[str, str] | None) -> str:
         """The page of rendered content: viewed (with what is around it, the HTML in its bar and
@@ -267,14 +291,16 @@ class Renderer:
         return self.picture(rel, "thumb", lambda src: (pdf.render(src, 1, 400, THUMB_PX), 80))
 
     @staticmethod
-    def write(entry: Path, data: bytes, stamp: int) -> None:
-        """Write a cache entry made from a source whose mtime was stamp."""
+    def write(entry: Path, data: bytes, stamp: int | None = None) -> None:
+        """Write a cache entry. One that does not hold its source's version is given stamp, the
+        source's mtime when it was read."""
         part = entry.with_name(entry.name + ".part")
         try:
             entry.parent.mkdir(parents=True, exist_ok=True)
             part.write_bytes(data)
             # Newer than the source as it was read, so a change during rendering makes the entry stale.
-            os.utime(part, ns=(stamp + 1, stamp + 1))
+            if stamp is not None:
+                os.utime(part, ns=(stamp + 1, stamp + 1))
             part.replace(entry)
         except OSError:
             pass  # the cache folder was deleted under the running server: serve uncached
@@ -287,13 +313,14 @@ class Renderer:
         for entry in self.cache.rglob("*"):
             m = CACHED.fullmatch(entry.relative_to(self.cache).as_posix())
             if m and not (self.data / m[1]).is_file():
-                entry.unlink(missing_ok=True)
+                with suppress(OSError):  # one being read, on Windows: it goes the next time
+                    entry.unlink(missing_ok=True)
 
 
 class Warmer:
-    """Renders in the background, after the requests: first it loads the V8 engine,
-    then renders each document added, with all its diagrams, into the cache, the
-    latest added first."""
+    """Works in the background, after the requests: first it loads the V8 engine and cleans
+    the cache, then renders each document added, with all its diagrams, into the cache, the
+    latest added first, and cleans the cache again every CLEAN_EVERY seconds."""
 
     def __init__(self, renderer: Renderer):
         self.renderer = renderer
@@ -311,9 +338,17 @@ class Warmer:
     def run(self) -> None:
         with self.renderer.turn(background=True):
             engine()
+        clean = time.monotonic()
         while True:
+            if time.monotonic() >= clean:
+                try:
+                    self.renderer.prune()
+                except Exception:  # the warmer keeps going
+                    traceback.print_exc()
+                clean = time.monotonic() + CLEAN_EVERY
             with self.ready:
-                self.ready.wait_for(lambda: self.queue)
+                if not self.ready.wait_for(lambda: self.queue, clean - time.monotonic()):
+                    continue
                 rel = self.queue.popitem()[0]
             try:
                 self.renderer.content(rel, background=True)
