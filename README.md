@@ -5,9 +5,8 @@
   </picture>
 </h1>
 
-Give your AI agent your timetable, your class notes and your teacher's slides. Compendium
-keeps them in order for each course, so you can ask what's due this week or take a practice
-quiz on what you covered in class.
+Compendium turns your AI agent into a study partner that knows your university courses:
+what each class covered, what your teacher expects and what's due next.
 
 > [!IMPORTANT]
 > Compendium is in alpha. A new version may store your files differently, and the ones
