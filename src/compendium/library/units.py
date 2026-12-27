@@ -57,10 +57,11 @@ WantedBy=sockets.target
 
 
 def programs(exe: Path) -> str:
-    """Where the service finds the student's agent and the compendium command: the folders the
-    shell running setup looks in, which a service does not have by itself."""
+    """Where the service first looks for the student's agent and the compendium command: the folders
+    of the shell running setup, which a service does not have by itself, those still to be made
+    included. programs.py finds what is installed elsewhere later."""
     dirs = dict.fromkeys([str(exe.parent), *os.environ.get("PATH", os.defpath).split(os.pathsep)])
-    return os.pathsep.join(d for d in dirs if Path(d).is_absolute() and Path(d).is_dir())
+    return os.pathsep.join(d for d in dirs if Path(d).is_absolute())
 
 
 def service_text(exe: Path, data: Path, port: int) -> str:

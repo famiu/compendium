@@ -1,31 +1,40 @@
-// The Calendar page: it can be turned on once GitHub's command is signed in, which is looked for while the
-// page is open and in view; what is chosen on it is saved at once.
+// The Calendar page: what is still to do before it can be turned on, which is looked at again while the page
+// is open and in view; what is chosen on it is saved at once.
 (() => {
-  const EVERY = 4000, box = document.querySelector('[data-calendar]'), ask = body => forms.post(box.dataset.calendar, body), turn = box.querySelector('[data-on]');
-  let waiting = 0;
+  const EVERY = 4000, box = document.querySelector('[data-calendar]'), ask = body => forms.post(box.dataset.calendar, body);
+  let waiting = 0, busy = false;
 
+  // The panel changes only when what is still to do has, and not while text in it is selected.
+  function show({ state, panel }) {
+    const selected = getSelection();
+    if (box.dataset.state === state || !selected.isCollapsed && box.contains(selected.anchorNode)) return;
+    const focused = box.contains(document.activeElement);
+    box.dataset.state = state;
+    box.innerHTML = panel;
+    if (focused) box.querySelector('button').focus({ preventScroll: true });
+  }
   async function check() {
     clearTimeout(waiting);
-    waiting = 0;
-    if (document.hidden || !turn.disabled) return;
-    let ready = false;
-    try { ({ ready } = await ask({ do: 'check' })); } catch {}
-    if (ready) {
-      turn.disabled = false;
-      turn.previousElementSibling.textContent = '';
-    } else if (!waiting) waiting = setTimeout(check, EVERY);
-  }
-  if (turn?.disabled) {
+    if (document.hidden || busy || ['on', 'ready'].includes(box.dataset.state)) return;
+    busy = true;
+    try { show(await ask({ do: 'check' })); } catch (error) {
+      box.dataset.state = '';
+      box.querySelector('[role=status]').textContent = error.message;
+    }
+    busy = false;
     waiting = setTimeout(check, EVERY);
-    document.addEventListener('visibilitychange', () => { if (waiting || !document.hidden) check(); });
   }
+  document.addEventListener('visibilitychange', check);
+  check();
 
-  // Turns it on or off, with the button at rest meanwhile.
   async function change(button, what) {
     button.disabled = true;
     try { await ask({ do: what }); location.reload(); } catch (error) { button.disabled = false; forms.say(error.message); }
   }
-  turn?.addEventListener('click', () => change(turn, 'on'));
+  box.addEventListener('click', e => {
+    const turn = e.target.closest('[data-on]');
+    if (turn) change(turn, 'on');
+  });
   const off = box.querySelector('[data-off]');
   off?.addEventListener('click', async () => {
     if (await askNear({ title: 'Turn off the calendar?', note: 'This calendar address will stop working permanently. Turning the calendar back on creates a new address.', action: 'Turn off', danger: true })) change(off, 'off');

@@ -45,8 +45,9 @@ class Calendar(Forms):
         return next(iter(self.github.gists))
 
     def test_what_is_still_to_do_before_it_is_on(self):
-        for state, shown, hidden in (("missing", ("1. Install it:", "2. Open a terminal and sign in:", "Not signed in yet", "data-on disabled"), ()),
-                                     ("signed out", ("<p>Open a terminal and sign in:", "Not signed in yet", "data-on disabled"), ("Install it",)),
+        for state, shown, hidden in (("missing", ("1. Install it:", "2. Open a terminal and sign in:", "GitHub CLI not found", "data-on disabled"), ("Not signed in yet",)),
+                                     ("old", ("1. Update it:", "GitHub CLI out of date", "data-on disabled"), ("Install it", "Not signed in yet")),
+                                     ("signed out", ("<p>Open a terminal and sign in:", "Not signed in yet", "data-on disabled"), ("Install it", "not found")),
                                      ("ready", ("data-on>Turn on",), ("Install it", "gh auth login", "Not signed in yet"))):
             self.state = state
             page = self.page().partition("</header>")[2].partition("</main>")[0]
@@ -54,7 +55,10 @@ class Calendar(Forms):
                 self.assertIn(text, page)
             for text in hidden:
                 self.assertNotIn(text, page)
-            self.assertEqual(self.ask(do="check"), (200, {"ready": state == "ready"}))
+            self.assertIn(f'data-state="{state}"', page)
+            status, now = self.ask(do="check")  # what the open page is then changed to
+            self.assertEqual((status, now["state"]), (200, state))
+            self.assertIn(now["panel"], page)
         self.assertIn("<b>Calendar</b><small>Off</small>", self.get("/settings")[1])
 
     def test_on_and_off(self):

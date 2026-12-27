@@ -34,6 +34,7 @@ settings (`.compendium/config.yaml`) and their own `AGENTS.md`.
   - `edits.py`: changing YAML files that people write too, as text, and saving files whole. `term_edit.py`: changing a
     term's record and the folders named after it. `exceptions.py`: marking a class as missed or without notes to
     come. `habits.py`: the list in the folder's `AGENTS.md` of how the student studies. `dates.py`: how dates and times are shown.
+  - `programs.py`: finding the agents and `gh`, also when they were installed after the site started.
   - `agents.py`: running the student's own agent for Ask, with its own sign-in,
     model and settings. Only the agent talks to its provider.
   - `library/`: the local site. See “Files” in `docs/library.md` for the server,

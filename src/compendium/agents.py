@@ -5,7 +5,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -15,7 +14,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from compendium import SKILL, dates, version
+from compendium import SKILL, dates, programs, version
 from compendium.cli import COMMANDS
 
 # Name, program, how to sign in.
@@ -38,7 +37,7 @@ class Failed(Exception):
 
 def program(agent: str) -> list[str]:
     name, exe, _ = AGENTS[agent]
-    path = shutil.which(exe)
+    path = programs.find(exe)
     if not path:
         raise FileNotFoundError(f"Install {name} to use it here.")
     return [path]

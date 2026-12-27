@@ -496,7 +496,7 @@ with `Refused.at`. Only errors without a field appear below the form.
   for all pages (`dates.py`, `dates.js`); files keep ISO dates.
 - **How you study** (`study_page.py`): the list under `## How I study` in `AGENTS.md`. The agent makes it from what the student says, and the page only saves what the student accepts.
 - **Agents** (`agents_page.py`): which agents are ready, checked again while the page is open, and how to install and sign in to the others.
-- **Calendar** (`calendar_page.py`): publishes the calendar through `gh`, and has its address and reminders. A saved term or Your studies publishes it again in the background.
+- **Calendar** (`calendar_page.py`): publishes the calendar through `gh`, and has its address and reminders. While it is off, what is still to do first is checked again while the page is open. A saved term or Your studies publishes it again in the background.
 - **Password** (`login.py`): see "Password".
 
 For timetable and study preference forms, the agent can use no tools. OpenCode is
@@ -1020,6 +1020,12 @@ folder is gone. Then `/_library/info` on the port must have the key of `<data>` 
 
 On macOS and Windows the server does not exit when idle. Its
 messages go to `library-<port>.log` in the cache folder.
+
+The server looks for the agents and `gh` on its PATH, which on Linux and macOS starts as that
+of the shell that ran setup, and on Windows as that of the login. When one is not
+there, `programs.py` adds the folders a terminal opened now would have to the server's PATH, so that a program
+installed since is found without a restart: on Linux and macOS as the user's shell (`SHELL`) prints
+them, at most every 15 seconds, and on Windows from the registry.
 
 Nothing here needs root. A port below 1024 works only where the system lets
 users bind it (`net.ipv4.ip_unprivileged_port_start`).
