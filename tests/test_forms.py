@@ -119,6 +119,13 @@ class Studies(Forms):
         status, reply = self.post("/settings/studies", STUDIES)
         self.assertEqual(status, 422)
         self.assertIn("Degree.yaml has a problem to fix first: line", reply["error"])
+        for text in ("- university\n", "university\n"):  # YAML, but not of a degree
+            with self.subTest(text=text):
+                (self.data / "Degree.yaml").write_text(text, encoding="utf-8")
+                status, reply = self.post("/settings/studies", STUDIES)
+                self.assertEqual(status, 422)
+                self.assertIn("Degree.yaml has a problem to fix first: it must hold names", reply["error"])
+                self.assertEqual(self.text("Degree.yaml"), text)
 
     def test_a_new_compendium_gets_its_degree(self):
         (self.data / "Degree.yaml").unlink()
