@@ -203,7 +203,10 @@ def gh_state() -> str:
     try:
         gh("auth", "token")
     except GitHubError as e:  # gh has this command since 2.17, and some systems still install an older one
-        return "old" if "unknown command" in str(e) else "signed out"
+        said = str(e)
+        if "not installed" in said or "did not run" in said:
+            return "missing"
+        return "old" if "unknown command" in said else "signed out"
     return "ready"
 
 

@@ -364,6 +364,7 @@ class GitHubCommand(unittest.TestCase):
 
     def test_whether_it_can_be_used(self):
         for found, fails, state in ((None, "", "missing"), ("/bin/gh", "no", "signed out"), ("/bin/gh", "", "ready"),
+                                    ("/bin/gh", "GitHub's command, gh, did not run: Exec format error", "missing"),
                                     ("/bin/gh", 'gh auth token failed: unknown command "token" for "gh auth"', "old")):
             with mock.patch.object(ical.programs, "find", return_value=found), \
                     mock.patch.object(ical, "gh", side_effect=ical.GitHubError(fails) if fails else None):

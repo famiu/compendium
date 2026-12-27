@@ -20,7 +20,7 @@ class Installed(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
-        self.bin = self.home / "new" / "bin"
+        self.bin = self.home / "new folder" / "bin"
         system = os.environ.get("SystemRoot", "") + r"\System32" if WINDOWS else "/nowhere"
         for patch in (mock.patch.dict(os.environ, {"PATH": system}), mock.patch.object(programs, "due", 0.0)):
             patch.start()
@@ -61,6 +61,13 @@ class Find(Installed):
         self.later()
         self.assertTrue(agents.status("codex")["usable"])
 
+    def test_an_agent_first_looked_for_as_it_starts_has_its_folder_on_path(self):
+        self.install("opencode")
+        turn = agents.Turn("opencode", self.home, "", None, "", lambda event: None)
+        with mock.patch.object(agents.subprocess, "Popen", side_effect=OSError) as started, self.assertRaises(OSError):
+            turn.start(None)
+        self.assertIn(str(self.bin), started.call_args.kwargs["env"]["PATH"])
+
     def test_the_folders_are_added_once_and_what_was_there_stays_first(self):
         before = os.environ["PATH"]
         for _ in range(2):
@@ -99,11 +106,11 @@ class Shell(Installed):
         for shell in self.shells:
             with self.subTest(shell):
                 os.environ["PATH"], programs.due = "/usr/bin:/bin", 0.0
-                self.startup(shell, "echo Welcome\n" + (f"set -gx PATH {self.bin} $PATH\n" if shell == "fish" else f'export PATH="{self.bin}:$PATH"\n'))
+                self.startup(shell, "echo Welcome\n" + (f"set -gx PATH '{self.bin}' $PATH\n" if shell == "fish" else f'export PATH="{self.bin}:$PATH"\n'))
                 self.assertEqual(programs.find("compendium-stand-in"), str(program))
 
     def test_a_program_the_startup_file_leaves_running_is_not_waited_for(self):
-        self.startup("bash", f"sleep 4 &\nexport PATH={self.bin}\nPATH=$PATH:/usr/bin:/bin\n")
+        self.startup("bash", f"sleep 4 &\nexport PATH=\"{self.bin}\"\nPATH=$PATH:/usr/bin:/bin\n")
         began = time.monotonic()
         self.assertIn(str(self.bin), programs.shell_path())
         self.assertLess(time.monotonic() - began, 3)
@@ -127,10 +134,11 @@ class Registry(Installed):
     def test_a_folder_an_installer_added_to_the_users_variables(self):
         import winreg
         program = self.install("compendium-stand-in")
-        os.environ["COMPENDIUM_TEST"] = str(self.home)
+        os.environ["COMPENDIUM_HOME"] = str(self.home)  # as a login sets it, while the other is only in the registry
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.KEY) as key:
             self.addCleanup(winreg.DeleteKey, winreg.HKEY_CURRENT_USER, self.KEY)
-            winreg.SetValueEx(key, "Path", 0, winreg.REG_EXPAND_SZ, r"%COMPENDIUM_TEST%\new\bin")
+            winreg.SetValueEx(key, "Path", 0, winreg.REG_EXPAND_SZ, r"%Compendium_Test%\bin")
+            winreg.SetValueEx(key, "COMPENDIUM_TEST", 0, winreg.REG_EXPAND_SZ, r"%COMPENDIUM_HOME%\new folder")
         with mock.patch.object(programs, "ENVIRONMENT", self.KEY):
             self.assertEqual(Path(programs.find("compendium-stand-in").lower()), Path(str(program).lower()))
             self.assertIn("system32", programs.registry_path().lower())  # from the computer's variables

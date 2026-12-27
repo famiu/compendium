@@ -298,6 +298,7 @@ class Turn:
 
     def start(self, talk):
         """Start the program and give what talk does with it."""
+        command = program(self.agent)  # before env, since finding it may add its folder to PATH
         env = opencode_env(not self.schema, self.web, self.reads) if self.agent == "opencode" else None
         if self.agent == "claude" and self.schema:
             args = claude_reply_args(self.instructions, self.schema, self.model, self.effort)
@@ -309,7 +310,7 @@ class Turn:
             args = ["app-server"]
         else:
             args = ["acp"]
-        with subprocess.Popen(program(self.agent) + args, cwd=self.folder, env=env, stdin=subprocess.PIPE,
+        with subprocess.Popen(command + args, cwd=self.folder, env=env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
                               start_new_session=os.name != "nt", creationflags=NO_WINDOW) as p:
             self.process = p

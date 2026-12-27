@@ -1,6 +1,7 @@
 """Finding a program that may have been installed after this process started. The site's service starts with
 the PATH that `compendium setup` had, or on Windows with that of the login, and an installer may add a folder to it."""
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -49,15 +50,19 @@ def terminal_path() -> str:
 
 
 def registry_path() -> str:
+    """The computer's folders and then the user's, with the variables they name as they are now."""
     import winreg
-    paths = []
+    paths, values = [], {}
     for root, name in ((winreg.HKEY_LOCAL_MACHINE, SYSTEM_ENVIRONMENT), (winreg.HKEY_CURRENT_USER, ENVIRONMENT)):
         try:
             with winreg.OpenKey(root, name) as key:
-                paths.append(os.path.expandvars(str(winreg.QueryValueEx(key, "Path")[0])))
+                own = {name.lower(): str(value) for name, value, _ in (winreg.EnumValue(key, i) for i in range(winreg.QueryInfoKey(key)[1]))}
         except OSError:
             continue
-    return os.pathsep.join(paths)
+        paths.append(own.pop("path", ""))
+        values |= own
+    named = re.sub("%([^%;]+)%", lambda m: values.get(m[1].lower(), m[0]), os.pathsep.join(paths))
+    return os.path.expandvars(named)  # what a login sets, such as USERPROFILE, is not in these keys
 
 
 def shell_path() -> str:
