@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+inheritance: true
+
+reviews:
+  profile: assertive
+  high_level_summary: false
+  high_level_summary_in_walkthrough: true
+  pre_merge_checks:
+    docstrings:
+      mode: "off"
+  path_filters:
+    - "!src/compendium/assets/js/viz-standalone.js"
+  path_instructions:
+    - path: "src/compendium/skill/**"
+      instructions: |
+        These are instructions for students' agents, part of the product, and
+        not rules for this repository's code. Don't suggest rewording for style.
