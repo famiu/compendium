@@ -499,7 +499,9 @@ with `Refused.at`. Only errors without a field appear below the form.
 - **Calendar** (`calendar_page.py`): publishes the calendar through `gh`, and has its address and reminders. A saved term or Your studies publishes it again in the background.
 - **Password** (`login.py`): see "Password".
 
-For timetable and study preference forms, the agent runs without tools.
+For timetable and study preference forms, the agent can use no tools. OpenCode is
+offered one, reading, and refused each use of it, because its free models answer a
+request without tools with "Free usage limit reached". OpenCode does not document this.
 `readings.py` validates the structured reply before the page uses it.
 
 ## The form of a term

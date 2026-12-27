@@ -76,7 +76,7 @@ class Asked:
 
     def why(self, e: agents.Failed, done: str) -> str:
         """What the page says when the agent failed. done is what it was to have done."""
-        if "unexpectedly" in str(e) or "could not answer" in str(e):
+        if any(said in str(e) for said in ("unexpectedly", "could not answer", "kept trying")):
             return f"{agents.AGENTS[self.agent][0]} stopped before it had {done}. Try again, or choose another agent below."
         return str(e)
 

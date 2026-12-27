@@ -55,7 +55,7 @@ You can write two kinds of request in your class notes. Your agent follows them 
 
 ### My agent reached a usage limit
 
-You've reached a limit on your agent's plan. Press **Resume at reset** if available, or choose another agent.
+You've reached a limit on your agent's plan, or on its free models. Press **Resume at reset** if available, or choose another model or agent.
 
 ### Something else isn't working
 

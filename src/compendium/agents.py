@@ -123,7 +123,9 @@ def opencode_env(tools: bool = True, web: bool = False, reads: tuple[Path, ...] 
     """OpenCode has no mode that decides what to ask about, and by default asks about nothing. Of the rules, the last that fits counts."""
     config = json.loads(os.environ.get("OPENCODE_CONFIG_CONTENT") or "{}")
     if not tools:
-        config["permissions"] = config.get("permissions", []) + [{"action": "*", "resource": "*", "effect": "deny"}]
+        # OpenCode answers a request without any tools from its free models with "Free usage limit reached".
+        # So it is given one, reading, and ACP.request refuses each use of it.
+        config["permissions"] = config.get("permissions", []) + [{"action": a, "resource": "*", "effect": e} for a, e in (("*", "deny"), ("read", "ask"))]
         return os.environ | {"OPENCODE_CONFIG_CONTENT": json.dumps(config)}
     rules = [("*", "*", "ask"), *((action, "*", "allow") for action in ("read", "edit", "glob", "grep")),
              *((action, "*", "allow") for action in ("webfetch", "websearch") if web),
@@ -358,6 +360,8 @@ class Turn:
 
     def failed(self, message: str) -> None:
         """Do not put program diagnostics, which may contain private settings, on the page."""
+        if self.agent == "opencode" and re.search(r"free usage", message, re.I):  # it says so of its free models, whatever the student's plan
+            raise Failed("OpenCode says the free usage limit is reached. Choose another model or try again later.")
         if re.search(r"auth|log.?in|sign.?in|401|api.?key|credentials", message, re.I):
             raise Failed(sign_in(self.agent))
         if self.full or re.search(r"\blimit\b|rate.?limit|quota|429", message, re.I):
@@ -454,8 +458,9 @@ def encoded(path: Path) -> str:
 
 
 def reply(turn: Turn) -> object:
-    """What the agent replies to a turn with a schema, or None when that is not JSON. It uses no tools, so it
-    only knows what the question holds. Raises Failed when it does not get to answer, and gives None when stopped."""
+    """What the agent replies to a turn with a schema, or None when that is not JSON. It may use no tools, so it
+    only knows what the question holds. It may write before and after it tries one, and the last JSON counts.
+    Raises Failed when it does not get to answer, and gives None when stopped."""
     said, found, ended = [], [], {}
 
     def on(event: dict) -> None:
@@ -471,11 +476,13 @@ def reply(turn: Turn) -> object:
         raise Failed(ended["error"])
     if turn.stopped or found and found[0] is not None:
         return found[0] if found else None
-    text = "".join(said)
-    try:
-        return json.loads(text[text.index("{"):text.rindex("}") + 1])
-    except ValueError:
-        return None
+    text, last, at = "".join(said), None, 0
+    while (at := text.find("{", at)) >= 0:
+        try:
+            last, at = json.JSONDecoder().raw_decode(text, at)
+        except ValueError:
+            at += 1
+    return last
 
 
 SKIPPED = "The student left this to you."
@@ -719,6 +726,7 @@ class Codex(RPC):
 
 
 REFUSED = "The student did not allow this. Do not try it again. Go on without it, or say what you could not do."
+NO_TOOLS = "You cannot use tools here. Everything there is to know is in the first message. Reply now with only the JSON object it asks for."
 
 
 class ACP(RPC):
@@ -802,7 +810,7 @@ class ACP(RPC):
                 turn.failed(r["stopReason"])
             if not self.refused:
                 return
-            texts = [REFUSED]
+            texts, shown = [NO_TOOLS if turn.schema else REFUSED], []
         raise Failed(f"{AGENTS[turn.agent][0]} kept trying what was not allowed. Try asking in another way.")
 
     def form(self, fields: dict) -> dict:
@@ -835,7 +843,9 @@ class ACP(RPC):
         call = self.tools.get(p["toolCall"]["toolCallId"], {}) | p["toolCall"]
         args, options = call.get("rawInput") or {}, {o["kind"]: o["optionId"] for o in reversed(p["options"])}
         command = command_of(args)
-        if command and allowed_command(command, self.turn.folder, cwd=args.get("cwd") or args.get("workdir") or args.get("Cwd")):
+        if self.turn.schema:
+            answer = "no"
+        elif command and allowed_command(command, self.turn.folder, cwd=args.get("cwd") or args.get("workdir") or args.get("Cwd")):
             answer = "once"
         else:
             path = (call.get("locations") or [{}])[0].get("path", "")

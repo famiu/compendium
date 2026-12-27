@@ -405,6 +405,7 @@ class Timetable(Forms):
 
     def test_an_agent_that_stops(self):
         self.assertIn("stopped before it had read your timetable", self.read([agents.Failed("Claude Code ended unexpectedly. Try asking again.")])[1]["error"])
+        self.assertIn("stopped before it had read your timetable", self.read([agents.Failed("OpenCode kept trying what was not allowed. Try asking in another way.")])[1]["error"])
         self.assertEqual(self.read([agents.Failed("Sign in to Claude Code: run `x`.")])[1]["error"], "Sign in to Claude Code: run `x`.")
 
     def test_stopping(self):
@@ -426,4 +427,6 @@ class Timetable(Forms):
         args = agents.claude_reply_args("x", readings.TIMETABLE, "", "")
         self.assertEqual(args[args.index("--tools") + 1], "")
         self.assertNotIn("--allowedTools", args)
-        self.assertEqual(json.loads(agents.opencode_env(False)["OPENCODE_CONFIG_CONTENT"])["permissions"][-1], {"action": "*", "resource": "*", "effect": "deny"})
+        # The last rule that fits counts, and what is asked for is refused (test_ask.Replies).
+        self.assertEqual([(p["action"], p["resource"], p["effect"]) for p in json.loads(agents.opencode_env(False)["OPENCODE_CONFIG_CONTENT"])["permissions"]][-2:],
+                         [("*", "*", "deny"), ("read", "*", "ask")])
