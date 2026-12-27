@@ -154,13 +154,10 @@ that the skill changed so they can refresh any copies installed by hand outside 
 Students get a release, never `main`. uv installs an upgrade only when the version differs,
 so every release has a version of its own. With the user's approval for each step:
 
-1. Check a real free OpenCode model, as the tests use a stand-in and OpenCode can change what its
-   free models accept: in a scratch compendium folder and with made-up content, have one read a
-   photo of a timetable in the form of a new term, and one make the list in How you study.
-2. Set `version` in `pyproject.toml`, run `uv lock`, and merge it into `main`.
-3. Tag that commit `v<version>` and push the tag. `.github/workflows/release.yml` drafts the
+1. Set `version` in `pyproject.toml`, run `uv lock`, and merge it into `main`.
+2. Tag that commit `v<version>` and push the tag. `.github/workflows/release.yml` drafts the
    release with `compendium.tar.gz`, the name the installation link needs.
-4. Edit the draft's notes to say what changes for students, then publish it.
+3. Edit the draft's notes to say what changes for students, then publish it.
 
 ## Commits
 
