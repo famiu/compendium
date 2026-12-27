@@ -341,6 +341,7 @@ class Replies(unittest.TestCase):
         for said, found in (('Here [1] {you} are: {"lines": ["a"]} Done.', {"lines": ["a"]}), ('{"lines": ["a"]}{"lines": []}', {"lines": []}),
                             ('[{"lines": ["a"]}, {"lines": ["b"]}]', [{"lines": ["a"]}, {"lines": ["b"]}]),
                             ('["preface", {"lines": ["a"]}]', ["preface", {"lines": ["a"]}]),
+                            ('[1, null, {"lines": ["a"]}]', [1, None, {"lines": ["a"]}]), ('See [1]. {"lines": ["a"]}', {"lines": ["a"]}),
                             ('{"draft": {"lines": ["a"]}', None), ('[{"lines": ["a"]}, {"li', None), ("No.", None)):
             turn = agents.Turn("opencode", Path(), "", None, "", None, schema={"type": "object"})
             with self.subTest(said=said), mock.patch.object(turn, "run", lambda: turn.on({"text": said})):
