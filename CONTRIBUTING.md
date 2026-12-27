@@ -1,9 +1,8 @@
 # Contributing
 
-For changes larger than a small fix, start from an
-[open issue](https://github.com/famiu/compendium/issues). If there isn't one,
-[start a discussion](https://github.com/famiu/compendium/discussions) first. An idea becomes
-an issue once it's agreed on.
+A pull request for anything larger than a small fix needs an
+[open issue](https://github.com/famiu/compendium/issues) first. If there isn't one,
+[start a discussion](https://github.com/famiu/compendium/discussions).
 
 1. Clone the repository and run `uv sync`. [`AGENTS.md`](AGENTS.md) describes the layout and
    the rules, for people and agents alike.
