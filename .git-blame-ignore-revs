@@ -1,0 +1,5 @@
+# Commits that git blame skips, as they change only how the code is laid out. GitHub reads this file by itself.
+# For your clone: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: format the code with Ruff
+115542501ceaee6ac28f1ef915cc693ba1aa80f2
