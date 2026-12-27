@@ -122,6 +122,11 @@ class Context(unittest.TestCase):
         self.assertIn("Units matter.", self.given("Short.md", checking=True))
         self.assertEqual(context.given(self.data, [], False, False, False), "")
 
+    def test_a_file_that_the_question_is_about_comes_once(self):
+        self.assertEqual(self.given("Course.md", checking=True).count("Units matter."), 1)
+        about = [{"path": "AGENTS.md", "selection": ""}]
+        self.assertEqual(context.given(self.data, about, True, False, False).count("Be kind."), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

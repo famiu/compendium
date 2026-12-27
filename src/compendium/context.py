@@ -135,10 +135,10 @@ def given(data: Path, about: list[dict], new: bool, own: bool, checking: bool) -
     on its own, AGENTS.md; and for an answer to check, what the course says of marking."""
     names = [(item["path"], item.get("heading", ""), item.get("problem", {}).get("id", "")) for item in about]
     if new and not own:
-        names.insert(0, ("AGENTS.md", ""))
+        names.insert(0, ("AGENTS.md", "", ""))
     if checking and about:
         first = Path(about[0]["path"])
-        names += [(facts.as_posix(), "") for p in first.parents if (data / (facts := p / "Course.md")).is_file()][:1]
+        names += [(facts.as_posix(), "", "") for p in first.parents if (data / (facts := p / "Course.md")).is_file()][:1]
     parts = [p for p in (page(data, *n) for n in dict.fromkeys(names)) if p]
     if new:
         terms, _ = resolve.load_all(data)
