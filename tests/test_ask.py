@@ -280,6 +280,79 @@ else:
 '''
 
 
+READER = r'''
+import json, sys
+from pathlib import Path
+
+if "--help" in sys.argv:
+    sys.exit()
+def read():
+    return json.loads(input())
+def send(**m):
+    print(json.dumps(dict(jsonrpc="2.0", **m)), flush=True)
+def update(**u):
+    send(method="session/update", params=dict(sessionId="s", update=u))
+def say(text):
+    update(sessionUpdate="agent_message_chunk", content=dict(type="text", text=text))
+
+send(id=read()["id"], result=dict(agentCapabilities=dict(promptCapabilities=dict(image=True))))
+send(id=read()["id"], result=dict(sessionId="s"))
+prompts, tries = [], int(Path("tries").read_text())
+while True:
+    m = read()
+    prompts.append([part["type"] for part in m["params"]["prompt"]])
+    Path("prompts").write_text(json.dumps(prompts))
+    if len(prompts) > tries:
+        say('{"lines": ["kept"]}')
+        send(id=m["id"], result=dict(stopReason="end_turn"))
+        continue
+    say('I will look first. {"lines": ["draft"]}')
+    for n, (kind, args) in enumerate([("read", dict(path="Notes.md")), ("execute", dict(command="compendium degree status ."))]):
+        update(sessionUpdate="tool_call", toolCallId=str(n), kind=kind, title=kind, rawInput=args)
+        send(id=9, method="session/request_permission", params=dict(sessionId="s", toolCall=dict(toolCallId=str(n), kind=kind, rawInput=args),
+             options=[dict(kind="allow_once", optionId="yes"), dict(kind="allow_always", optionId="always"), dict(kind="reject_once", optionId="no")]))
+        assert read()["result"]["outcome"]["optionId"] == "no"
+    send(id=m["id"], result=dict(stopReason="cancelled"))
+'''
+
+
+class Replies(unittest.TestCase):
+    """An agent that tries to use tools in a turn with a schema."""
+
+    def reply(self, tries):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp).resolve()
+            fake, photo = data / "agent.py", data / "photo.jpg"
+            fake.write_text(READER, encoding="utf-8")
+            photo.write_bytes(b"x")
+            (data / "tries").write_text(str(tries))
+            turn = agents.Turn("opencode", data, "Mnemonics", None, "Make lines.", None, schema={"type": "object"}, pictures=(photo,))
+            with mock.patch.object(agents, "program", lambda agent: [sys.executable, str(fake)]):
+                try:
+                    return agents.reply(turn), json.loads((data / "prompts").read_text())
+                except agents.Failed as e:
+                    return str(e), json.loads((data / "prompts").read_text())
+
+    def test_every_tool_is_refused_and_the_last_reply_counts(self):
+        self.assertEqual(self.reply(0), ({"lines": ["kept"]}, [["image", "text"]]))
+        self.assertEqual(self.reply(2), ({"lines": ["kept"]}, [["image", "text"], ["text"], ["text"]]))
+
+    def test_a_part_of_a_reply_is_not_the_reply(self):
+        for said, found in (('Here [1] {you} are: {"lines": ["a"]} Done.', {"lines": ["a"]}), ('{"lines": ["a"]}{"lines": []}', {"lines": []}),
+                            ('[{"lines": ["a"]}, {"lines": ["b"]}]', [{"lines": ["a"]}, {"lines": ["b"]}]),
+                            ('["preface", {"lines": ["a"]}]', ["preface", {"lines": ["a"]}]),
+                            ('[1, null, {"lines": ["a"]}]', [1, None, {"lines": ["a"]}]), ('See [1]. {"lines": ["a"]}', {"lines": ["a"]}),
+                            ('{"draft": {"lines": ["a"]}', None), ('[{"lines": ["a"]}, {"li', None), ("No.", None)):
+            turn = agents.Turn("opencode", Path(), "", None, "", None, schema={"type": "object"})
+            with self.subTest(said=said), mock.patch.object(turn, "run", lambda: turn.on({"text": said})):
+                self.assertEqual(agents.reply(turn), found)
+
+    def test_one_that_never_stops_trying_fails(self):
+        said, prompts = self.reply(9)
+        self.assertIn("kept trying what was not allowed", said)
+        self.assertEqual(len(prompts), 5)
+
+
 class Ask(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -801,6 +874,14 @@ class Ask(unittest.TestCase):
         with self.assertRaisesRegex(agents.Failed, r"usage limit. It resets at \d\d:\d\d\.") as e:
             turn.failed("")
         self.assertEqual(e.exception.resets, turn.full)
+
+    def test_the_free_limit_of_opencode_is_not_the_plan_of_the_student(self):
+        free = "Internal error: Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models."
+        turn = agents.Turn("opencode", self.data, "", None, "", lambda event: None)
+        with self.assertRaises(agents.Failed) as e:
+            turn.failed(free)
+        self.assertEqual((str(e.exception), e.exception.resets), ("OpenCode says the free usage limit is reached. Choose another model or try again later.", 0))
+        self.assertRaisesRegex(agents.Failed, "your plan's usage limit. Try again later", turn.failed, "Rate limit exceeded")
 
     def test_codex_is_asked_when_a_used_up_limit_resets(self):
         events = self.wait(self.send("codex", "Use it up"))
