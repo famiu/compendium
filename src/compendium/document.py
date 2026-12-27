@@ -450,9 +450,10 @@ def code_lines(tokens: list) -> set[int]:
     return {n for t in tokens if t.type in ("fence", "code_block") for n in range(*t.map)}
 
 
-def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
+def lint(md_text: str, role: str, sources: list[str], tokens: list, env: dict) -> list[str]:
     """Problems with the body's format, as 'line: message' strings. The front
-    matter is already blanked out; sources are those it names."""
+    matter is already blanked out; sources are those it names. tokens and env are what
+    make_md parsed md_text into."""
     problems, marks = [], role == "transcript"
 
     def at_line(line: int, msg: str) -> None:
@@ -461,8 +462,6 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
     def at(pos: int, msg: str) -> None:
         at_line(md_text.count("\n", 0, pos) + 1, msg)
 
-    env = {}
-    tokens = make_md(marks).parse(md_text, env)
     for t in tokens:
         if fence_name(t) in ("plot", "schemdraw"):
             for c in [*COLOUR_KW.finditer(t.content), *HEX.finditer(t.content)]:
@@ -904,6 +903,8 @@ def render_body(
     answer: bool = False,
     figures=None,
     sources: list[str] | None = None,
+    parsed: tuple[list, dict] | None = None,
+    plain: bool = False,
 ) -> tuple[str, dict]:
     """The document body as HTML, and what the page around it needs: the
     outline, the problems, the review marks, the number of folded blocks, the
@@ -912,10 +913,15 @@ def render_body(
     diagrams.draw() does, without "overlaps", or None to leave it to draw later, shown as a
     placeholder (a figure with data-figure, figure_key); without figures, each
     diagram is drawn here with its overlaps. answer is for text an agent wrote in the Library,
-    whose HTML shows as text (show_tags) and which holds no question but one with choices (questions.in_answer)."""
+    whose HTML shows as text (show_tags) and which holds no question but one with choices (questions.in_answer).
+    parsed is the tokens and env that make_md parsed md_text into, which this changes; without it, md_text is parsed
+    here. plain leaves code uncoloured and activities empty, for what reads the document and does not show it."""
     md = make_md(marks, fragment, answer)
-    read = {}
-    tokens = md.parse(md_text, read)
+    if parsed:
+        tokens, read = parsed
+    else:
+        read = {}
+        tokens = md.parse(md_text, read)
     failures = [] if answer else read.get("problems", [])
     if not fragment:
         name_passages(tokens, md_text)
@@ -1051,7 +1057,8 @@ def render_body(
             held.append(f'<span class="rm-code" id="rm-{n}" data-kind="{MARK_CSS[m[1]]}">{esc(m[0])}</span>')
             return chr(0xE000 + len(held) - 1)
 
-        out = highlight(CODE_MARK.sub(hold, code) if marks else code, lang)
+        code = CODE_MARK.sub(hold, code) if marks else code
+        out = esc(code) if plain else highlight(code, lang)
         for n, mark in enumerate(held):
             out = out.replace(chr(0xE000 + n), mark)
         return out
@@ -1122,10 +1129,11 @@ def render_body(
             failures.append(f"{line}: an activity goes in a document, not here")
             return ""
         title = fence_title(tok)
+        page = "" if plain else activity_page(tok.content, line + 1)
         return (
             f'<figure class="activity panel">{figure_title(self, tok, options)}'
             f'<iframe class="activity-frame" title="{esc(re.sub(r"[$*_`]", "", title))}" sandbox="allow-scripts" '
-            f'loading="lazy"{lab_height(tok.content)} srcdoc="{esc(activity_page(tok.content, line + 1))}"></iframe>'
+            f'loading="lazy"{lab_height(tok.content)} srcdoc="{esc(page)}"></iframe>'
             f"{caption(self, tok, options)}</figure>\n"
         )
 
@@ -1660,7 +1668,9 @@ def shortcut_links(headings: list[dict]) -> list[dict]:
     return [{"id": h["id"], "title": inline_md().renderInline(h["text"])} for h in headings]
 
 
-def render_text(text: str, role: str = "practice", require=(), check: Path | None = None, figures=None) -> dict:
+def render_text(
+    text: str, role: str = "practice", require=(), check: Path | None = None, figures=None, plain: bool = False
+) -> dict:
     """The rendered content of a document: the parts of its page that come from
     the document, by template placeholder, plus "notes" to print, "warnings",
     "marks", how many review marks it has, "outline", its level 2 and 3
@@ -1669,11 +1679,15 @@ def render_text(text: str, role: str = "practice", require=(), check: Path | Non
     "shortcuts", the headings its front matter picks out (id, title as HTML), "checks",
     how many numeric checks it has, "questions", how many parts, sets and choices, "exams", how many exams,
     and "pending", how many of its diagrams figures left
-    to draw later (see render_body). Raises BuildError on problems."""
+    to draw later (see render_body). Raises BuildError on problems. plain is for what lists the
+    document: its code is uncoloured and its activities are empty, and all else, its problems
+    included, is the same."""
     marks = role == "transcript"
     meta, md_text, problems = front_matter(text, list(require))
     if not problems:
-        problems += lint(md_text, role, source_names(meta))
+        env = {}
+        tokens = make_md(marks).parse(md_text, env)
+        problems += lint(md_text, role, source_names(meta), tokens, env)
         shortcuts, found = find_shortcuts(
             meta, name_headings(make_md(marks).parse(md_text)) if "shortcuts" in meta else []
         )
@@ -1682,8 +1696,13 @@ def render_text(text: str, role: str = "practice", require=(), check: Path | Non
         raise BuildError(by_line(problems))
     if check:
         check.mkdir(parents=True, exist_ok=True)
-    body, info = render_body(md_text, marks, check, figures=figures, sources=source_names(meta))
-    header = header_html(meta, marks, info)
+    body, info = render_body(
+        md_text, marks, check, figures=figures, sources=source_names(meta), parsed=(tokens, env), plain=plain
+    )
+    try:
+        header = header_html(meta, marks, info)
+    except ValueError as e:
+        raise BuildError([f"1: maths in the front matter does not render: {e}"]) from None
     notes = [f"check images: {check}"] if check else []
     if info["svgs"]:
         notes += ["svg blocks; confirm no other block can show each:", *info["svgs"]]

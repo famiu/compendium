@@ -29,7 +29,7 @@ from compendium.library.courses import (
 )
 from compendium.library.schedule import TENTATIVE, Entry, entries, meets
 from compendium.library.teaching import plural
-from compendium.library.views import dot, esc, page, part, review_marks, unread
+from compendium.library.views import dot, esc, page, part, unread
 
 CHOICES = views.choices(
     views.choice("Ask", "About what you selected", "ask", "data-do=ask"),
@@ -65,11 +65,11 @@ def note_row(lib, i: Item) -> str:
     covered, handed_in = "", ""
     if i.rel.endswith(".md"):
         try:
-            outline = lib.renderer.content(i.rel, wait=False)["outline"]
+            listed = lib.renderer.listed(i.rel)
         except document.BuildError:
-            outline = None
+            listed = None
         topics, problems = [], 0
-        for h in outline or ():
+        for h in listed["outline"] if listed else ():
             if h["level"] != 2:
                 continue
             title = re.sub(r"\s*<em>\(.*?\)</em>", "", h["title"]).strip()  # a transcriber's remark on the heading
@@ -78,9 +78,9 @@ def note_row(lib, i: Item) -> str:
             else:
                 topics.append(f'<a href="{esc(i.href)}#{esc(h["id"])}">{title}</a>')
         more = plural(problems, "problem") if problems else ""
-        if outline is None:
+        if listed is None:
             more = "Has problems to fix"
-        marks = review_marks(lib, i.rel)
+        marks = listed["marks"] if listed else 0
         if marks:
             more = DASH.join(
                 x

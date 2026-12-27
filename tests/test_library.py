@@ -10,6 +10,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -19,7 +20,7 @@ from unittest import mock
 from PIL import Image
 
 from compendium import bank, diagrams, document, engine, exceptions, resolve
-from compendium.library import courses, rendering, review, server
+from compendium.library import courses, rendering, review, server, teaching
 from compendium.library.schedule import entries
 
 DOCUMENT = r"""---
@@ -240,6 +241,241 @@ class Figures(unittest.TestCase):
         status, _, body = self.get()
         self.assertEqual(status, 422)
         self.assertIn('<span class="ln">line 11</span><span class="msg">dot block failed', body.decode())
+
+
+FRONT = """---
+title: "{title}"
+course: TST1001
+date: 2026-11-09
+kind: Study guide
+sources: [2026-11-02]
+{more}---
+"""
+
+# Documents of every kind of content that a list reads or passes over, by name.
+GUIDES = {
+    "Formulas": FRONT.format(title="Limits of $\\\\frac{1}{x}$ & <more>", more="")
+    + """
+$$\\int_0^1 x\\,dx$$
+
+When $x < 1$, the **limit** exists. It is `f(x)` & no more: see *below* for all of the cases it has.
+
+## 1. The rule $\\frac{a}{b}$ for `len(x) < 2`
+
+Text.
+
+## A. *Second* ★ & third
+
+### 2. Under it $x_1$
+
+## The rule $\\frac{a}{b}$ for `len(x) < 2`
+""",
+    "Code first": FRONT.format(title="Code", more="")
+    + """
+```python
+print("<p>no</p>")
+```
+
+- a list
+
+> a quote
+
+<note title="Note $x$">
+In a callout.
+</note>
+
+$x$
+
+[Alone](https://example.com)
+
+## Only
+""",
+    "Problems": FRONT.format(title="Practice", more="")
+    + """
+## Read
+
+<added title="Worked by the agent">
+Added.
+</added>
+
+## Work
+
+<set title="Shared $s$">
+
+What they share.
+
+<problem id="a" title="Find $y^2$" marks="2">
+What is it?
+</problem>
+
+<problem id="b">
+Say how `x` *works*.
+
+<solution>
+Like this.
+</solution>
+</problem>
+
+</set>
+
+<problem id="c" title="Choose">
+
+<choices>
+- [x] $1$
+- [ ] $2$
+</choices>
+
+</problem>
+""",
+    "Set first": FRONT.format(title="Set", more="").replace("Study guide", "Mock exam")
+    + """
+## All
+
+<set>
+
+Shared.
+
+<problem id="a">
+One.
+</problem>
+
+<problem id="b">
+Two.
+</problem>
+
+</set>
+""",
+    "Picks": FRONT.format(title="Picks", more='summary: "Short & <1 page."\nshortcuts: ["Cost $n$", Last]\n')
+    + "\nText.\n\n## 1. First\n\n## 2. Cost $n$\n\n## Last\n",
+    "Drawings": FRONT.format(title="Drawings", more="")
+    + """
+```svg
+<svg viewBox="0 0 10 10"><desc>A box</desc><rect width="9" height="9" fill="none"/></svg>
+```
+
+Caption: A box.
+
+```dot
+digraph { a -> b }
+```
+
+```activity Try it
+<p>First?</p><script>const a = 1;</script>
+```
+
+After the drawings.
+""",
+    "Empty": FRONT.format(title="Empty", more=""),
+    "No kind": FRONT.format(title="T", more="").replace("kind: Study guide\n", "") + "\nText.\n",
+    "No front matter": "## Text\n",
+    "Bad YAML": "---\ntitle: [\n---\nText.\n",
+    "Bad shortcut": FRONT.format(title="T", more="shortcuts: [None]\n") + "\n## One\n",
+    "Bad formula": FRONT.format(title="T", more="") + "\n## Fine\n\nThen $\\frac{1$ here.\n",
+    "Bad formula in a callout's title": FRONT.format(title="T", more="")
+    + '\n<note title="$\\nope$">\nText.\n</note>\n',
+    "Bad tag": FRONT.format(title="T", more="") + "\n<problm>\nText.\n</problm>\n",
+    "Bad script": FRONT.format(title="T", more="") + "\n```activity Try\n<script>let = = 1</script>\n```\n",
+    "Bad drawing": FRONT.format(title="T", more="") + "\n```svg\n<svg><rect/></svg>\n```\n",
+}
+NOTES = {
+    "2026-11-09": TRANSCRIPT + "\n## Example 1\n\n## 2. Heaps $h$ *(crossed out)* [? p2: or $k$]\n",
+    "2026-11-10": DIAGRAMS.replace("a -> b", "a -> b // [? p4]"),
+    "2026-11-11": TRANSCRIPT + "\nA mark without its page [?].\n",
+    "2026-11-12": TRANSCRIPT + "\n<problem id='a'>\nNo.\n</problem>\n",
+}
+
+
+class Lists(unittest.TestCase):
+    """What the lists say of a document, which they read without rendering it, is what its page shows."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data, self.cache = Path(tmp.name) / "data", Path(tmp.name) / "cache"
+        base = "Terms/01. Test 2026-27/Test [A]/"
+        self.guides = {f"{base}Practice/2026-11-09 {name}.md": text for name, text in GUIDES.items()}
+        self.notes = {f"{base}Class Notes/Transcribed/{name}.md": text for name, text in NOTES.items()}
+        for rel, text in (self.guides | self.notes).items():
+            (self.data / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.data / rel).write_text(text, encoding="utf-8")
+        self.lib = server.Library(self.data, self.cache, "http://compendium.localhost:8642")
+
+    def course(self) -> str:
+        status, _, body = self.lib.route("/test-2026-27/Test [A]/", "")
+        self.assertEqual(status, 200)
+        return body.decode()
+
+    def rendered(self, rel: str) -> dict | list[str]:
+        """What the lists say of a document, taken from its rendered content, or its problems."""
+        try:
+            content = self.lib.renderer.content(rel, wait=False)
+        except document.BuildError as e:
+            return e.problems
+        return {k: content[k] for k in ("outline", "marks", "shortcuts", "pending", "version")} | {
+            "title": content["TITLE"],
+            "summary": html.escape(content["summary"]) or teaching.lead(content["BODY"]),
+        }
+
+    def listed(self, rel: str) -> dict | list[str]:
+        try:
+            return self.lib.renderer.listed(rel)
+        except document.BuildError as e:
+            return e.problems
+
+    def test_a_list_says_what_the_rendered_document_does(self):
+        for rel in self.guides | self.notes:
+            with self.subTest(rel):
+                self.assertEqual(self.listed(rel), self.rendered(rel))
+                self.assertEqual(
+                    isinstance(self.listed(rel), list), "Bad " in rel or "No " in rel or rel[-5:-3] in ("11", "12")
+                )
+        said = self.listed(next(rel for rel in self.guides if "Formulas" in rel))
+        self.assertTrue(said["summary"].startswith("When <math"), said["summary"])
+        self.assertEqual([h["id"] for h in said["outline"]][-1], "the-rule-a-b-for-len-x-2-2")
+
+    def test_a_course_page_renders_no_document(self):
+        with (
+            mock.patch.object(self.lib.renderer, "content", side_effect=AssertionError),
+            mock.patch.object(document, "highlight", side_effect=AssertionError),
+            mock.patch.object(document, "activity_page", side_effect=AssertionError),
+            mock.patch.object(diagrams, "run_dot", side_effect=AssertionError),
+        ):
+            page = self.course()
+            self.assertEqual(self.course(), page)  # from the cache
+        self.assertEqual(page.count("Has problems to fix"), 11)
+
+    def test_a_diagram_that_failed_is_a_problem_in_the_list(self):
+        rel = next(rel for rel in self.guides if "Drawings" in rel)
+        (self.data / rel).write_text(GUIDES["Drawings"].replace("a -> b", "a ->"), encoding="utf-8")
+        self.assertEqual(self.listed(rel)["pending"], 1)
+        with self.assertRaises(diagrams.DiagramError):
+            self.lib.renderer.figure("dot", "digraph { a -> }\n")
+        self.assertIn("dot block failed", self.listed(rel)[0])
+        self.assertEqual(self.listed(rel), self.rendered(rel))
+
+    def test_a_document_replaced_by_an_older_file_is_read_again(self):
+        rel = next(rel for rel in self.guides if "Picks" in rel)
+        self.assertEqual(self.lib.renderer.content(rel)["TITLE"], self.lib.renderer.listed(rel)["title"])
+        path = self.data / rel
+        path.write_text(GUIDES["Picks"].replace('"Picks"', '"Other"'), encoding="utf-8")
+        os.utime(path, (0, 0))
+        self.assertEqual(self.lib.renderer.content(rel)["TITLE"], "Other")
+        self.assertEqual(self.lib.renderer.listed(rel)["title"], "Other")
+
+    def test_the_cache_is_cleaned_in_the_background(self):
+        self.course()
+        rel = next(rel for rel in self.guides if "Picks" in rel)
+        entry = self.cache / (rel + ".list.json")
+        self.assertTrue(entry.is_file())
+        (self.data / rel).unlink()
+        self.course()
+        kept = set(self.cache.rglob("*.list.json"))
+        self.assertIn(entry, kept)
+        cleaned, prune = threading.Event(), self.lib.renderer.prune
+        with mock.patch.object(self.lib.renderer, "prune", side_effect=lambda: (prune(), cleaned.set())):
+            rendering.Warmer(self.lib.renderer)
+            self.assertTrue(cleaned.wait(30))
+        self.assertEqual(set(self.cache.rglob("*.list.json")), kept - {entry})
 
 
 class Marks(unittest.TestCase):

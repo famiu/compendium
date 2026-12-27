@@ -88,8 +88,8 @@ has a page, before its folder exists too, and so does each other folder that hol
 
 The Notes tab counts level 2 headings that only name problems or examples.
 It links other level 2 headings to their transcript sections and shows
-the number of places to check. The course page renders uncached transcripts
-without diagrams to get this information. Notes awaiting transcription appear
+the number of places to check. The course page lists documents without rendering them
+(see "Listing" under "Behavior"). Notes awaiting transcription appear
 in a separate list (see “Transcribing a course's notes”). `writer` labels other
 students' notes External and includes names when several people contributed
 notes for the same class. The record supplies course names, codes and groups.
@@ -394,7 +394,7 @@ address, and gets `{"deleted": <how many>}`. A material goes with all its copies
 version. A name that is not a practice file's gets status 400. If any file is gone or has
 changed, none is deleted and the request gets status 409. Only the Library's own pages may ask,
 as for a transcript. The cache entries of deleted files are removed with the
-others whose source is gone, when a listing page is built.
+others whose source is gone, when the cache is next cleaned.
 
 ## The Inbox
 
@@ -906,10 +906,13 @@ Rendering uses `document.py`, `bank.py`, their dependencies, `assets/` and
   which start when a diagram is to be drawn and end after `WORKERS_REST` (120)
   seconds without one, or with the server. The background uses all but one of
   them, which leaves one for the requests. A document's
-  formulas go to KaTeX in one call. Listing pages need only PyYAML and fontTools
-  until they show what transcripts covered (a course page) or their review marks
-  (the Inbox's reports), which renders those not yet in the cache,
-  without their diagrams.
+  formulas go to KaTeX in one call.
+- **Listing.** Course pages and the reports take a document's title, outline,
+  summary, shortcuts and number of review marks from `Renderer.listed`. It reads the
+  document with the code that renders it (`document.render_text` with `plain`), so a list
+  shows the same headings and finds the same problems as the page. It colours no code,
+  builds no activity and draws no diagram. Every formula still goes to KaTeX, as one that
+  does not render is a problem. A diagram that failed is a problem once it has been drawn.
 - **Rendering ahead.** On starting, the server loads V8 in the background. A
   document viewed with diagrams left to draw is then rendered, with all of them,
   into the cache in the background, the latest viewed first, so that it opens
@@ -928,14 +931,18 @@ Rendering uses `document.py`, `bank.py`, their dependencies, `assets/` and
   | Entry | Contents |
   |---|---|
   | `<cache>/<path of the source>.json.gz` | Rendered document JSON |
+  | `<cache>/<path of the source>.list.json` | What the lists say of a document |
   | `<cache>/<path of the bank>.html.gz` | Quiz page without the bar and trail |
   | `<cache>/<path of the PDF>.p<N>.jpg` | Viewed PDF page |
   | `<cache>/<path of the original>.thumb.jpg` | PDF thumbnail |
   | `<cache>/_figures/<key>.json` | Diagram |
 
-  An entry must be newer than its source. Stamping it one nanosecond past
+  A document's entries hold the version of the source they were made from, a hash of its
+  contents, and are used while the source has that version. The entry of a quiz or a
+  picture must be newer than its source. Stamping it one nanosecond past
   the source timestamp makes it stale if the source changes during rendering.
-  Listing pages prune entries whose sources disappeared. Diagrams have no
+  The background removes entries whose sources disappeared when the server starts and
+  every `CLEAN_EVERY` (24 hours) after that. Diagrams have no
   source path and stay until the cache directory goes.
 
   Under `cache_folder()`, `matplotlib/` holds the font list by default and

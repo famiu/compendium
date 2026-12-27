@@ -126,9 +126,9 @@ def lead(body: str) -> str:
     return "".join(out).strip().removesuffix(":")
 
 
-def document(content: dict, kind: str) -> Teaching:
-    """A document, from its rendered content (document.render_text)."""
-    outline = content["outline"]
+def document(listed: dict, kind: str) -> Teaching:
+    """A document, from what the renderer reads for the lists (Renderer.listed)."""
+    outline = listed["outline"]
     sections: list[tuple[dict, int]] = []  # each ## heading and how many problems it holds
     loose = []  # problems before any ## heading
     for h in outline:
@@ -151,9 +151,9 @@ def document(content: dict, kind: str) -> Teaching:
     elif not explains:
         chosen = [h for h, _ in sections[:MAX_SHORTCUTS]]
     return Teaching(
-        content["TITLE"],
-        html.escape(content.get("summary") or "") or lead(content["BODY"]),
-        [(h["id"], h["title"]) for h in content.get("shortcuts") or chosen],
+        listed["title"],
+        listed["summary"],
+        [(h["id"], h["title"]) for h in listed["shortcuts"] or chosen],
         [(h["id"], h["title"]) for h, _ in sections],
         reading,
         bool(problems) or not reading,
@@ -198,6 +198,6 @@ def describe(lib, rel: str, label: str, kind: str) -> Teaching:
             return Teaching(name, broken=True)
         return Teaching(html.escape(title) or name, html.escape(subtitle), count=plural(questions, "question"))
     try:
-        return document(lib.renderer.content(rel, wait=False), kind)
+        return document(lib.renderer.listed(rel), kind)
     except BuildError:
         return Teaching(name, broken=True)
