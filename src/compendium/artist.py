@@ -102,7 +102,7 @@ def work() -> None:
                 "overlaps": found,
                 "overlap_ok": marked,
             }
-        except BaseException as e:  # noqa: BLE001  (diagram code may raise anything)
+        except BaseException as e:  # diagram code may raise anything
             answer = {"error": f"{type(e).__name__}: {e}"}
         faulthandler.cancel_dump_traceback_later()
         print(json.dumps(answer), file=answers, flush=True)

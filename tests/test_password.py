@@ -267,11 +267,7 @@ class Connections(Site):
 
     def test_a_session_that_ends_while_a_request_arrives(self):
         self.set_password()
-        for path, method in (
-            (ask.PREFIX + "send", "post"),
-            ("/inbox?file=new.txt", None),
-            (ask.PREFIX + "attach?file=new.txt", None),
-        ):
+        for path in (ask.PREFIX + "send", "/inbox?file=new.txt", ask.PREFIX + "attach?file=new.txt"):
             with socket.create_connection(("127.0.0.1", self.port), timeout=5) as s:
                 s.sendall(
                     "\r\n".join(
@@ -566,9 +562,9 @@ print(json.dumps(dict(method="turn/completed", params=dict(threadId="s", turn=di
         rules = json.loads(agents.opencode_env()["OPENCODE_CONFIG_CONTENT"])["permissions"]
 
         def effect(action, on):  # the last rule that fits counts
-            fits = lambda r: (
-                r["action"] in ("*", action) and re.fullmatch(re.escape(r["resource"]).replace(r"\*", ".*"), on)
-            )  # noqa: E731
+            def fits(r):
+                return r["action"] in ("*", action) and re.fullmatch(re.escape(r["resource"]).replace(r"\*", ".*"), on)
+
             return [r["effect"] for r in rules if fits(r)][-1]
 
         for action, on in (

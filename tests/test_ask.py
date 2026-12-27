@@ -353,7 +353,10 @@ class Replies(unittest.TestCase):
             ("No.", None),
         ):
             turn = agents.Turn("opencode", Path(), "", None, "", None, schema={"type": "object"})
-            with self.subTest(said=said), mock.patch.object(turn, "run", lambda: turn.on({"text": said})):
+            with (
+                self.subTest(said=said),
+                mock.patch.object(turn, "run", lambda turn=turn, said=said: turn.on({"text": said})),
+            ):
                 self.assertEqual(agents.reply(turn), found)
 
     def test_one_that_never_stops_trying_fails(self):
@@ -489,7 +492,7 @@ class Ask(unittest.TestCase):
                 '"decline"',
             ),
         }.items():
-            for answer, expected in zip(("once", "always", "no"), given):
+            for answer, expected in zip(("once", "always", "no"), given, strict=True):
                 with self.subTest(agent=agent, answer=answer):
                     key = self.send(agent, "Push it")
                     self.wait(key, lambda c: any("allow" in e for e in c.events))
@@ -524,7 +527,9 @@ class Ask(unittest.TestCase):
         }.items():
             with self.subTest(agent=agent):
                 key = self.send(agent, "Ask me")
-                self.wait(key, lambda c: c.left if agent == "codex" else c.asks and "asked" in c.events[-1])
+                self.wait(
+                    key, lambda c, agent=agent: c.left if agent == "codex" else c.asks and "asked" in c.events[-1]
+                )
                 if agent == "codex":
                     self.wait(key)
                 asked = next(e for e in self.chats.chats[key].events if "asked" in e)
@@ -544,8 +549,8 @@ class Ask(unittest.TestCase):
                 self.post("answer", 409, c=key, id="another", answers=given)
                 for wrong in (
                     given[:2],
-                    [{"picked": [2], "typed": ""}] + given[1:],
-                    [{"picked": 0, "typed": ""}] + given[1:],
+                    [{"picked": [2], "typed": ""}, *given[1:]],
+                    [{"picked": 0, "typed": ""}, *given[1:]],
                     [{}, *given[1:]],
                 ):
                     self.post("answer", 400, c=key, id=asked["asked"], answers=wrong)
@@ -1130,7 +1135,10 @@ class Ask(unittest.TestCase):
     def test_an_answer_may_ask_a_question_with_choices(self):
         choices = "<choices>\n- [ ] One\n  <why>Too few.</why>\n- [x] Two\n</choices>\n"
         solution = "\n<solution>\nBecause.\n</solution>\n"
-        show = lambda text: ask.render(self.lib.renderer, text)
+
+        def show(text):
+            return ask.render(self.lib.renderer, text)
+
         out = show(f'Text.\n\n<problem id="q" marks="2">\n\nHow many?\n\n{choices}{solution}\n</problem>\n')
         self.assertIn("How many?", out)
         self.assertEqual(out.count('type="radio"'), 2)

@@ -120,9 +120,9 @@ def write(data: Path, password: str) -> None:
     kept = Password(salt, hashed(password, salt), secrets.token_bytes(32))
     fd, new = tempfile.mkstemp(".part", ".", path.parent)  # only its owner can read it
     try:
-        with open(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump({k: base64.b64encode(v).decode() for k, v in kept._asdict().items()}, f)
-        patiently(lambda: os.replace(new, path))
+        patiently(lambda: Path(new).replace(path))
     except BaseException:
         Path(new).unlink(missing_ok=True)
         raise
@@ -253,7 +253,7 @@ def gate(lib, request, path: str, info: str) -> tuple[int, dict[str, str], bytes
     if request.path == info and urlsplit(f"//{request.headers.get('Host') or ''}").hostname == "127.0.0.1":
         return None
     asks = dict(parse_qsl(urlsplit(request.path).query))
-    if path.startswith(ask.PREFIX) and path != ask.PREFIX + "open" or "suggest" in asks or "figure" in asks:
+    if (path.startswith(ask.PREFIX) and path != ask.PREFIX + "open") or "suggest" in asks or "figure" in asks:
         return lib.reply(401, {"error": SIGNED_OUT})
     return lib.html(401, page(lib))
 

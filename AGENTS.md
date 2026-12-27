@@ -11,8 +11,8 @@ settings (`.compendium/config.yaml`) and their own `AGENTS.md`.
 
 ## Layout
 
-- `pyproject.toml`: the package, its one list of dependencies, and the
-  `compendium` command.
+- `pyproject.toml`: the package, its one list of dependencies, the `compendium` command, and
+  the tools for working on it (the `dev` group) with their settings.
 - `src/compendium/`: all the code.
   - `cli.py`: the `compendium` command, which hands each command to its module.
   - `setup.py`: `setup`, `upgrade`, `uninstall`, `skill-path` and `skill-export`.
@@ -140,6 +140,8 @@ directory:
 - Ask: `uv run python -m unittest tests.test_ask` uses local stand-ins. For a
   real agent use made-up coursework in a scratch compendium folder. A real agent uses the
   student's account and counts toward its limits.
+- Python code: `uv run ruff check --fix` and `uv run ruff format`, which CI checks. Read what a
+  fix changed.
 - The tests: `uv run python -m unittest discover tests`. To look at pages, run
   the server for testing as `docs/library.md` says.
 - Instructions: read `SKILL.md` as an agent would, once in the compendium folder and

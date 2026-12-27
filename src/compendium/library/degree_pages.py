@@ -30,7 +30,10 @@ def course_href(lib, term, code: str) -> str:
 
 def meter(done: Decimal, doing: Decimal, need: Decimal, label: str) -> str:
     """A bar of what is passed and what is in progress, out of need."""
-    pct = lambda x: f"{min(Decimal(100), x * 100 / need):.2f}%" if need else "0%"  # noqa: E731
+
+    def pct(x):
+        return f"{min(Decimal(100), x * 100 / need):.2f}%" if need else "0%"
+
     return (
         f'<div class="dg-meter" role="img" aria-label="{esc(label)}"><span class="m-done" style="width: {pct(done)}"></span>'
         f'<span class="m-doing" style="width: {pct(min(doing, max(need - done, Decimal(0))))}"></span></div>'
@@ -289,7 +292,10 @@ def condition(cond: dict, d: degree.Data, passed: set, pending: set, options: se
     """A condition of requires as list items, each with how it stands: a course passed, in
     progress or not passed, the credits so far, a major or minor declared or not, and
     what the Library cannot check."""
-    item = lambda what, state, ask=False: f"<li>{what}<small{' class="dg-ask"' if ask else ''}>{state}</small></li>"  # noqa: E731
+
+    def item(what, state, ask=False):
+        return f"<li>{what}<small{' class="dg-ask"' if ask else ''}>{state}</small></li>"
+
     if "courses" in cond:
         return "".join(
             item(

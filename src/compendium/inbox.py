@@ -104,7 +104,7 @@ def section(title: str, names: list[str]) -> list[str]:
 
 def data_folder(argv: list[str]) -> Path:
     """The compendium folder named by at most one argument, else the one holding the working directory."""
-    if len(argv) > 1 or argv[:1] and argv[0].startswith("-"):
+    if len(argv) > 1 or (argv[:1] and argv[0].startswith("-")):
         sys.exit(__doc__)
     at = Path(argv[0]).expanduser() if argv else Path.cwd()
     data = config.find(at)

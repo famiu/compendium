@@ -210,7 +210,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
         if dropped(x.course, x.date):
             continue
         group = (
-            "class" if x.kind in ("Cancelled", "Moved") else "notes" if x.kind in NO_NOTES + ("Admin only",) else x.kind
+            "class" if x.kind in ("Cancelled", "Moved") else "notes" if x.kind in (*NO_NOTES, "Admin only") else x.kind
         )
         key = (x.date, x.course, group, x.time if x.kind == "Extra" else x.at)
         if key in seen_x:
@@ -226,7 +226,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
                 else [c.start for c in term.classes(x.date, x.date, [x.course]) if c.is_at(x.at)]
             )
             what = "scheduled class" if x.kind in ("Cancelled", "Moved", "Changed") else "class"
-            if not classes or x.at and x.at not in classes and what == "scheduled class":
+            if not classes or (x.at and x.at not in classes and what == "scheduled class"):
                 err(f"{label}: {x.course} has no {what} on {x.date}" + (f" at {x.at}" if x.at else ""))
             elif len(classes) > 1 and not x.at:
                 err(

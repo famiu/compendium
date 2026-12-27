@@ -1,6 +1,7 @@
 """One question to the student's own agent. Only the agent talks to its provider."""
 
 import base64
+import contextlib
 import datetime as dt
 import json
 import os
@@ -297,10 +298,8 @@ def kill_tree(pid: int) -> None:
             creationflags=NO_WINDOW,
         )
     else:
-        try:
+        with contextlib.suppress(ProcessLookupError):
             os.killpg(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
 
 
 def watch(pid: int) -> None:
@@ -387,7 +386,7 @@ class Turn:
         """The student's answer to what it asks, "allow" or "asked", from another thread, and the event
         that records it. False when it no longer waits for one."""
         with self.answered:
-            if not self.asked or self.asked.get(kind) != key or answer == "always" and "always" not in self.asked:
+            if not self.asked or self.asked.get(kind) != key or (answer == "always" and "always" not in self.asked):
                 return False
             self.asked, self.answer_given = None, answer
             self.on(event)
@@ -645,7 +644,7 @@ class Turn:
             return {
                 "behavior": "allow",
                 "updatedInput": args
-                | {"answers": {q["question"]: in_words(q, a) or SKIPPED for q, a in zip(asked, given)}},
+                | {"answers": {q["question"]: in_words(q, a) or SKIPPED for q, a in zip(asked, given, strict=True)}},
             }
         # Only rules it saves for the compendium folder last longer than the conversation.
         lasting = offers and all(o["type"] == "addRules" and o["destination"] == "localSettings" for o in offers)
@@ -682,7 +681,7 @@ def reply(turn: Turn) -> object:
     turn.run()
     if "error" in ended:
         raise Failed(ended["error"])
-    if turn.stopped or found and found[0] is not None:
+    if turn.stopped or (found and found[0] is not None):
         return found[0] if found else None
     text, last, at = "".join(said), None, 0
     while start := re.compile(r'\{\s*["}]|\[[^\]{]*\{').search(text, at):
@@ -894,10 +893,10 @@ class Codex(RPC):
         if self.done["status"] != "completed":
             error = self.done.get("error") or {}
             if error.get("codexErrorInfo") == "usageLimitExceeded" and not turn.full:
-                try:  # the last update before it stops can say 99%
+                # The last update before it stops can say 99%. Without this one the student sees no time,
+                # but still sees why it stopped.
+                with contextlib.suppress(Failed):
                     self.limits(self.call("account/rateLimits/read"))
-                except Failed:  # without it the student sees no time, but still sees why it stopped
-                    pass
             turn.failed(error.get("message", ""))
 
     def limits(self, p: dict) -> None:
@@ -974,10 +973,8 @@ class Codex(RPC):
             and method == "item/completed"
             and p["item"]["type"] == "agentMessage"
         ):
-            try:
+            with contextlib.suppress(ValueError, TypeError, KeyError):
                 turn.name(json.loads(p["item"]["text"])["title"])
-            except (ValueError, TypeError, KeyError):
-                pass
         if p.get("threadId", self.session) != self.session:
             return
         if method == "turn/completed":
@@ -1162,7 +1159,7 @@ class ACP(RPC):
             ]
         )
         filled = {}
-        for (key, f, choices), a in zip(asked, given):
+        for (key, f, choices), a in zip(asked, given, strict=True):
             picked, typed = [choices[i][0] for i in a["picked"]], a["typed"] or (SKIPPED if not a["picked"] else "")
             if picked:
                 filled[key] = picked if f["type"] == "array" else picked[0]

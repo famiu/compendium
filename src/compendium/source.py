@@ -103,7 +103,7 @@ def picture(photo: Photo) -> Image.Image:
     if photo.turn:
         im = im.rotate(-photo.turn, expand=True)
     if photo.crop != (0, 0, 100, 100):
-        im = im.crop(tuple(round(side * edge / 100) for side, edge in zip(im.size * 2, photo.crop)))
+        im = im.crop(tuple(round(side * edge / 100) for side, edge in zip(im.size * 2, photo.crop, strict=True)))
     return im
 
 
@@ -392,13 +392,13 @@ def add(argv: list[str]) -> None:
         made.unlink(missing_ok=True)
         place(made, data)
         try:
-            os.replace(made, filed)
+            made.replace(filed)
         except OSError as e:  # as on Windows, while another program has the file open
             made.unlink(missing_ok=True)
             sys.exit(f"{filed}: not changed ({e})")
     each = page_numbers(pages) if pages else None
     done = 0
-    for path, piece in zip(paths, pieces):
+    for path, piece in zip(paths, pieces, strict=True):
         print(path)
         for n in range(pdf.count(piece)):
             print(f"  page {each[n] if each else n + 1}: {said[done]}")

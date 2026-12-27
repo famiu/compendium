@@ -142,7 +142,7 @@ def rewritten(text: str, items: list[Item], lines: list[str], eol: str) -> str:
         if what == "equal":
             continue
         both = min(b - a, d - c)
-        for item, line in zip(items[a : a + both], lines[c : c + both]):
+        for item, line in zip(items[a : a + both], lines[c : c + both], strict=True):
             changes.append((item.start, item.end, item.mark + line + ending(item)))
         changes += [(item.start, item.end, "") for item in items[a + both : b]]
         if not (more := lines[c + both : d]):
@@ -162,7 +162,7 @@ def rewritten(text: str, items: list[Item], lines: list[str], eol: str) -> str:
             like.mark if not number else like.mark.replace(number[0], str(int(number[0]) + n + (near is not None)), 1)
             for n in range(len(more))
         ]
-        added = [mark + line for mark, line in zip(marks, more)]
+        added = [mark + line for mark, line in zip(marks, more, strict=True)]
         if not near:
             changes.append((items[0].start, items[0].start, "".join(line + eol for line in added)))
         elif text[: near.tail].endswith("\n"):

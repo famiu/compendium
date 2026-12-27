@@ -548,7 +548,7 @@ class New(Terms):
         """In a compendium folder: a command's output, and the path of filed notes."""
         self.record(FALL)
         (self.data / ".compendium").mkdir()
-        self.addCleanup(os.chdir, os.getcwd())
+        self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.data)
 
         def run(command, *args: str) -> str:

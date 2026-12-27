@@ -175,7 +175,10 @@ def material_row(lib, course: Course, item: Material, depth: int) -> str:
     page count; and links to its text version and its PDF, and a button to ask about it.
     The name and the image open its PDF, else its first copy."""
     base = course.folder.relative_to(lib.data).as_posix() + "/Materials/"
-    original = lambda c: lib.addresses.of(base + "Originals/" + c)  # noqa: E731
+
+    def original(c):
+        return lib.addresses.of(base + "Originals/" + c)
+
     text_rel = base + "Transcribed/" + item.text
     shown = item.main if is_pdf(item.main) else None
     has_text = bool(item.text)
@@ -219,7 +222,10 @@ def materials(lib, course: Course) -> str:
         if i.dirs:
             groups.setdefault(i.dirs[0], []).append(i)
     order = sorted(groups, key=lambda g: max(material_mtime(course, i) for i in groups[g]), reverse=True)
-    rows = lambda its, depth: '<ul class="mats">' + "".join(material_row(lib, course, i, depth) for i in its) + "</ul>"  # noqa: E731
+
+    def rows(its, depth):
+        return '<ul class="mats">' + "".join(material_row(lib, course, i, depth) for i in its) + "</ul>"
+
     parts = [rows(top, 0)] if top else []
     for n, g in enumerate(order):
         new = sum(is_new(course, i) for i in groups[g])

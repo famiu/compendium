@@ -188,8 +188,13 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
     r = fig.canvas.get_renderer()
     pt = fig.dpi / 72
     shrink = 2 * pt  # glyphs sit inside their box
-    seen = lambda a: a.get_visible() and (a.get_alpha() is None or a.get_alpha() > 0)
-    stroked = lambda colour, width: width > 0 and to_rgba(colour)[3] >= 0.5
+
+    def seen(a):
+        return a.get_visible() and (a.get_alpha() is None or a.get_alpha() > 0)
+
+    def stroked(colour, width):
+        return width > 0 and to_rgba(colour)[3] >= 0.5
+
     texts = [t for ax in fig.axes for t in ax.texts if seen(t) and t.get_text().strip()]
     marked = [repr(t.get_text()) for t in texts if t.get_gid() == OVERLAP_OK]
     texts = [t for t in texts if t.get_gid() != OVERLAP_OK]
@@ -233,7 +238,7 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
                 ]
 
     found = []
-    for i, (t, box) in enumerate(zip(texts, boxes)):
+    for i, (t, box) in enumerate(zip(texts, boxes, strict=True)):
         box = box.padded(clearance * pt)
         hits = [f"label {texts[j].get_text()!r}" for j in range(i + 1, len(texts)) if box.overlaps(boxes[j])]
         patch = t.get_bbox_patch()
@@ -244,8 +249,7 @@ def overlaps(fig, *, clearance: float = 0) -> tuple[list[str], list[str]]:
                     area = Bbox.intersection(area, cb)
                 if area and (
                     any(area.overlaps(m) for m in marks)
-                    or path is not None
-                    and path.intersects_bbox(area, filled=False)
+                    or (path is not None and path.intersects_bbox(area, filled=False))
                 ):
                     hits.append(what)
         if hits:
@@ -275,10 +279,10 @@ def end_labels(drawing) -> list[str]:
 
 def run_schemdraw(code: str, png: bool, lint: bool) -> tuple[str, bytes | None, list[str], list[str]]:
     matplotlib = plotting()
+    import matplotlib.pyplot as plt
     import schemdraw
     import schemdraw.elements as elm
     import schemdraw.logic as logic
-    import matplotlib.pyplot as plt
 
     diagram_fonts()
     schemdraw.use("matplotlib")
@@ -372,7 +376,7 @@ class DiagramError(Exception):
 class ActiveMarkup(HTMLParser):
     """Finds HTML that runs code or loads a page: what it finds is in found."""
 
-    TAGS = {"script", "iframe", "frame", "object", "embed", "applet", "base", "meta", "link", "portal"}
+    TAGS = frozenset({"script", "iframe", "frame", "object", "embed", "applet", "base", "meta", "link", "portal"})
 
     def __init__(self):
         super().__init__(convert_charrefs=False)
@@ -427,7 +431,7 @@ def draw(kind: str, code: str, png: Path | None = None, lint: bool = True) -> di
             raise ValueError(f"{active} cannot go in a diagram")
     except Failed as e:
         raise DiagramError(str(e)) from e
-    except Exception as e:  # noqa: BLE001  (whatever an artist sends back)
+    except Exception as e:  # whatever an artist sends back
         raise DiagramError(f"{type(e).__name__}: {e}") from e
     return {"svg": svg, "width": width, "overlaps": found, "overlap_ok": marked}
 

@@ -2,6 +2,7 @@
 split so that a formula wider than the page wraps."""
 
 import html
+import itertools
 import re
 import unicodedata
 
@@ -58,7 +59,7 @@ def prerender_tex(formulas) -> None:
         return
     if len(TEX) + len(todo) > TEX_KEEP:
         TEX.clear()
-    TEX.update(zip(todo, engine().call("texs", [list(f) for f in todo])))
+    TEX.update(zip(todo, engine().call("texs", [list(f) for f in todo]), strict=True))
 
 
 MATH_DISPLAY = {
@@ -176,7 +177,7 @@ def space_functions(m: str) -> str:
     if tag[2] not in ROWS:  # each child has a place of its own, as in a fraction or a superscript
         return tag[0] + "".join(k for k in kids if k != APPLY) + m[m.rindex("</") :]
     out = kids[:1]
-    for i, (a, b) in enumerate(zip(kids, kids[1:]), 1):
+    for i, (a, b) in enumerate(itertools.pairwise(kids), 1):
         after = a == APPLY or FUNCTION.match(a)
         before = b != APPLY and (kids[i + 1 : i + 2] == [APPLY] or FUNCTION.match(b))
         op = MATH_OP.match(a)
@@ -184,11 +185,8 @@ def space_functions(m: str) -> str:
             not SPACE.match(a)
             and not SPACE.match(b)
             and (
-                after
-                and not b.startswith("<mo")
-                and not BRACKETED.match(b)
-                or before
-                and (not op or op[1] in CLOSING or op[1] == "!")
+                (after and not b.startswith("<mo") and not BRACKETED.match(b))
+                or (before and (not op or op[1] in CLOSING or op[1] == "!"))
             )
         ):
             out.append(THIN)
@@ -261,7 +259,7 @@ def stack_equations(m: str) -> str:
         return m
     lines = []
     for row in rows:
-        for lhs, rhs in zip(row[::2], row[1::2]):
+        for lhs, rhs in zip(row[::2], row[1::2], strict=True):
             if not re.sub(r"<[^>]+>", "", lhs).strip() or not re.sub(r"<[^>]+>", "", rhs).lstrip().startswith("="):
                 return m
             lines.append(f"<mtr>{lhs}{rhs}</mtr>")
@@ -288,7 +286,7 @@ def flow_points(m: str) -> str:
 
     def cut(kids, at):
         edges = [0, *at, len(kids)]
-        return [kids[a:b] for a, b in zip(edges, edges[1:]) if a < b]
+        return [kids[a:b] for a, b in itertools.pairwise(edges) if a < b]
 
     def piece(kids, first):
         if not first and MATH_OP.match(kids[0]):  # an operator that opens a line keeps its spacing

@@ -111,7 +111,7 @@ out of the feedback: the page shows them separately."""
 
 def marking(reply: str, total: float) -> tuple[float, str]:
     """The marks and the feedback of a reply. Raises ValueError unless it has both and the marks are possible."""
-    before, *found = re.split(r"<score>\s*([0-9]+(?:\.[0-9]+)?)\s*</score>", reply)
+    _, *found = re.split(r"<score>\s*([0-9]+(?:\.[0-9]+)?)\s*</score>", reply)
     if len(found) != 2:
         raise ValueError
     score, feedback = float(found[0]), found[1].strip()
@@ -125,14 +125,14 @@ def answered(questions: list[dict], given: list) -> tuple[list[dict], list[dict]
     checked = []
     for q, a in zip(questions, given, strict=True):
         picked, typed = a["picked"], a["typed"].strip()
-        if (
-            not all(type(i) is int and 0 <= i < len(q["options"]) for i in picked)
-            or len(picked) > 1
-            and not q["several"]
+        if not all(type(i) is int and 0 <= i < len(q["options"]) for i in picked) or (
+            len(picked) > 1 and not q["several"]
         ):
             raise ValueError
         checked.append({"picked": picked, "typed": typed})
-    return checked, [{"question": q["question"], "answer": agents.in_words(q, a)} for q, a in zip(questions, checked)]
+    return checked, [
+        {"question": q["question"], "answer": agents.in_words(q, a)} for q, a in zip(questions, checked, strict=True)
+    ]
 
 
 def paired(answers: list[dict]) -> str:
@@ -150,7 +150,7 @@ LOCAL_ID = re.compile(r"""(\s(?:id|aria-labelledby)\s*=\s*["']?|\s(?:xlink:)?hre
 def linked(data: Path, target: SplitResult) -> Path | None:
     """The file or folder a link in an answer names, there or not; None for an address of a site."""
     drive = len(target.scheme) == 1  # of a Windows path
-    if target.scheme not in ("", "file") and not drive or target.netloc not in ("", "localhost") or not target.path:
+    if (target.scheme not in ("", "file") and not drive) or target.netloc not in ("", "localhost") or not target.path:
         return None
     path = (
         url2pathname(target.path)
@@ -162,7 +162,7 @@ def linked(data: Path, target: SplitResult) -> Path | None:
     except RuntimeError:  # no such user
         return None
     # A shared folder's server is not asked, and a path such as /inbox is a page of the Library.
-    if file.drive.startswith("\\\\") or not target.scheme and file.anchor and not Path(*file.parts[:2]).exists():
+    if file.drive.startswith("\\\\") or (not target.scheme and file.anchor and not Path(*file.parts[:2]).exists()):
         return None
     return Path(os.path.normpath(data / file))
 
@@ -254,12 +254,8 @@ def render(renderer, answer: str, writing: bool = False) -> str:
         drawn, activities, offers = {}, [], []
         for t in document.make_md(False, answer=True).parse(text):
             # Markdown accepts an unclosed fence. Wait for its last line before drawing.
-            if (
-                t.type == "fence"
-                and t.map[1] - t.map[0] < len(t.content.splitlines()) + 2
-                or t.type == "inline"
-                and t.content.startswith("$$")
-                and "$$" not in t.content[2:]
+            if (t.type == "fence" and t.map[1] - t.map[0] < len(t.content.splitlines()) + 2) or (
+                t.type == "inline" and t.content.startswith("$$") and "$$" not in t.content[2:]
             ):
                 text = "\n".join(text.split("\n")[: t.map[0]])
                 break
@@ -289,9 +285,9 @@ def render(renderer, answer: str, writing: bool = False) -> str:
         if not diagrams.active_markup(FRAME.sub("", body)):
             body = links(renderer.data, body)
             for i, (_, offer) in enumerate(offers):
-                body = re.sub(f"<p[^>]*>{OFFER.format(i)}</p>", lambda _: offer, body, count=1)
+                body = re.sub(f"<p[^>]*>{OFFER.format(i)}</p>", lambda _, offer=offer: offer, body, count=1)
             return body
-    except Exception:  # noqa: BLE001  (an incomplete answer may fail at any stage of rendering)
+    except Exception:  # an incomplete answer may fail at any stage of rendering
         pass
     return f"<pre>{html.escape(text)}</pre>"
 
@@ -698,8 +694,7 @@ class Conversations:
         if (
             not isinstance(start.get("title", ""), str)
             or start.get("aside", "inbox") not in ASIDES
-            or "from" in start
-            and not all(isinstance(start["from"][k], str) for k in ("c", "item"))
+            or ("from" in start and not all(isinstance(start["from"][k], str) for k in ("c", "item")))
         ):
             raise ValueError
         if start.get("aside") == "notes" and not about:
@@ -1158,7 +1153,7 @@ class Conversations:
         try:
             dates.use(self.data)
             self.answer(chat, renderer)
-        except Exception:  # noqa: BLE001  (the conversation must not stay busy)
+        except Exception:  # the conversation must not stay busy
             with self.news:
                 chat.events.append({"at": time.time(), "error": "Compendium could not save this answer."})
         shutil.rmtree(self.scratch / chat.path.stem, ignore_errors=True)

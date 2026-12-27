@@ -112,7 +112,7 @@ def degree_of(lib) -> dict:
     """Degree.yaml as it is written, {} without one or while it does not read."""
     try:
         found = resolve.read(lib.data / "Degree.yaml")
-    except Exception:  # noqa: BLE001  (the pages that need it say what is wrong)
+    except Exception:  # the pages that need it say what is wrong
         return {}
     return found if isinstance(found, dict) else {}
 

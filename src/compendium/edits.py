@@ -8,7 +8,6 @@ wrote does not read back as exactly that. save() writes files unless one has cha
 from __future__ import annotations
 
 import json
-import os
 import re
 from collections.abc import Callable
 from difflib import SequenceMatcher
@@ -38,12 +37,12 @@ def save(*files: tuple[Path, bytes, bytes]) -> None:
             parts.append(part)
             part.write_bytes(new)
             if path.exists():
-                os.chmod(part, path.stat().st_mode & 0o7777)
+                part.chmod(path.stat().st_mode & 0o7777)
         for path, raw, _ in files:
             if (path.read_bytes() if path.exists() else b"") != raw:
                 raise Changed(f"{path.name} changed just now, so nothing was saved. Try again.")
-        for part, (path, raw, _) in zip(parts, files):
-            os.replace(part, path)
+        for part, (path, raw, _) in zip(parts, files, strict=True):
+            part.replace(path)
             done.append((path, raw))
     except BaseException:
         for path, raw in done:
@@ -161,7 +160,7 @@ class Writer:
         start, end = first.start_mark.index - first.start_mark.column, last.end_mark.index - (last.end_mark.column == 0)
         while True:
             line = self.text.rfind("\n", 0, max(end, start)) + 1
-            if line <= start or self.text[line:end].strip() and not self.text[line:end].lstrip().startswith("#"):
+            if line <= start or (self.text[line:end].strip() and not self.text[line:end].lstrip().startswith("#")):
                 break
             end = line - 1
         return start, self.text.index("\n", end) + 1
@@ -251,7 +250,7 @@ class Writer:
 
         spread = key is not None and key.value in SPREAD and not is_flow(node.value[-1])
         for what, a, b, c, d in SequenceMatcher(None, names(had), names(want), autojunk=False).get_opcodes():
-            if what == "equal" or what == "replace" and b - a == d - c:
+            if what == "equal" or (what == "replace" and b - a == d - c):
                 for n in range(b - a):
                     self.change_item(node, a + n, had[a + n], want[c + n], spread)
                 continue
@@ -278,7 +277,7 @@ class Writer:
         item = node.value[n]
         if had == want:
             return
-        if is_flow(item) or isinstance(item, yaml.MappingNode) and isinstance(want, dict) and set(had) & set(want):
+        if is_flow(item) or (isinstance(item, yaml.MappingNode) and isinstance(want, dict) and set(had) & set(want)):
             if isinstance(item, yaml.ScalarNode) and not node.flow_style and not isinstance(want, (dict, list)):
                 return self.put(item.start_mark.index, item.end_mark.index, self.scalar(want))
             return self.change(item, had, want)

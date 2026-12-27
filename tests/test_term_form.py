@@ -6,6 +6,7 @@ import re
 import unicodedata
 from html import unescape
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from compendium import agents, inbox, records, resolve, term_edit
@@ -74,10 +75,13 @@ class Terms(Forms):
         """What the page sends when nothing is touched."""
         page = self.get(path)[1]
         data = json.loads(unescape(re.search(r'data-term="([^"]*)"', page)[1]))
-        value = lambda name: (
-            re.search(rf'name="{name}" value="([^"]*)"', page)
-            or re.search(rf'name="{name}".*?<option value="(\d*)" selected', page)
-        )[1]  # noqa: E731
+
+        def value(name):
+            return (
+                re.search(rf'name="{name}" value="([^"]*)"', page)
+                or re.search(rf'name="{name}".*?<option value="(\d*)" selected', page)
+            )[1]
+
         return {n: value(n) for n in ("name", "number", "first", "last")} | {
             "version": data["version"],
             "today": data["today"],
@@ -171,7 +175,7 @@ class Terms(Forms):
         for left in range(4):  # renamings before it is cut off
             count = [left]
 
-            def rename(a, b):
+            def rename(a, b, count=count):
                 if not count[0]:
                     raise Killed
                 count[0] -= 1
@@ -551,7 +555,7 @@ class Terms(Forms):
 
 
 class Timetable(Forms):
-    GOOD = {
+    GOOD: ClassVar[dict] = {
         "courses": [
             {
                 "code": "BIO 1",
@@ -584,7 +588,7 @@ class Timetable(Forms):
 
     def test_a_wrong_reply_is_sent_back_twice_at_most(self):
         bad = json.loads(json.dumps(self.GOOD).replace("10:00", "8 am"))
-        status, said, asked = self.read([None, bad, self.GOOD])
+        _status, said, asked = self.read([None, bad, self.GOOD])
         self.assertEqual((said["courses"][0]["code"], len(asked)), ("BIO1", 3))
         self.assertIn("'09:00' to '8 am' is not a start and a later end", asked[2].text)
         self.assertEqual(self.read([bad, bad, bad])[1], {"none": True})

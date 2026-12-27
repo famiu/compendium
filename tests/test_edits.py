@@ -108,27 +108,30 @@ class Edited(unittest.TestCase):
         dice, refused = random.Random(3), 0
         for _ in range(400):
 
+            def change(t):
+                c = dice.choice(t["courses"]) if t["courses"] else {}
+                dice.choice(
+                    [
+                        lambda: t.update(name=dice.choice(["Z", "a: b", "x, y"])),
+                        lambda: t.pop("events", 0),
+                        lambda: t.update(last_class="2026-12-01"),
+                        lambda: c.update(name=dice.choice(["Q", "r, s", "t: u"])),
+                        lambda: c.pop("slots", 0),
+                        lambda: c.update(slots=["Sun 08:00-09:00 @ 1, 2", "Mon 08:00-09:00 @ 1"]),
+                        lambda: c.update(code="C" + str(dice.randint(0, 99))),
+                        lambda: t["courses"].remove(c) if c else 0,
+                        lambda: t["courses"].insert(
+                            dice.randint(0, len(t["courses"])),
+                            {"code": "N" + str(dice.randint(0, 99)), "name": "n"},
+                        ),
+                        lambda: t["changes"].append({"date": "2026-10-05", "course": "X", "kind": "Dropped"}),
+                        lambda: c.update(section="B"),
+                    ]
+                )()
+
             def make(t):
                 for _ in range(dice.randint(1, 4)):
-                    c = dice.choice(t["courses"]) if t["courses"] else {}
-                    dice.choice(
-                        [
-                            lambda: t.update(name=dice.choice(["Z", "a: b", "x, y"])),
-                            lambda: t.pop("events", 0),
-                            lambda: t.update(last_class="2026-12-01"),
-                            lambda: c.update(name=dice.choice(["Q", "r, s", "t: u"])),
-                            lambda: c.pop("slots", 0),
-                            lambda: c.update(slots=["Sun 08:00-09:00 @ 1, 2", "Mon 08:00-09:00 @ 1"]),
-                            lambda: c.update(code="C" + str(dice.randint(0, 99))),
-                            lambda: t["courses"].remove(c) if c else 0,
-                            lambda: t["courses"].insert(
-                                dice.randint(0, len(t["courses"])),
-                                {"code": "N" + str(dice.randint(0, 99)), "name": "n"},
-                            ),
-                            lambda: t["changes"].append({"date": "2026-10-05", "course": "X", "kind": "Dropped"}),
-                            lambda: c.update(section="B"),
-                        ]
-                    )()
+                    change(t)
 
             try:
                 edit(TERM, make)

@@ -13,12 +13,13 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from PIL import Image
 
 from compendium import bank, diagrams, document, engine, exceptions, resolve
-from compendium.library import courses, review, rendering, server
+from compendium.library import courses, rendering, review, server
 from compendium.library.schedule import entries
 
 DOCUMENT = r"""---
@@ -133,10 +134,11 @@ class Pages(unittest.TestCase):
         out = Path(self.tmp.name) / "built-bank.html"
         self.assertEqual(bank.build(self.data / self.bank, out), [])
         self.assertIn('class="lib-nav', viewed)
+
         # Only the page in the Library may ask it for something.
-        strip = lambda s: BANK_FONTS.sub("", s.replace(self.around[0], "")).replace(
-            "connect-src 'self'", "connect-src 'none'"
-        )  # noqa: E731
+        def strip(s):
+            return BANK_FONTS.sub("", s.replace(self.around[0], "")).replace("connect-src 'self'", "connect-src 'none'")
+
         self.assertIn("connect-src 'none'", exported)
         self.assertEqual(strip(viewed), strip(exported))
         self.assertEqual(strip(exported), strip(out.read_text(encoding="utf-8")))
@@ -570,7 +572,10 @@ class ClassNotes(unittest.TestCase):
         """Each class without notes on the Inbox page: its date and its course, those missed last."""
         with mock.patch.object(server.Addresses, "now", dt.datetime.fromisoformat(f"{today}T{time}")):
             page = self.lib.route("/inbox", "")[2].decode()
-        text = lambda h: html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
+
+        def text(h):
+            return html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
+
         return [
             (text(d), text(c) + (" Missed" if key == "missed-classes" else ""))
             for key, rows in re.findall(r'<section id="(notes-to-add|missed-classes)">(.*?)</section>', page)
@@ -597,7 +602,10 @@ class ClassNotes(unittest.TestCase):
             "".join(re.findall(r'<div class="waits">.*?<ul>(.*?)</ul>', page)).replace("</li>", "Not transcribed</li>")
             + re.search(r'<ol class="notes">(.*?)</ol>', page)[1]
         )
-        text = lambda h: html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
+
+        def text(h):
+            return html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
+
         return [
             (
                 " ".join(text(re.search(r'class="day-date"[^>]*>(.*?)</a>', li)[1]).split()),
@@ -788,7 +796,7 @@ class ClassNotes(unittest.TestCase):
 class Exceptions(unittest.TestCase):
     """Editing the exceptions of a Term.yaml in the form it has."""
 
-    NEW = {"date": "2026-11-16", "course": "TST1001", "kind": "Missed"}
+    NEW: ClassVar[dict] = {"date": "2026-11-16", "course": "TST1001", "kind": "Missed"}
     ITEM = "{date: 2026-11-16, course: TST1001, kind: Missed}"
 
     def test_an_entry_goes_in_by_date_and_out_again(self):
@@ -1321,7 +1329,10 @@ class Search(unittest.TestCase):
         status, _, body = self.lib.route("/search", "q=" + q)
         self.assertEqual(status, 200)
         page = body.decode()
-        text = lambda h: html.unescape(re.sub(r"<[^>]+>", "", h))
+
+        def text(h):
+            return html.unescape(re.sub(r"<[^>]+>", "", h))
+
         return [
             (address(html.unescape(href)), [text(x) for x in re.findall(r'<p class="hit-line">(.*?)</p>', inner)])
             for href, inner in re.findall(r'<a class="hit passage" href="([^"]*)">(.*?)</a>', page, re.DOTALL)

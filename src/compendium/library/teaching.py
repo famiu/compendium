@@ -57,7 +57,7 @@ class _Lead(HTMLParser):
     lead, a section or a subsection, so not in a list, callout or disclosure, and before
     the first problem. Keeps its text and formulas."""
 
-    VOID = {"br", "img", "hr", "input", "wbr", "col", "source"}
+    VOID = frozenset({"br", "img", "hr", "input", "wbr", "col", "source"})
 
     def __init__(self):
         super().__init__()
@@ -143,14 +143,11 @@ def document(content: dict, kind: str) -> Teaching:
     first = next((i for i, (_, n) in enumerate(sections) if n), len(sections))
     explains = [h for h, n in sections if not n]
     starts_with = [] if loose else [h for h, _ in sections[:first]]
-    if READING.search(kind):
-        reading = True
-    else:
-        reading = bool(problems and starts_with) and not TEST.search(kind)
+    reading = bool(READING.search(kind)) or (bool(problems and starts_with) and not TEST.search(kind))
     start = sections[first][0]["id"] if problems and starts_with else ""
     chosen = explains[:MAX_SHORTCUTS]
     if start:
-        chosen = explains[: MAX_SHORTCUTS - 1] + [sections[first][0]]
+        chosen = [*explains[: MAX_SHORTCUTS - 1], sections[first][0]]
     elif not explains:
         chosen = [h for h, _ in sections[:MAX_SHORTCUTS]]
     return Teaching(

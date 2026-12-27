@@ -107,10 +107,10 @@ from compendium.library.addresses import (
     HELP,
     INBOX,
     NEW,
+    PRACTICE,
     REPORTS,
     SETTINGS,
     SETUP,
-    PRACTICE,
     Addresses,
     Place,
     folder_key,
@@ -209,7 +209,7 @@ def received(folder: Path, length: int, source, still):
     fd, part = tempfile.mkstemp(".part", ".", folder)
     part = Path(part)
     try:
-        with open(fd, "wb") as f:
+        with os.fdopen(fd, "wb") as f:
             while length > 0:
                 got = source.read(min(length, 1 << 20))
                 if not got:
@@ -300,7 +300,7 @@ class Library:
         self.addresses = Addresses(self.data)
         if self.addresses.config_problems:
             return self.html(422, views.config_page(self))
-        if path == SETUP or path == "/" and setup_pages.under_way(self):
+        if path == SETUP or (path == "/" and setup_pages.under_way(self)):
             return (
                 302,
                 {
@@ -633,8 +633,7 @@ class Library:
             if (
                 not files
                 or len(set(names)) != len(names)
-                or req["from"] == "practice"
-                and any("/" in n or not PRACTICE.fullmatch(n) for n in names)
+                or (req["from"] == "practice" and any("/" in n or not PRACTICE.fullmatch(n) for n in names))
             ):
                 raise ValueError(names)
         except (ValueError, KeyError, TypeError):
@@ -1008,7 +1007,7 @@ class Handler(BaseHTTPRequestHandler):
             and "Transfer-Encoding" not in self.headers
         )
         self.length = int(*lengths) if known else 0
-        if not known or self.length and self.command != "POST":
+        if not known or (self.length and self.command != "POST"):
             self.close_connection = True
         return known
 
@@ -1112,7 +1111,7 @@ class Handler(BaseHTTPRequestHandler):
                         status, headers, data = lib.route(path, u.query)
                 except login.SignedOut:
                     status, headers, data = lib.reply(401, {"error": login.SIGNED_OUT})
-                except Exception:  # noqa: BLE001  (a fault shows as a page, and the server keeps running)
+                except Exception:  # a fault shows as a page, and the server keeps running
                     traceback.print_exc()
                     if asking:
                         self.answer(*lib.reply(500, {"error": "Compendium could not finish this request."}))
@@ -1172,7 +1171,7 @@ def main(argv: list[str]) -> None:
     if sys.stderr is None:  # Windows started the service, without a window (startup.py)
         from compendium.library import startup
 
-        sys.stdout = sys.stderr = open(startup.log_file(a.port), "w", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stderr = startup.log_file(a.port).open("w", encoding="utf-8", buffering=1)
     data = config.folder(a.data)
     cfg, problems = config.settings(data)
     for p in problems:

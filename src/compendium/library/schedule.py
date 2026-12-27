@@ -179,10 +179,8 @@ def entries(terms: list[Term], now: dt.datetime, days: int = 366) -> list[Entry]
             if (
                 e.kind not in KINDS
                 or id(e) in held
-                or e.scope is None
-                and same in seen
-                or e.kind == "Exam period"
-                and any(e.start <= x.start <= e.end for x in exams)
+                or (e.scope is None and same in seen)
+                or (e.kind == "Exam period" and any(e.start <= x.start <= e.end for x in exams))
             ):
                 continue
             seen.add(same)

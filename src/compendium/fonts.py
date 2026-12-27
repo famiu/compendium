@@ -69,7 +69,7 @@ def subset_font(name: str, codepoints: set[int]) -> bytes:
 def ranges(cps) -> str:
     out, cps = [], sorted(cps)
     start = prev = cps[0]
-    for c in cps[1:] + [None]:
+    for c in [*cps[1:], None]:
         if c is not None and c == prev + 1:
             prev = c
             continue
