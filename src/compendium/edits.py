@@ -26,8 +26,14 @@ class Changed(ValueError):
     """The file is no longer what was read."""
 
 
+def held(path: Path) -> bytes:
+    """What a file holds, b"" when there is none."""
+    return path.read_bytes() if path.exists() else b""
+
+
 def save(*files: tuple[Path, bytes, bytes]) -> None:
-    """Write files, each given with what it held (b"" when there was none) and what it is to hold: all of them, or none when one cannot be."""
+    """Write files, each given with what it held (b"" when there was none) and what it is to hold: all of them, or none
+    when one cannot be. One that someone else has changed by then keeps their change."""
     files = tuple((path.resolve(), raw, new) for path, raw, new in files)
     parts, done = [], []
     try:
@@ -39,14 +45,15 @@ def save(*files: tuple[Path, bytes, bytes]) -> None:
             if path.exists():
                 part.chmod(path.stat().st_mode & 0o7777)
         for path, raw, _ in files:
-            if (path.read_bytes() if path.exists() else b"") != raw:
+            if held(path) != raw:
                 raise Changed(f"{path.name} changed just now, so nothing was saved. Try again.")
-        for part, (path, raw, _) in zip(parts, files, strict=True):
+        for part, (path, raw, new) in zip(parts, files, strict=True):
             part.replace(path)
-            done.append((path, raw))
+            done.append((path, raw, new))
     except BaseException:
-        for path, raw in done:
-            path.write_bytes(raw) if raw else path.unlink()
+        for path, raw, new in done:
+            if held(path) == new:
+                path.write_bytes(raw) if raw else path.unlink()
         for part in parts:
             part.unlink(missing_ok=True)
         raise
