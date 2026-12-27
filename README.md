@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/ecc036da-9671-4f09-a3e0-048998c53fbe
 > Compendium is in alpha. A new version may store your files differently, and the ones
 > you have may not work with it. Keep a backup of your coursework.
 
-## What you get
+## Features
 
 Add photos of your handwritten notes or upload typed notes. Your agent works out
 which class they belong to, files them and transcribes them. Add slides and handouts
@@ -38,7 +38,9 @@ and GPA, how many credits you have left and what you can take next.
 
 <sub>The student, university and courses in the video and pictures are made up.</sub>
 
-## What you need
+## Getting started
+
+### What you need
 
 You need a computer with Linux, macOS or Windows, and a coding agent, which is an AI app that
 can work with the files on your computer. You talk to it in plain language and won't write any
@@ -53,7 +55,7 @@ Compendium keeps your files on your computer and has no accounts or tracking of 
 If you use a cloud model, its provider, such as Anthropic or OpenAI, receives what your
 agent reads. Check your university's rules on AI and sharing course files too.
 
-## Set it up
+### Set it up
 
 Open your agent and send it this message.
 
@@ -64,7 +66,7 @@ Compendium, your agent asks before installing it. Compendium then opens in your 
 and asks about your university, your courses and how you like to study. Have your
 timetable ready. A screenshot is fine.
 
-## Your first week
+### Your first week
 
 Open **Inbox**, add photos of this week's notes and any slides your teacher gave you,
 then press **Sort and transcribe**. Next, press **Ask** and try these two messages in order.
@@ -119,7 +121,7 @@ compendium skill-path
 
 </details>
 
-## Help and ideas
+## Have an issue?
 
 If something isn't working, ask your agent to check Compendium. If that doesn't fix it,
 [open an issue](https://github.com/famiu/compendium/issues/new/choose).
@@ -128,7 +130,7 @@ Have an idea or a question? [Start a discussion](https://github.com/famiu/compen
 
 Want to change the code yourself? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## From the author
+## A note from the author
 
 I built Compendium mainly for my own coursework, and I use it daily. I try to support a wide
 range of students and setups, but I don't have the time to test them all.
