@@ -1,18 +1,54 @@
-# Contributing
+# Contributing to Compendium
 
-[Open an issue](https://github.com/famiu/compendium/issues/new/choose) to report a
-problem or suggest an idea. Include your
-agent and operating system. Leave out private details, including your name, ID,
-grades and course files.
+Thanks for thinking about making a pull request. Compendium is for university students who
+want their notes, slides and deadlines handled for them. A change that makes that work better
+for even one more kind of student is very welcome.
 
-For changes larger than a small fix, open the issue before starting work.
+## Before you start
 
-1. Clone the repository and run `uv sync`. [`AGENTS.md`](AGENTS.md) describes the layout and
-   the rules, for people and agents alike.
-2. Keep university, country and setup details out of the code and skill.
-3. Run `uv run python -m unittest discover tests`, and add a test when you fix a bug.
-4. Open a pull request that says what changes for students. AI-written changes are welcome
-   when you have tried them yourself.
+Small fixes can go straight to a pull request. Typos, a broken link and an obvious bug all
+count.
+
+For anything larger, please talk it over first so your time isn't spent on something that
+doesn't fit. Ideas go in [Discussions](https://github.com/famiu/compendium/discussions). Bugs
+go in an [issue](https://github.com/famiu/compendium/issues/new/choose).
+
+## Getting set up
+
+Clone the repository and run `uv sync`:
+
+```sh
+git clone https://github.com/famiu/compendium
+cd compendium
+uv sync
+```
+
+[`AGENTS.md`](AGENTS.md) describes the layout and the rules. It's written for people and
+coding agents alike, so read it before you change anything, or point your agent at it.
+
+The rule that matters most is that Compendium works for any university. Keep university,
+country and setup details out of the code and the skill. A student's own facts and
+preferences belong in their compendium folder.
+
+## Making the change
+
+Run the tests with:
+
+```sh
+uv run python -m unittest discover tests
+```
+
+If you fix a bug, add a test that fails without your fix.
+
+You're welcome to write your change with an AI agent. Much of Compendium was written that
+way. Try the change yourself before you open the pull request.
+
+## Opening the pull request
+
+Say what changes for students: what they'll see or be able to do, or what stops going wrong.
+That's what a reviewer needs first.
+
+## License
 
 By contributing, you license your work under Compendium's [license](LICENSE), with its
 [additional permissions](LICENSE-EXCEPTIONS.md).

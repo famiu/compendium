@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Idea
+    url: https://github.com/famiu/compendium/discussions/new?category=ideas
+    about: Suggest something Compendium could do
+  - name: Question
+    url: https://github.com/famiu/compendium/discussions/new?category=q-a
+    about: Ask about something you can't work out
