@@ -1,4 +1,5 @@
 """Timed exams in a practice document."""
+
 import json
 import re
 import unittest
@@ -12,17 +13,24 @@ PARTS = '<part id="a">\nOne?\n</part>\n<part id="b">\nTwo?\n</part>\n'
 
 
 def exam(body=QUESTION, attrs='id="midterm" time="60"'):
-    return f'<exam {attrs}>\n{body}</exam>\n'
+    return f"<exam {attrs}>\n{body}</exam>\n"
 
 
 class ExamFormat(unittest.TestCase):
     def test_only_the_exams_problems_start_hidden_and_their_numbers_continue(self):
-        pair = '<set>\nShared.\n' + QUESTION + QUESTION.replace('id="why"', 'id="how"') + '</set>\n'
+        pair = "<set>\nShared.\n" + QUESTION + QUESTION.replace('id="why"', 'id="how"') + "</set>\n"
         ordinary = QUESTION.replace('id="why" marks="2"', 'id="outside"')
-        page = document.render_text(HEAD + ordinary + exam("Read first.\n" + pair)
-                                    + exam(QUESTION.replace('id="why"', 'id="what"'), 'id="final" time="30" title="A &amp; B"'))
+        page = document.render_text(
+            HEAD
+            + ordinary
+            + exam("Read first.\n" + pair)
+            + exam(QUESTION.replace('id="why"', 'id="what"'), 'id="final" time="30" title="A &amp; B"')
+        )
         self.assertEqual(page["exams"], 2)
-        self.assertIn('<section class="exam" data-id="midterm" data-time="60" data-state="wait" aria-labelledby="paper">', page["BODY"])
+        self.assertIn(
+            '<section class="exam" data-id="midterm" data-time="60" data-state="wait" aria-labelledby="paper">',
+            page["BODY"],
+        )
         self.assertIn('<div class="exam-panel"></div>\n<div class="exam-body">', page["BODY"])
         self.assertIn('<p class="set-title" id="exam_final">A &amp; B</p>', page["BODY"])
         self.assertIn("Problems 2–3", page["BODY"])
@@ -31,7 +39,7 @@ class ExamFormat(unittest.TestCase):
         self.assertIn('<li data-p=""><a class="row" href="#p1"', page["TOC"])
 
     def test_marks_on_parts_and_marks_shared_equally(self):
-        problem = '<problem id="parts">\n' + PARTS + '</problem>\n'
+        problem = '<problem id="parts">\n' + PARTS + "</problem>\n"
         weighted = problem.replace('id="a"', 'id="a" marks="2"').replace('id="b"', 'id="b" marks="1"')
         shared = problem.replace('id="parts"', 'id="parts" marks="3"')
         for text, marks in ((weighted, ["3", "2", "1"]), (shared, ["3", "1.5", "1.5"])):
@@ -47,25 +55,33 @@ class ExamFormat(unittest.TestCase):
 
     def test_exam_errors_name_the_line(self):
         for text, line, message in (
-                (exam(attrs='time="30"'), 7, "an exam has an id"),
-                (exam(attrs='id="e"'), 7, "whole minutes"),
-                (exam(attrs='id="e" time="0"'), 7, "whole minutes"),
-                (exam(attrs='id="e" time="1.5"'), 7, "whole minutes"),
-                (exam("Instructions.\n"), 7, "at least one <problem>"),
-                (exam() + exam(), 13, "the exam on line 7 has the id"),
-                (exam(attrs='id="why" time="5"'), 8, "the exam on line 7 has the id"),
-                (exam("## Elsewhere\n" + QUESTION), 8, "no headings inside the <exam>"),
-                (exam(exam()), 8, "an <exam> cannot go inside"),
-                ("<set>\n" + exam() + "</set>\n", 8, "an <exam> cannot go inside"),
-                ('<problem id="outer">\n' + exam() + "</problem>\n", 8, "an <exam> cannot go inside"),
-                (exam(QUESTION.replace(' marks="2"', '')), 8, "give each problem"),
-                (exam('<problem id="multi">\n' + PARTS + '</problem>\n'), 9, "give each part"),
-                (exam('<problem id="multi" marks="1.5">\n' + PARTS + '</problem>\n'), 8, "put marks on each <part>"),
-                (exam(QUESTION.replace('marks="2"', 'marks="0"')), 8, "positive number"),
-                (exam('<set>\n' + QUESTION + 'More.\n' + QUESTION.replace('id="why"', 'id="b"') + '</set>\n'), 13, "goes before")):
+            (exam(attrs='time="30"'), 7, "an exam has an id"),
+            (exam(attrs='id="e"'), 7, "whole minutes"),
+            (exam(attrs='id="e" time="0"'), 7, "whole minutes"),
+            (exam(attrs='id="e" time="1.5"'), 7, "whole minutes"),
+            (exam("Instructions.\n"), 7, "at least one <problem>"),
+            (exam() + exam(), 13, "the exam on line 7 has the id"),
+            (exam(attrs='id="why" time="5"'), 8, "the exam on line 7 has the id"),
+            (exam("## Elsewhere\n" + QUESTION), 8, "no headings inside the <exam>"),
+            (exam(exam()), 8, "an <exam> cannot go inside"),
+            ("<set>\n" + exam() + "</set>\n", 8, "an <exam> cannot go inside"),
+            ('<problem id="outer">\n' + exam() + "</problem>\n", 8, "an <exam> cannot go inside"),
+            (exam(QUESTION.replace(' marks="2"', "")), 8, "give each problem"),
+            (exam('<problem id="multi">\n' + PARTS + "</problem>\n"), 9, "give each part"),
+            (exam('<problem id="multi" marks="1.5">\n' + PARTS + "</problem>\n"), 8, "put marks on each <part>"),
+            (exam(QUESTION.replace('marks="2"', 'marks="0"')), 8, "positive number"),
+            (
+                exam("<set>\n" + QUESTION + "More.\n" + QUESTION.replace('id="why"', 'id="b"') + "</set>\n"),
+                13,
+                "goes before",
+            ),
+        ):
             with self.subTest(text=text), self.assertRaises(document.BuildError) as caught:
                 document.render_text(HEAD + text)
-            self.assertTrue(any(p.startswith(f"{line}: ") and message in p for p in caught.exception.problems), caught.exception.problems)
+            self.assertTrue(
+                any(p.startswith(f"{line}: ") and message in p for p in caught.exception.problems),
+                caught.exception.problems,
+            )
 
 
 # A page with one written problem worth 2 marks, whose dialogs are all confirmed.
@@ -120,7 +136,9 @@ class TakingAnExam(unittest.TestCase):
         practice = self.do("press.practice()")
         self.assertEqual((practice["stage"], practice["text"], practice["sent"]), ("practice", "Because.", []))
         again = self.do("press.start()")
-        self.assertEqual((again["stage"], again["text"], again["asked"][-1], again["kept"]), ("on", "", "Start the exam?", 1))
+        self.assertEqual(
+            (again["stage"], again["text"], again["asked"][-1], again["kept"]), ("on", "", "Start the exam?", 1)
+        )
 
     def test_running_out_of_time_submits_nothing_and_takes_no_more_words(self):
         self.do("press.start()")

@@ -9,6 +9,7 @@ A references fence under a heading says where in a source that section's claim c
 a source without one is linked as a whole. The same links are followed back from a source
 to the documents that cite it. Everything is read from the files as they are now.
 """
+
 from __future__ import annotations
 
 import re
@@ -29,6 +30,7 @@ NUMBERED = re.compile(r"(slide|page)\s+(\d+)\b", re.IGNORECASE)  # how a text ve
 @dataclass
 class Target:
     """A class's notes or a course material that a source names."""
+
     title: str
     text: str = ""  # the path in the compendium folder of its transcript or text version
     pdf: str = ""  # of its PDF: the notes as handed in, or a material's copy
@@ -57,7 +59,9 @@ class Course:
                 if not self.usable(f):
                     continue
                 about = resolve.note_topic(f.name) or f.stem[:10]
-                target = self.classes.setdefault(f.stem, Target(f"Class notes {about} {courses.writer(f)}".strip(), notes=True))
+                target = self.classes.setdefault(
+                    f.stem, Target(f"Class notes {about} {courses.writer(f)}".strip(), notes=True)
+                )
                 if kind == resolve.TRANSCRIBED:
                     target.text = self.rel(f)
                 else:
@@ -88,18 +92,31 @@ class Course:
             # Compare only to catalogued paths. A citation never grants access to another file.
             rel = self.base + name
             return [t for t in (*self.classes.values(), *self.materials, *self.unpaired) if rel in t.rels]
-        if found := [t for stem, t in self.classes.items() if stem == name
-                     or resolve.note_date(stem) and "_" not in name and stem[:10] == name
-                     or any(r.rsplit("/", 1)[1] == name for r in t.originals)]:
+        if found := [
+            t
+            for stem, t in self.classes.items()
+            if stem == name
+            or resolve.note_date(stem)
+            and "_" not in name
+            and stem[:10] == name
+            or any(r.rsplit("/", 1)[1] == name for r in t.originals)
+        ]:
             return found
         top = self.base + "Materials/Originals/"
-        found = [t for t in self.materials
-                 if any(name in (c.rsplit("/", 1)[1], c[len(top):], c[len(self.base):]) for c in t.originals)]
+        found = [
+            t
+            for t in self.materials
+            if any(name in (c.rsplit("/", 1)[1], c[len(top) :], c[len(self.base) :]) for c in t.originals)
+        ]
         if found:
             return found
         # A text version keeps its original's path in its front matter when the original is not here.
-        return [t for t in self.unpaired if isinstance(s := (self.read(t.text) or Source("", "", "", {}, [], [])).meta.get("source"), str)
-                and (s.rsplit("/", 1)[-1] == name or s == name)]
+        return [
+            t
+            for t in self.unpaired
+            if isinstance(s := (self.read(t.text) or Source("", "", "", {}, [], [])).meta.get("source"), str)
+            and (s.rsplit("/", 1)[-1] == name or s == name)
+        ]
 
     def resolve(self, source: str) -> tuple[list[Target], str, int | None]:
         """The targets of an entry of a document's sources, and the place it adds: as
@@ -111,7 +128,12 @@ class Course:
     def documents(self) -> Iterator[Source]:
         folder = self.dir / "Practice"
         for f in sorted(folder.iterdir(), reverse=True) if folder.is_dir() else ():
-            if f.suffix == ".md" and PRACTICE.fullmatch(f.name) and self.usable(f) and self.lib.addresses.checked(self.rel(f)):
+            if (
+                f.suffix == ".md"
+                and PRACTICE.fullmatch(f.name)
+                and self.usable(f)
+                and self.lib.addresses.checked(self.rel(f))
+            ):
                 source = self.read(self.rel(f))
                 if source:
                     yield source
@@ -132,7 +154,8 @@ class Course:
             return {}
         count = self.pages(target)
         return {"page": page, "unit": "Page", "pages": count} | (
-            {"image": f"{self.url(target.pdf)}?page={page}"} if page <= count else {})
+            {"image": f"{self.url(target.pdf)}?page={page}"} if page <= count else {}
+        )
 
     def section(self, target: Target, page: int | None, heading: str) -> tuple[Source | None, int | None]:
         """The text a target has, and the place in its sections of the one with this
@@ -140,8 +163,11 @@ class Course:
         source = self.read(target.text) if target.text else None
         if not source:
             return None, None
-        on_page = [n for n, s in enumerate(source.sections) if not target.notes and page
-                   and (m := NUMBERED.match(s.title)) and int(m[2]) == page]
+        on_page = [
+            n
+            for n, s in enumerate(source.sections)
+            if not target.notes and page and (m := NUMBERED.match(s.title)) and int(m[2]) == page
+        ]
         if heading:
             same = [n for n, s in enumerate(source.sections) if plain(heading) in titles(s)]
             # Slides often share a heading: the page then says which.
@@ -157,14 +183,24 @@ def plain(title: str) -> str:
 def titles(section: Section) -> set[str]:
     """The ways to write a section's heading: whole, and without its number or page."""
     whole = plain(section.title)
-    return {whole, re.sub(r"^(?:(?:problem|slide|page) \d+: |(?:\d+|[a-z])\. )", "", whole),
-            re.sub(r"^problem (\d+): ", r"\1. ", whole)} if whole else set()
+    return (
+        {
+            whole,
+            re.sub(r"^(?:(?:problem|slide|page) \d+: |(?:\d+|[a-z])\. )", "", whole),
+            re.sub(r"^problem (\d+): ", r"\1. ", whole),
+        }
+        if whole
+        else set()
+    )
 
 
 def preview(source: Source, section: int) -> str:
     """The start of a section as plain text, without what its disclosures hold."""
-    text = "\n".join(p.text for p in source.passages if p.section == section and not p.inside
-                     and p.role not in ("heading", "title", "activity", "check"))
+    text = "\n".join(
+        p.text
+        for p in source.passages
+        if p.section == section and not p.inside and p.role not in ("heading", "title", "activity", "check")
+    )
     return text if len(text) <= PREVIEW_CHARS else text[:PREVIEW_CHARS].rsplit(" ", 1)[0] + "…"
 
 
@@ -180,13 +216,26 @@ def whole(course: Course, target: Target, place: str, page: int | None) -> list[
     """The links to a target as a whole: its text, then its original."""
     links, where = [], f", {place}" if place else ""
     if target.text:
-        links.append({"label": ("Transcribed notes" if target.notes else "Text version") + where,
-                      "url": course.url(target.text), "section": ""})
+        links.append(
+            {
+                "label": ("Transcribed notes" if target.notes else "Text version") + where,
+                "url": course.url(target.text),
+                "section": "",
+            }
+        )
     if target.pdf:
-        links.append({"label": ("Original notes" if target.notes else "Original PDF") + where, "url": course.url(target.pdf),
-                      "section": ""} | course.image(target, page or 1))
+        links.append(
+            {
+                "label": ("Original notes" if target.notes else "Original PDF") + where,
+                "url": course.url(target.pdf),
+                "section": "",
+            }
+            | course.image(target, page or 1)
+        )
     elif target.originals:
-        links.append({"label": Path(target.originals[0]).name + where, "url": course.url(target.originals[0]), "section": ""})
+        links.append(
+            {"label": Path(target.originals[0]).name + where, "url": course.url(target.originals[0]), "section": ""}
+        )
     return [x for x in links if x["url"]]
 
 
@@ -214,17 +263,30 @@ def forward(course: Course, source: Source) -> list[dict]:
         refs = [(s.anchor, r) for s in source.sections for r in s.references if r.source == number]
         if not targets:
             if refs:
-                out[name] = {"title": name, "links": [{"label": "Source unavailable", "section": anchor}
-                                                      for anchor, _ in refs]}
+                out[name] = {
+                    "title": name,
+                    "links": [{"label": "Source unavailable", "section": anchor} for anchor, _ in refs],
+                }
             continue
         if len(targets) > 1:  # which one is meant is the reader's to say
-            links = [{"label": t.main.removeprefix(course.base), "url": u, "section": ""} for t in targets
-                     if (u := course.target_url(t))]
-            out.setdefault("?" + name, {"title": f"{name}: {len(links)} files have this name",
-                                        "url": course.term.course_href(course.folder), "links": links})
+            links = [
+                {"label": t.main.removeprefix(course.base), "url": u, "section": ""}
+                for t in targets
+                if (u := course.target_url(t))
+            ]
+            out.setdefault(
+                "?" + name,
+                {
+                    "title": f"{name}: {len(links)} files have this name",
+                    "url": course.term.course_href(course.folder),
+                    "links": links,
+                },
+            )
             continue
         target = targets[0]
-        links = [x for anchor, r in refs if (x := precise(course, target, r, anchor))] or whole(course, target, place, page)
+        links = [x for anchor, r in refs if (x := precise(course, target, r, anchor))] or whole(
+            course, target, place, page
+        )
         group = out.setdefault(target.main, {"title": target.title, "url": course.target_url(target), "links": []})
         group["links"] += [x for x in links if x not in group["links"]]
     return [g for g in out.values() if g["links"]]
@@ -244,14 +306,29 @@ def backward(course: Course, rel: str) -> list[dict]:
                 for r in s.references:
                     if r.source == number:
                         here, at = course.section(targets[0], r.page, r.heading)
-                        link = {"label": s.title or doc.title, "url": course.url(doc.rel) + (f"#{s.anchor}" if s.anchor else ""),
-                                "section": here.sections[at].anchor if here and at is not None else "", "text": preview(doc, n)}
+                        link = {
+                            "label": s.title or doc.title,
+                            "url": course.url(doc.rel) + (f"#{s.anchor}" if s.anchor else ""),
+                            "section": here.sections[at].anchor if here and at is not None else "",
+                            "text": preview(doc, n),
+                        }
                         links.append(link | ({"relation": r.relation} if r.relation else {}))
         if cites and doc.rel != rel:
             links = [x for n, x in enumerate(links) if x not in links[:n]]
-            out.append({"title": doc.title, "url": course.url(doc.rel),
-                        "links": links or [{"label": doc.meta.get("kind") if isinstance(doc.meta.get("kind"), str) else "Practice",
-                                            "url": course.url(doc.rel), "section": ""}]})
+            out.append(
+                {
+                    "title": doc.title,
+                    "url": course.url(doc.rel),
+                    "links": links
+                    or [
+                        {
+                            "label": doc.meta.get("kind") if isinstance(doc.meta.get("kind"), str) else "Practice",
+                            "url": course.url(doc.rel),
+                            "section": "",
+                        }
+                    ],
+                }
+            )
     return out
 
 

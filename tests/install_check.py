@@ -8,6 +8,7 @@ releases/latest/download/compendium.tar.gz does.
 
 Usage: CI=1 uv run --no-project tests/install_check.py
 """
+
 import hashlib
 import http.server
 import json
@@ -56,12 +57,15 @@ def next_release(release: bytes) -> bytes:
             t.extractall(tmp, filter="data")
         project = next(Path(tmp).glob("compendium-*")) / "pyproject.toml"
         text = project.read_text(encoding="utf-8")
-        project.write_text(re.sub(r'^version = ".*"$', f'version = "{NEXT}"', text, flags=re.MULTILINE), encoding="utf-8")
+        project.write_text(
+            re.sub(r'^version = ".*"$', f'version = "{NEXT}"', text, flags=re.MULTILINE), encoding="utf-8"
+        )
         return build(project.parent)
 
 
 class Releases(http.server.BaseHTTPRequestHandler):
     """GitHub's links to a release's file: a redirect to the latest release's, which has an ETag."""
+
     files: list[bytes] = []
 
     def do_GET(self):
@@ -135,7 +139,10 @@ def main() -> None:
     run("compendium", "setup", other, "--port", 8657, "--no-input")
     run("compendium", "setup", "--no-input")
     for folder, port in ((data, 8656), (other, 8657)):
-        assert json.loads(get(f"http://127.0.0.1:{port}/_library/info"))["folder"] == hashlib.sha256(str(folder).encode()).hexdigest()
+        assert (
+            json.loads(get(f"http://127.0.0.1:{port}/_library/info"))["folder"]
+            == hashlib.sha256(str(folder).encode()).hexdigest()
+        )
 
     run("compendium", "uninstall")
     time.sleep(1)

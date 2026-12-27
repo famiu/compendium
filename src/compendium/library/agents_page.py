@@ -1,5 +1,6 @@
 """Agents: which of the student's agents are ready, and how to install and sign in to the others. It is in
 Settings, and in setup before the steps."""
+
 from __future__ import annotations
 
 import re
@@ -19,21 +20,51 @@ SYSTEM = {"win32": "windows", "darwin": "macos"}.get(sys.platform, "linux")
 # Each agent: its logo, what it is, its own guide, and the commands that install it by system.
 # They are those of its own documentation, and a system for which that has none has none here.
 AGENTS = {
-    "claude": ("claudecode", "Anthropic’s agent. Comes with any paid Claude plan.", "https://code.claude.com/docs/en/quickstart",
-               {"linux": "curl -fsSL https://claude.ai/install.sh | bash", "macos": "curl -fsSL https://claude.ai/install.sh | bash",
-                "windows": "irm https://claude.ai/install.ps1 | iex"}),
-    "codex": ("codex", "OpenAI’s agent. Included in paid ChatGPT plans.", "https://learn.chatgpt.com/docs/codex/cli",
-              {"linux": "curl -fsSL https://chatgpt.com/codex/install.sh | sh", "macos": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
-               "windows": 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"'}),
-    "opencode": ("opencode", "Open source. Works with most AI providers, or local models.", "https://opencode.ai/docs/",
-                 {"linux": "curl -fsSL https://opencode.ai/v2/install | bash", "macos": "curl -fsSL https://opencode.ai/v2/install | bash"}),
-    "antigravity": ("antigravity", "Google’s agent. Included in Google AI plans.", "https://antigravity.google/docs/getting-started/?tab=cli",
-                    {"linux": "curl -fsSL https://antigravity.google/cli/install.sh | bash", "macos": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
-                     "windows": "irm https://antigravity.google/cli/install.ps1 | iex"}),
+    "claude": (
+        "claudecode",
+        "Anthropic’s agent. Comes with any paid Claude plan.",
+        "https://code.claude.com/docs/en/quickstart",
+        {
+            "linux": "curl -fsSL https://claude.ai/install.sh | bash",
+            "macos": "curl -fsSL https://claude.ai/install.sh | bash",
+            "windows": "irm https://claude.ai/install.ps1 | iex",
+        },
+    ),
+    "codex": (
+        "codex",
+        "OpenAI’s agent. Included in paid ChatGPT plans.",
+        "https://learn.chatgpt.com/docs/codex/cli",
+        {
+            "linux": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+            "macos": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+            "windows": 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"',
+        },
+    ),
+    "opencode": (
+        "opencode",
+        "Open source. Works with most AI providers, or local models.",
+        "https://opencode.ai/docs/",
+        {
+            "linux": "curl -fsSL https://opencode.ai/v2/install | bash",
+            "macos": "curl -fsSL https://opencode.ai/v2/install | bash",
+        },
+    ),
+    "antigravity": (
+        "antigravity",
+        "Google’s agent. Included in Google AI plans.",
+        "https://antigravity.google/docs/getting-started/?tab=cli",
+        {
+            "linux": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+            "macos": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+            "windows": "irm https://antigravity.google/cli/install.ps1 | iex",
+        },
+    ),
 }
 TERMINAL = "PowerShell" if SYSTEM == "windows" else "a terminal"  # the commands for Windows are PowerShell's
-TICK = ('<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" '
-        'stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>')
+TICK = (
+    '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" '
+    'stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>'
+)
 checking = threading.Lock()
 last: tuple[float, list[dict]] = (0, [])  # when the agents were last checked, and how they were
 
@@ -80,26 +111,37 @@ def steps(status: dict, setup: bool) -> str:
     link = f'<a class="act" href="{guide}" target="_blank" rel="noopener">{{}}</a>'
     goes_on = "Once you’ve signed in, setup continues automatically." if setup and state in ("absent", "out") else ""
     if state == "absent" and SYSTEM not in install:
-        return f'<p>Install {name} and sign in, following {link.format("its own guide")}.</p>' + (f"<p>{goes_on}</p>" if goes_on else "")
-    todo = {"absent": f'<p>1. Open {TERMINAL} and install it:</p>{copied(install.get(SYSTEM, ""))}<p>2. Sign in:</p>{copied(sign_in)}',
-            "out": f"<p>Open a terminal and sign in:</p>{copied(sign_in)}"}.get(state, "")
-    return f'{todo}<p>{goes_on}{" " if goes_on else ""}{link.format(f"{name}’s own guide")}</p>'
+        return f"<p>Install {name} and sign in, following {link.format('its own guide')}.</p>" + (
+            f"<p>{goes_on}</p>" if goes_on else ""
+        )
+    todo = {
+        "absent": f"<p>1. Open {TERMINAL} and install it:</p>{copied(install.get(SYSTEM, ''))}<p>2. Sign in:</p>{copied(sign_in)}",
+        "out": f"<p>Open a terminal and sign in:</p>{copied(sign_in)}",
+    }.get(state, "")
+    return f"{todo}<p>{goes_on}{' ' if goes_on else ''}{link.format(f'{name}’s own guide')}</p>"
 
 
 def drawn(setup: bool, recent: float = NOW) -> list[dict]:
     """How each agent is now, and what its row then says and holds."""
-    return [{"id": s["id"], "state": state_of(s), "said": said(s, setup), "steps": steps(s, setup)} for s in checked(recent)]
+    return [
+        {"id": s["id"], "state": state_of(s), "said": said(s, setup), "steps": steps(s, setup)} for s in checked(recent)
+    ]
 
 
 def form(lib, setup: bool = False) -> str:
     """The agents, one of them open: the first to sign in to, or in setup, without one, the first."""
     rows = drawn(setup)
-    first = next((r["id"] for r in rows if r["state"] == "out"), "" if not setup or any(r["state"] == "ready" for r in rows) else rows[0]["id"])
+    first = next(
+        (r["id"] for r in rows if r["state"] == "out"),
+        "" if not setup or any(r["state"] == "ready" for r in rows) else rows[0]["id"],
+    )
     logos, names = makers(), {k: v[0] for k, v in agents.AGENTS.items()}
     listed = "".join(
         f'<details class="ag" name="agent" data-agent="{r["id"]}" data-state="{r["state"]}"{" open" if r["id"] == first else ""}><summary>{icon("next")}'
         f'<span class="ag-logo">{logos[AGENTS[r["id"]][0]]}</span><span><b>{names[r["id"]]}</b><small>{AGENTS[r["id"]][1]}</small></span>'
-        f'<em role="status">{r["said"]}</em></summary><div>{r["steps"]}</div></details>' for r in rows)
+        f'<em role="status">{r["said"]}</em></summary><div>{r["steps"]}</div></details>'
+        for r in rows
+    )
     return f'<style>\n{part("agents.css")}\n</style>\n<div class="panel ags" data-agents="{ADDRESS}"{" data-setup" if setup else ""}>{listed}</div>'
 
 

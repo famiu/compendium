@@ -1,4 +1,5 @@
 """The calendar of the terms' classes, exams and deadlines, and its publishing to a secret gist with GitHub's command."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -51,9 +52,19 @@ def utc(d: dt.date, hhmm: str, tz: ZoneInfo) -> str:
     return f"{local.astimezone(dt.timezone.utc):%Y%m%dT%H%M%S}Z"
 
 
-def vevent(tz: ZoneInfo, d: dt.date, end_date: dt.date, start: str | None, end: str | None, summary: str,
-           location: str | None, description: list[str], remind: list[int], remind_at: str,
-           tentative: bool) -> list[str]:
+def vevent(
+    tz: ZoneInfo,
+    d: dt.date,
+    end_date: dt.date,
+    start: str | None,
+    end: str | None,
+    summary: str,
+    location: str | None,
+    description: list[str],
+    remind: list[int],
+    remind_at: str,
+    tentative: bool,
+) -> list[str]:
     if start:
         when = [f"DTSTART:{utc(d, start, tz)}", f"DTEND:{utc(end_date, end or start, tz)}"]
     else:
@@ -65,8 +76,13 @@ def vevent(tz: ZoneInfo, d: dt.date, end_date: dt.date, start: str | None, end: 
         body.append(f"DESCRIPTION:{esc(chr(10).join(description))}")
     body.append(f"STATUS:{'TENTATIVE' if tentative else 'CONFIRMED'}")
     for n in sorted(set(remind), reverse=True):
-        body += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{esc(summary)}",
-                 f"TRIGGER;VALUE=DATE-TIME:{utc(d - dt.timedelta(days=n), remind_at, tz)}", "END:VALARM"]
+        body += [
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            f"DESCRIPTION:{esc(summary)}",
+            f"TRIGGER;VALUE=DATE-TIME:{utc(d - dt.timedelta(days=n), remind_at, tz)}",
+            "END:VALARM",
+        ]
     uid = hashlib.sha1("\n".join(body).encode()).hexdigest()[:24]
     return ["BEGIN:VEVENT", f"UID:{uid}@compendium"] + body + ["END:VEVENT"]
 
@@ -100,8 +116,21 @@ def in_class_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict) -> list[list
             continue  # on a day with several classes it is during another
         start, end = resolve.hours(e.time) if e.time else (c.start, c.end)
         summary = f"{e.title}: {c.course.name}" + (" (tentative)" if e.tentative else "")
-        out.append(vevent(tz, c.date, c.date, start, end, summary, e.room or c.room, [e.details] if e.details else [], remind_days(e, rem),
-                          rem["time"], e.tentative))
+        out.append(
+            vevent(
+                tz,
+                c.date,
+                c.date,
+                start,
+                end,
+                summary,
+                e.room or c.room,
+                [e.details] if e.details else [],
+                remind_days(e, rem),
+                rem["time"],
+                e.tentative,
+            )
+        )
     return out
 
 
@@ -157,9 +186,17 @@ def calendar_text(data_dir: Path) -> str:
                 entries += in_class_entries(tz, term, e, rem)
             elif e.kind in CALENDAR_KINDS:
                 entries += event_entries(tz, term, e, rem)
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Compendium//EN", "CALSCALE:GREGORIAN",
-             "METHOD:PUBLISH", f"X-WR-CALNAME:{esc(deg['university_short'])}", f"X-WR-TIMEZONE:{deg['timezone']}",
-             "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Compendium//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        f"X-WR-CALNAME:{esc(deg['university_short'])}",
+        f"X-WR-TIMEZONE:{deg['timezone']}",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+        "X-PUBLISHED-TTL:PT1H",
+    ]
     for ev in entries:
         lines += ev[:2] + [f"DTSTAMP:{chosen[0].first_class:%Y%m%d}T000000Z"] + ev[2:]
     lines.append("END:VCALENDAR")
@@ -175,16 +212,25 @@ def calendar(data_dir: Path) -> str:
         sys.exit(str(e))
     for s in calendar_terms(resolve.load_all(data_dir)[0], resolve.today_in(data_dir)):
         if not s.last_class:
-            print(f"{s.dir / 'Term.yaml'}: last_class is not set; the calendar leaves this term's weekly classes out until it is",
-                  file=sys.stderr)
+            print(
+                f"{s.dir / 'Term.yaml'}: last_class is not set; the calendar leaves this term's weekly classes out until it is",
+                file=sys.stderr,
+            )
     return text
 
 
 def gh(*args: str) -> str:
     """What GitHub's command prints; raises GitHubError."""
     try:
-        r = subprocess.run([programs.find("gh") or "gh", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=GH_SECONDS,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        r = subprocess.run(
+            [programs.find("gh") or "gh", *args],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=GH_SECONDS,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
     except FileNotFoundError:
         raise GitHubError("GitHub's command, gh, is not installed") from None
     except subprocess.TimeoutExpired:

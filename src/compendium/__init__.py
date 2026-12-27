@@ -1,4 +1,5 @@
 """Compendium: the Compendium skill, the tools it uses and the Library."""
+
 import os
 import tempfile
 from functools import cache
@@ -13,6 +14,7 @@ ASSETS = PACKAGE / "assets"  # the page templates, fonts and scripts the pages a
 def version() -> str:
     """The installed version of the package."""
     from importlib.metadata import version
+
     return version("compendium")
 
 

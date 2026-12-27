@@ -1,5 +1,6 @@
 """How you study: the short list of how the student wants their agents to work, which their agent makes from
 what they say in their own words. It is in Settings, and a step of setup. habits.py keeps the list in AGENTS.md."""
+
 from __future__ import annotations
 
 import json
@@ -27,6 +28,7 @@ def read(lib) -> tuple[bytes, str]:
 
 
 # ---------------------------------------------------------------- the page
+
 
 def summary(lib) -> str:
     try:
@@ -57,10 +59,19 @@ def form(lib, setup: bool = False) -> str:
     except Refused as e:
         return f'<p class="notice">{esc(str(e))}</p>'
     now = habits.section(text)
-    data = {"version": habits.version(text), "lines": [i.text for i in now.items] if now else [], "list": opens_on_list(lib),
-            "agent": any(s["usable"] for s in agents_page.checked()), "setup": setup, "title": TITLE, "leads": {"say": LEAD, "list": LIST}}
-    return (f'<style>\n{part("study.css")}\n</style><div class="study" data-study="{esc(json.dumps(data, ensure_ascii=False))}"></div>'
-            f'<template data-clip>{icon("clip")}</template>')
+    data = {
+        "version": habits.version(text),
+        "lines": [i.text for i in now.items] if now else [],
+        "list": opens_on_list(lib),
+        "agent": any(s["usable"] for s in agents_page.checked()),
+        "setup": setup,
+        "title": TITLE,
+        "leads": {"say": LEAD, "list": LIST},
+    }
+    return (
+        f'<style>\n{part("study.css")}\n</style><div class="study" data-study="{esc(json.dumps(data, ensure_ascii=False))}"></div>'
+        f"<template data-clip>{icon('clip')}</template>"
+    )
 
 
 def foot() -> str:
@@ -78,7 +89,9 @@ def save(lib, sent: dict) -> None:
         raise Refused("Compendium couldn’t read the request.")
     raw, text = read(lib)
     if habits.version(text) != sent.get("version"):
-        raise edits.Changed("Your study preferences changed while this page was open. Reload the page and reapply your changes.")
+        raise edits.Changed(
+            "Your study preferences changed while this page was open. Reload the page and reapply your changes."
+        )
     new = habits.changed(text, lines).encode("utf-8")
     if new != raw:
         edits.save((lib.data / habits.FILE, raw, new))
@@ -134,7 +147,9 @@ def make(under_way: readings.Readings, sent: dict) -> tuple[int, dict]:
     listed = "\n".join(f"- {line}" for line in had) or "It is empty."
     said = asked.text if asked.text.strip() else "It is in the photos."
     try:
-        found = asked.ask(MAKE, f"The list\n{listed}\n\nWhat the student said\n{said}", REPLY, lambda reply: problems(reply, had))
+        found = asked.ask(
+            MAKE, f"The list\n{listed}\n\nWhat the student said\n{said}", REPLY, lambda reply: problems(reply, had)
+        )
     except agents.Failed as e:
         return 200, {"error": asked.why(e, "made your list")}
     return 200, {"lines": list(dict.fromkeys(map(habits.one_line, found["lines"])))} if found else {"none": True}

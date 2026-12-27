@@ -1,4 +1,5 @@
 """One question to the student's own agent. Only the agent talks to its provider."""
+
 import base64
 import datetime as dt
 import json
@@ -18,10 +19,12 @@ from compendium import SKILL, dates, programs, version
 from compendium.cli import COMMANDS
 
 # Name, program, how to sign in.
-AGENTS = {"claude": ("Claude Code", "claude", "claude auth login"),
-          "codex": ("Codex", "codex", "codex login"),
-          "opencode": ("OpenCode", "opencode", "opencode auth login"),
-          "antigravity": ("Antigravity", "agy", "agy login")}
+AGENTS = {
+    "claude": ("Claude Code", "claude", "claude auth login"),
+    "codex": ("Codex", "codex", "codex login"),
+    "opencode": ("OpenCode", "opencode", "opencode auth login"),
+    "antigravity": ("Antigravity", "agy", "agy login"),
+}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # those that suit one question
 READ_AGENTS_MD = ("codex", "opencode")  # the agents that load the AGENTS.md of the folder they work in
 OFF_LIMITS = ("setup", "upgrade", "uninstall", "serve", "password")  # commands no agent the site starts may run
@@ -32,6 +35,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 class Failed(Exception):
     """Why the agent could not answer, for the student. resets is when the limit in the way does."""
+
     resets = 0
 
 
@@ -57,11 +61,23 @@ def status(agent: str) -> dict:
     """Check the program locally. OpenCode needs no sign-in: it has free models, and providers may be set in its own settings."""
     name, exe, _ = AGENTS[agent]
     result = {"id": agent, "name": name, "installed": True, "usable": False}
+
     def ran(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(program(agent) + list(args), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT if agent == "antigravity" else subprocess.DEVNULL, timeout=8, creationflags=NO_WINDOW)
-    args = {"claude": ["auth", "status", "--json"], "codex": ["login", "status"],
-            "opencode": ["acp", "--help"], "antigravity": ["--help"]}
+        return subprocess.run(
+            program(agent) + list(args),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if agent == "antigravity" else subprocess.DEVNULL,
+            timeout=8,
+            creationflags=NO_WINDOW,
+        )
+
+    args = {
+        "claude": ["auth", "status", "--json"],
+        "codex": ["login", "status"],
+        "opencode": ["acp", "--help"],
+        "antigravity": ["--help"],
+    }
     try:
         check = ran(*args[agent])
         reason = ""
@@ -83,7 +99,12 @@ def status(agent: str) -> dict:
 
 def valid(agent, model, effort) -> bool:
     """Whether a page may have sent this choice of an agent, its model and its effort, the last two "" to leave them to it."""
-    return agent in AGENTS and isinstance(model, str) and (not model or bool(re.fullmatch(r"\w[\w./:@+\[\] -]{0,199}", model))) and (not effort or effort in EFFORTS)
+    return (
+        agent in AGENTS
+        and isinstance(model, str)
+        and (not model or bool(re.fullmatch(r"\w[\w./:@+\[\] -]{0,199}", model)))
+        and (not effort or effort in EFFORTS)
+    )
 
 
 def commands() -> set[str]:
@@ -104,16 +125,28 @@ def allowed_command(command: str, folder: Path, wrapped: bool = False, cwd: str 
     """Whether a command, run in cwd or else in the folder, needs no approval: one compendium command, with no shell substitutions or paths outside the folder."""
     try:
         words = shlex.split(command)
-        if wrapped and len(words) == 3 and re.fullmatch(r"(/usr)?/bin/(ba|z)?sh", words[0]) and words[1] in ("-c", "-lc"):
+        if (
+            wrapped
+            and len(words) == 3
+            and re.fullmatch(r"(/usr)?/bin/(ba|z)?sh", words[0])
+            and words[1] in ("-c", "-lc")
+        ):
             command = words[2]
             words = shlex.split(command)
         # Within quotes a character is itself, but for those a shell expands in double ones.
         bare = re.sub(r"""'[^']*'|"[^"`$%!\\]*\"""", "", command)
-        if len(words) < 2 or words[0] != "compendium" or words[1] not in commands() or \
-                re.search(r"""[;&|<>`$(){}*?~%!\\'"]""", bare) or re.search(r"[\r\n]", command):
+        if (
+            len(words) < 2
+            or words[0] != "compendium"
+            or words[1] not in commands()
+            or re.search(r"""[;&|<>`$(){}*?~%!\\'"]""", bare)
+            or re.search(r"[\r\n]", command)
+        ):
             return False
         named = [folder / (cwd or "") / word.split("=", 1)[-1] for word in words[2:]]
-        return not names_login(command) and all(path.resolve().is_relative_to(folder) and not in_login(path) for path in named)
+        return not names_login(command) and all(
+            path.resolve().is_relative_to(folder) and not in_login(path) for path in named
+        )
     except (OSError, ValueError):
         return False
 
@@ -124,17 +157,35 @@ def opencode_env(tools: bool = True, web: bool = False, reads: tuple[Path, ...] 
     if not tools:
         # OpenCode answers a request without any tools from its free models with "Free usage limit reached".
         # So it is given one, reading, and ACP.request refuses each use of it.
-        config["permissions"] = config.get("permissions", []) + [{"action": a, "resource": "*", "effect": e} for a, e in (("*", "deny"), ("read", "ask"))]
+        config["permissions"] = config.get("permissions", []) + [
+            {"action": a, "resource": "*", "effect": e} for a, e in (("*", "deny"), ("read", "ask"))
+        ]
         return os.environ | {"OPENCODE_CONFIG_CONTENT": json.dumps(config)}
-    rules = [("*", "*", "ask"), *((action, "*", "allow") for action in ("read", "edit", "glob", "grep")),
-             *((action, "*", "allow") for action in ("webfetch", "websearch") if web),
-             *((action, f"{folder.as_posix()}/*", effect) for folder in (SKILL, *reads) for action, effect in (("external_directory", "allow"), ("edit", "deny"))),
-             *((action, f"{folder}/*", "deny") for folder in (".compendium/conversations", LOGIN) for action in ("read", "edit")),
-             *(("shell", command + end, "allow") for command in LOOKS for end in ("", " *")),
-             *(("shell", f"compendium {name} *", "allow") for name in sorted(commands())),
-             ("question", "*", "allow"), ("shell", "*>*", "ask"), ("shell", "* --output*", "ask"),
-             *(("shell", f"compendium {name}*", "deny") for name in OFF_LIMITS), ("shell", "*.compendium*login*", "deny")]
-    config["permissions"] = config.get("permissions", []) + [{"action": a, "resource": on, "effect": e} for a, on, e in rules]
+    rules = [
+        ("*", "*", "ask"),
+        *((action, "*", "allow") for action in ("read", "edit", "glob", "grep")),
+        *((action, "*", "allow") for action in ("webfetch", "websearch") if web),
+        *(
+            (action, f"{folder.as_posix()}/*", effect)
+            for folder in (SKILL, *reads)
+            for action, effect in (("external_directory", "allow"), ("edit", "deny"))
+        ),
+        *(
+            (action, f"{folder}/*", "deny")
+            for folder in (".compendium/conversations", LOGIN)
+            for action in ("read", "edit")
+        ),
+        *(("shell", command + end, "allow") for command in LOOKS for end in ("", " *")),
+        *(("shell", f"compendium {name} *", "allow") for name in sorted(commands())),
+        ("question", "*", "allow"),
+        ("shell", "*>*", "ask"),
+        ("shell", "* --output*", "ask"),
+        *(("shell", f"compendium {name}*", "deny") for name in OFF_LIMITS),
+        ("shell", "*.compendium*login*", "deny"),
+    ]
+    config["permissions"] = config.get("permissions", []) + [
+        {"action": a, "resource": on, "effect": e} for a, on, e in rules
+    ]
     return os.environ | {"OPENCODE_CONFIG_CONTENT": json.dumps(config)}
 
 
@@ -144,32 +195,78 @@ def skill() -> str:
     return f"\n\nThis is the compendium skill, loaded already: do not load it or open its SKILL.md. <skill> is {SKILL.as_posix()}\n{text}"
 
 
-def claude_args(instructions: str, session: str | None, model: str = "", effort: str = "", subagents: bool = False, questions: bool = False,
-                web: bool = False, reads: tuple[Path, ...] = ()) -> list[str]:
-    args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
-            "--include-partial-messages", "--verbose", "--append-system-prompt", instructions,
-            "--strict-mcp-config", "--permission-mode", "auto", "--permission-prompt-tool", "stdio", "--tools", "Read,Glob,Grep,Edit,Write,Bash,Skill" + ",Agent" * subagents + ",AskUserQuestion" * questions + ",WebFetch,WebSearch" * web,
-            "--allowedTools", *["Agent"] * subagents, "Read(./**)", "Glob(./**)", "Grep(./**)", "Edit(./**)", "Write(./**)",
-            "Read(~/.claude/skills/compendium/**)", f"Read(/{SKILL.as_posix()}/**)", "Skill(compendium)",
-            *["WebFetch", "WebSearch"] * web, *(f"{tool}(/{folder.as_posix()}/**)" for folder in reads for tool in ("Read", "Glob", "Grep")),
-            *(f"Bash(compendium {name} *)" for name in sorted(commands())),
-            "--disallowedTools", *(f"Bash(compendium {name}*)" for name in OFF_LIMITS),
-            "Read(./.compendium/conversations/**)", "Edit(./.compendium/conversations/**)",
-            f"Read(./{LOGIN}/**)", f"Edit(./{LOGIN}/**)", *(f"Edit(/{folder.as_posix()}/**)" for folder in reads)]
-    return args + (["--resume", session] if session else []) + (["--model", model] if model else []) \
+def claude_args(
+    instructions: str,
+    session: str | None,
+    model: str = "",
+    effort: str = "",
+    subagents: bool = False,
+    questions: bool = False,
+    web: bool = False,
+    reads: tuple[Path, ...] = (),
+) -> list[str]:
+    # fmt: off
+    args = [  # each option on a line with its value
+        "-p",
+        "--input-format", "stream-json",
+        "--output-format", "stream-json",
+        "--include-partial-messages",
+        "--verbose",
+        "--append-system-prompt", instructions,
+        "--strict-mcp-config",
+        "--permission-mode", "auto",
+        "--permission-prompt-tool", "stdio",
+        "--tools", "Read,Glob,Grep,Edit,Write,Bash,Skill"
+        + ",Agent" * subagents + ",AskUserQuestion" * questions + ",WebFetch,WebSearch" * web,
+        "--allowedTools",
+        *["Agent"] * subagents,
+        "Read(./**)", "Glob(./**)", "Grep(./**)", "Edit(./**)", "Write(./**)",
+        "Read(~/.claude/skills/compendium/**)", f"Read(/{SKILL.as_posix()}/**)", "Skill(compendium)",
+        *["WebFetch", "WebSearch"] * web,
+        *(f"{tool}(/{folder.as_posix()}/**)" for folder in reads for tool in ("Read", "Glob", "Grep")),
+        *(f"Bash(compendium {name} *)" for name in sorted(commands())),
+        "--disallowedTools",
+        *(f"Bash(compendium {name}*)" for name in OFF_LIMITS),
+        "Read(./.compendium/conversations/**)", "Edit(./.compendium/conversations/**)",
+        f"Read(./{LOGIN}/**)", f"Edit(./{LOGIN}/**)",
+        *(f"Edit(/{folder.as_posix()}/**)" for folder in reads),
+    ]
+    # fmt: on
+    return (
+        args
+        + (["--resume", session] if session else [])
+        + (["--model", model] if model else [])
         + (["--effort", effort] if effort else [])
+    )
 
 
 def claude_reply_args(instructions: str, schema: dict, model: str, effort: str) -> list[str]:
     """For a reply in the form of schema, with no tools."""
-    return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--system-prompt", instructions,
-            "--strict-mcp-config", "--tools", "", "--no-session-persistence", "--json-schema", json.dumps(schema)] \
-        + (["--model", model] if model else []) + (["--effort", effort] if effort else [])
+    # fmt: off
+    return [  # each option on a line with its value
+        "-p",
+        "--input-format", "stream-json",
+        "--output-format", "stream-json",
+        "--verbose",
+        "--system-prompt", instructions,
+        "--strict-mcp-config",
+        "--tools", "",
+        "--no-session-persistence",
+        "--json-schema", json.dumps(schema),
+    ] + (["--model", model] if model else []) + (["--effort", effort] if effort else [])
+    # fmt: on
 
 
 def offer(key: str, name: str, about: str = "", group: str = "", efforts=(), effort: str = "") -> dict:
     efforts = [e for e in EFFORTS if e in efforts]
-    return {"id": key, "name": name, "about": about, "group": group, "efforts": efforts, "effort": effort if effort in efforts else ""}
+    return {
+        "id": key,
+        "name": name,
+        "about": about,
+        "group": group,
+        "efforts": efforts,
+        "effort": effort if effort in efforts else "",
+    }
 
 
 def models(agent: str, folder: Path) -> dict:
@@ -193,8 +290,12 @@ def models(agent: str, folder: Path) -> dict:
 def kill_tree(pid: int) -> None:
     """The program may itself be a launcher."""
     if os.name == "nt":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=NO_WINDOW,
+        )
     else:
         try:
             os.killpg(pid, signal.SIGKILL)
@@ -211,16 +312,35 @@ def watch(pid: int) -> None:
 class Turn:
     """One child process, including when continuing a session. stop may come from another thread."""
 
-    def __init__(self, agent: str, folder: Path, text: str, session: str | None, instructions: str, on, model: str = "", effort: str = "",
-                 subagents: bool = False, unnamed: str = "", attended: bool = False, questions: bool = False,
-                 schema: dict | None = None, pictures: tuple[Path, ...] = (), web: bool = False, reads: tuple[Path, ...] = ()):
+    def __init__(
+        self,
+        agent: str,
+        folder: Path,
+        text: str,
+        session: str | None,
+        instructions: str,
+        on,
+        model: str = "",
+        effort: str = "",
+        subagents: bool = False,
+        unnamed: str = "",
+        attended: bool = False,
+        questions: bool = False,
+        schema: dict | None = None,
+        pictures: tuple[Path, ...] = (),
+        web: bool = False,
+        reads: tuple[Path, ...] = (),
+    ):
         self.agent, self.folder, self.text = agent, folder, text
         self.session, self.instructions, self.on, self.model, self.effort = session, instructions, on, model, effort
         self.subagents = subagents  # whether it may start some, which only Claude Code can here
         self.unnamed = unnamed  # the question that began the conversation, while it has no title
         self.attended = attended  # whether the student is there to allow what the agent asks for
         self.questions = questions  # whether it may put questions to the student
-        self.schema, self.pictures = schema, pictures  # for reply(): the form of the answer, and the photos sent with the question
+        self.schema, self.pictures = (
+            schema,
+            pictures,
+        )  # for reply(): the form of the answer, and the photos sent with the question
         self.web = web  # whether it may open web pages
         self.reads = reads  # the folders outside its own that it may read without asking
         self.asked = None  # what it asks for or about now, until answered
@@ -244,7 +364,10 @@ class Turn:
         what it could go on doing without asking, or None when the agent has no such choice."""
         if not self.attended or names_login(what):
             return "no"
-        return self.wait({"allow": uuid.uuid4().hex, "wants": f"{AGENTS[self.agent][0]} wants to {wants}", "what": what} | ({} if always is None else {"always": always}))
+        return self.wait(
+            {"allow": uuid.uuid4().hex, "wants": f"{AGENTS[self.agent][0]} wants to {wants}", "what": what}
+            | ({} if always is None else {"always": always})
+        )
 
     def pose(self, questions: list[dict]) -> list[dict]:
         """Put questions to the student, and wait for the answer to each: picked, the numbers of the
@@ -294,7 +417,9 @@ class Turn:
         self.claude() if self.agent == "claude" else (Codex if self.agent == "codex" else ACP)(self).answer()
 
     def list_models(self) -> tuple[list[dict], str]:
-        return self.claude_models() if self.agent == "claude" else (Codex if self.agent == "codex" else ACP)(self).models()
+        return (
+            self.claude_models() if self.agent == "claude" else (Codex if self.agent == "codex" else ACP)(self).models()
+        )
 
     def start(self, talk):
         """Start the program and give what talk does with it."""
@@ -303,20 +428,40 @@ class Turn:
         if self.agent == "claude" and self.schema:
             args = claude_reply_args(self.instructions, self.schema, self.model, self.effort)
         elif self.agent == "claude":
-            args = claude_args(self.instructions + skill(), self.session, self.model, self.effort, self.subagents, self.questions, self.web, self.reads)
+            args = claude_args(
+                self.instructions + skill(),
+                self.session,
+                self.model,
+                self.effort,
+                self.subagents,
+                self.questions,
+                self.web,
+                self.reads,
+            )
             # The reply would end before subagents in the background have.
             env = os.environ | {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}
         elif self.agent == "codex":
             args = ["app-server"]
         else:
             args = ["acp"]
-        with subprocess.Popen(command + args, cwd=self.folder, env=env, stdin=subprocess.PIPE,
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
-                              start_new_session=os.name != "nt", creationflags=NO_WINDOW) as p:
+        with subprocess.Popen(
+            command + args,
+            cwd=self.folder,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            encoding="utf-8",
+            start_new_session=os.name != "nt",
+            creationflags=NO_WINDOW,
+        ) as p:
             self.process = p
             try:
-                with subprocess.Popen([sys.executable, "-I", "-c", f"from compendium.agents import watch; watch({p.pid})"],
-                                      stdin=subprocess.PIPE, creationflags=NO_WINDOW) as guard:
+                with subprocess.Popen(
+                    [sys.executable, "-I", "-c", f"from compendium.agents import watch; watch({p.pid})"],
+                    stdin=subprocess.PIPE,
+                    creationflags=NO_WINDOW,
+                ) as guard:
                     try:
                         return None if self.stopped else talk()
                     finally:
@@ -360,14 +505,19 @@ class Turn:
 
     def failed(self, message: str) -> None:
         """Do not put program diagnostics, which may contain private settings, on the page."""
-        if self.agent == "opencode" and re.search(r"free usage", message, re.I):  # it says so of its free models, whatever the student's plan
+        if self.agent == "opencode" and re.search(
+            r"free usage", message, re.I
+        ):  # it says so of its free models, whatever the student's plan
             raise Failed("OpenCode says the free usage limit is reached. Choose another model or try again later.")
         if re.search(r"auth|log.?in|sign.?in|401|api.?key|credentials", message, re.I):
             raise Failed(sign_in(self.agent))
         if self.full or re.search(r"\blimit\b|rate.?limit|quota|429", message, re.I):
             at = dt.datetime.fromtimestamp(self.full)
             when = ("" if self.full - time.time() < 86400 else f"on {at:%A} ") + f"at {dates.time(at.time())}"
-            reason = Failed(f"{AGENTS[self.agent][0]} has reached your plan's usage limit. " + (f"It resets {when}." if self.full else "Try again later."))
+            reason = Failed(
+                f"{AGENTS[self.agent][0]} has reached your plan's usage limit. "
+                + (f"It resets {when}." if self.full else "Try again later.")
+            )
             reason.resets = self.full
             raise reason
         raise Failed(f"{AGENTS[self.agent][0]} could not answer. Try running `{AGENTS[self.agent][1]}`.")
@@ -378,21 +528,51 @@ class Turn:
             while (m := self.read()).get("type") != "control_response":
                 pass
             return m["response"].get("response") or {}
+
         found = control("initialize")["models"]
         default = next((m["resolvedModel"] for m in found if m["value"] == "default"), "")
         applied = control("get_settings").get("applied") or {}
         current = applied.get("model") or default
         found = [m for m in found if m["value"] != "default"]
-        return ([offer(m["value"], m["displayName"], m.get("description", ""), "More" if m.get("overflow") else "",
-                       m.get("supportedEffortLevels") or (), applied.get("effort")) for m in found],
-                next((m["value"] for m in found if current in (m["value"], m.get("resolvedModel"))), current))
+        return (
+            [
+                offer(
+                    m["value"],
+                    m["displayName"],
+                    m.get("description", ""),
+                    "More" if m.get("overflow") else "",
+                    m.get("supportedEffortLevels") or (),
+                    applied.get("effort"),
+                )
+                for m in found
+            ],
+            next((m["value"] for m in found if current in (m["value"], m.get("resolvedModel"))), current),
+        )
 
     def claude(self) -> None:
-        self.send({"type": "user", "message": {"role": "user", "content": [{"type": "image", "source": {
-            "type": "base64", "media_type": "image/jpeg", "data": encoded(p)}} for p in self.pictures] + [{"type": "text", "text": self.text}] if self.pictures else self.text}})
+        self.send(
+            {
+                "type": "user",
+                "message": {
+                    "role": "user",
+                    "content": [
+                        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": encoded(p)}}
+                        for p in self.pictures
+                    ]
+                    + [{"type": "text", "text": self.text}]
+                    if self.pictures
+                    else self.text,
+                },
+            }
+        )
         if self.unnamed:
-            self.send({"type": "control_request", "request_id": "title", "request": {
-                "subtype": "generate_session_title", "description": self.unnamed, "persist": False}})
+            self.send(
+                {
+                    "type": "control_request",
+                    "request_id": "title",
+                    "request": {"subtype": "generate_session_title", "description": self.unnamed, "persist": False},
+                }
+            )
         new = False
         while True:
             m = self.read()
@@ -402,8 +582,16 @@ class Turn:
             if kind == "system" and m.get("subtype") == "init":
                 self.on({"session": m["session_id"]})
             elif kind == "control_request" and m["request"]["subtype"] == "can_use_tool":
-                self.send({"type": "control_response", "response": {
-                    "subtype": "success", "request_id": m["request_id"], "response": self.permit(m["request"])}})
+                self.send(
+                    {
+                        "type": "control_response",
+                        "response": {
+                            "subtype": "success",
+                            "request_id": m["request_id"],
+                            "response": self.permit(m["request"]),
+                        },
+                    }
+                )
             elif kind == "control_response":
                 self.name((m["response"].get("response") or {}).get("title"))
             elif kind == "stream_event":
@@ -425,7 +613,11 @@ class Turn:
                 info = m["rate_limit_info"]
                 for key, w in (info.get("unifiedWindows") or {info.get("rateLimitType"): info}).items():
                     if w and w.get("utilization") is not None:
-                        self.limit(round(w["utilization"] * 100), {"five_hour": 300, "seven_day": 10080}.get(key), w.get("resetsAt"))
+                        self.limit(
+                            round(w["utilization"] * 100),
+                            {"five_hour": 300, "seven_day": 10080}.get(key),
+                            w.get("resetsAt"),
+                        )
             elif kind == "result":
                 if m.get("is_error") or m.get("subtype") != "success":
                     self.failed(m.get("result") or m["subtype"])
@@ -440,17 +632,32 @@ class Turn:
         name, args, offers = p["tool_name"].lower(), p["input"], p.get("permission_suggestions") or []
         if name == "askuserquestion":
             asked = args["questions"]
-            given = self.pose([{"question": q["question"], "options": [{"label": o["label"], "about": o.get("description") or ""} for o in q["options"]],
-                                "several": bool(q.get("multiSelect"))} for q in asked])
-            return {"behavior": "allow", "updatedInput": args | {"answers": {
-                q["question"]: in_words(q, a) or SKIPPED for q, a in zip(asked, given)}}}
+            given = self.pose(
+                [
+                    {
+                        "question": q["question"],
+                        "options": [{"label": o["label"], "about": o.get("description") or ""} for o in q["options"]],
+                        "several": bool(q.get("multiSelect")),
+                    }
+                    for q in asked
+                ]
+            )
+            return {
+                "behavior": "allow",
+                "updatedInput": args
+                | {"answers": {q["question"]: in_words(q, a) or SKIPPED for q, a in zip(asked, given)}},
+            }
         # Only rules it saves for the compendium folder last longer than the conversation.
         lasting = offers and all(o["type"] == "addRules" and o["destination"] == "localSettings" for o in offers)
         rules = [r.get("ruleContent") or r["toolName"] for o in offers for r in o["rules"]] if lasting else []
-        answer = self.allow(*wanted(name, args, self.folder), ", ".join(r.removesuffix(" *") for r in rules) if lasting else None)
+        answer = self.allow(
+            *wanted(name, args, self.folder), ", ".join(r.removesuffix(" *") for r in rules) if lasting else None
+        )
         if answer == "no":
             return {"behavior": "deny", "message": REFUSED}
-        return {"behavior": "allow", "updatedInput": args} | ({"updatedPermissions": offers} if answer == "always" else {})
+        return {"behavior": "allow", "updatedInput": args} | (
+            {"updatedPermissions": offers} if answer == "always" else {}
+        )
 
 
 def encoded(path: Path) -> str:
@@ -470,6 +677,7 @@ def reply(turn: Turn) -> object:
             found.append(event["reply"])
         elif "end" in event or "error" in event:
             ended.update(event)
+
     turn.on = on
     turn.run()
     if "error" in ended:
@@ -495,7 +703,9 @@ def posed(questions: list[dict]) -> dict:
 
 def in_words(question: dict, answer: dict) -> str:
     """What the student answered, or "" when it is left to the agent."""
-    return ", ".join([question["options"][i]["label"] for i in answer["picked"]] + [answer["typed"]] * bool(answer["typed"]))
+    return ", ".join(
+        [question["options"][i]["label"] for i in answer["picked"]] + [answer["typed"]] * bool(answer["typed"])
+    )
 
 
 # Agents name what a tool is given in their own ways.
@@ -539,7 +749,9 @@ def wanted(kind: str, args: dict, folder: Path, path: str = "", name: str = "") 
         if full.is_relative_to(folder):
             return f"{verb} a file", full.relative_to(folder).as_posix()
         home = Path.home()
-        return f"{verb} files outside your compendium", f"~/{full.relative_to(home).as_posix()}" if full.is_relative_to(home) else str(full)
+        return f"{verb} files outside your compendium", f"~/{full.relative_to(home).as_posix()}" if full.is_relative_to(
+            home
+        ) else str(full)
     return f"use {name or kind}", json.dumps(args, ensure_ascii=False) if args else ""
 
 
@@ -596,24 +808,67 @@ class Codex(RPC):
         self.hello()
         found = self.call("model/list")["data"]
         config = self.call("config/read", cwd=str(self.turn.folder))["config"]
-        return ([offer(m["model"], m["displayName"], m.get("description", ""), "", [e["reasoningEffort"] for e in m.get("supportedReasoningEfforts", [])],
-                       config.get("model_reasoning_effort") or m.get("defaultReasoningEffort")) for m in found],
-                config.get("model") or next((m["model"] for m in found if m["isDefault"]), ""))
+        return (
+            [
+                offer(
+                    m["model"],
+                    m["displayName"],
+                    m.get("description", ""),
+                    "",
+                    [e["reasoningEffort"] for e in m.get("supportedReasoningEfforts", [])],
+                    config.get("model_reasoning_effort") or m.get("defaultReasoningEffort"),
+                )
+                for m in found
+            ],
+            config.get("model") or next((m["model"] for m in found if m["isDefault"]), ""),
+        )
 
     def answer(self) -> None:
         turn = self.turn
         self.hello()
-        config = {"web_search": "live" if turn.web else "disabled", "features": {"multi_agent": False}, "mcp_servers": {}}
+        config = {
+            "web_search": "live" if turn.web else "disabled",
+            "features": {"multi_agent": False},
+            "mcp_servers": {},
+        }
         # Its sandbox holds what it runs to the folder, and its reviewer, a model, decides on the rest.
-        closed = (turn.folder / LOGIN).is_dir() and os.name != "nt"  # its sandbox on Windows may run nothing with such a rule
+        closed = (
+            turn.folder / LOGIN
+        ).is_dir() and os.name != "nt"  # its sandbox on Windows may run nothing with such a rule
         if closed:
-            config["permissions"] = {"compendium": {"extends": ":read-only" if turn.schema else ":workspace", "filesystem": {":workspace_roots": {LOGIN: "deny"}}}}
-        access = {"permissions": "compendium"} if closed else {"sandbox": "read-only" if turn.schema else "workspace-write"}
-        params = {"cwd": str(turn.folder), **access, "approvalPolicy": "on-request", "approvalsReviewer": "auto_review", "config": config,
-                  "developerInstructions": turn.instructions + skill()} if not turn.schema else \
-            {"cwd": str(turn.folder), **access, "approvalPolicy": "never", "ephemeral": True, "config": config | {"project_doc_max_bytes": 0},
-             "baseInstructions": turn.instructions}
-        r = self.call("thread/resume", threadId=turn.session, **params) if turn.session else self.call("thread/start", **params)
+            config["permissions"] = {
+                "compendium": {
+                    "extends": ":read-only" if turn.schema else ":workspace",
+                    "filesystem": {":workspace_roots": {LOGIN: "deny"}},
+                }
+            }
+        access = (
+            {"permissions": "compendium"} if closed else {"sandbox": "read-only" if turn.schema else "workspace-write"}
+        )
+        params = (
+            {
+                "cwd": str(turn.folder),
+                **access,
+                "approvalPolicy": "on-request",
+                "approvalsReviewer": "auto_review",
+                "config": config,
+                "developerInstructions": turn.instructions + skill(),
+            }
+            if not turn.schema
+            else {
+                "cwd": str(turn.folder),
+                **access,
+                "approvalPolicy": "never",
+                "ephemeral": True,
+                "config": config | {"project_doc_max_bytes": 0},
+                "baseInstructions": turn.instructions,
+            }
+        )
+        r = (
+            self.call("thread/resume", threadId=turn.session, **params)
+            if turn.session
+            else self.call("thread/start", **params)
+        )
         if closed and (r.get("activePermissionProfile") or {}).get("id") != "compendium":
             raise Failed("Update Codex: run `codex update`.")
         self.session = r["thread"]["id"]
@@ -621,9 +876,17 @@ class Codex(RPC):
         self.changes = {}
         self.message = self.done = self.naming = None
         self.live = True
-        self.call("turn/start", threadId=self.session, input=[*({"type": "localImage", "path": str(p)} for p in turn.pictures), {"type": "text", "text": turn.text}],
-                  **({"outputSchema": turn.schema} if turn.schema else {}),
-                  **({"model": turn.model} if turn.model else {}), **({"effort": turn.effort} if turn.effort else {}))
+        self.call(
+            "turn/start",
+            threadId=self.session,
+            input=[
+                *({"type": "localImage", "path": str(p)} for p in turn.pictures),
+                {"type": "text", "text": turn.text},
+            ],
+            **({"outputSchema": turn.schema} if turn.schema else {}),
+            **({"model": turn.model} if turn.model else {}),
+            **({"effort": turn.effort} if turn.effort else {}),
+        )
         if turn.unnamed:
             self.name()
         while not self.done:
@@ -649,13 +912,34 @@ class Codex(RPC):
         try:
             model = next((m["model"] for m in self.call("model/list")["data"] if "luna" in m["model"]), None)
             if model:
-                config = {"web_search": "disabled", "features": {"multi_agent": False}, "mcp_servers": {}, "project_doc_max_bytes": 0}
-                self.naming = self.call("thread/start", cwd=str(self.turn.folder), ephemeral=True, model=model, sandbox="read-only",
-                                        approvalPolicy="never", config=config, baseInstructions=NAMING)["thread"]["id"]
-                self.call("turn/start", threadId=self.naming, effort="low",
-                          input=[{"type": "text", "text": f"<message>\n{self.turn.unnamed}\n</message>"}],
-                          outputSchema={"type": "object", "properties": {"title": {"type": "string"}}, "required": ["title"],
-                                        "additionalProperties": False})
+                config = {
+                    "web_search": "disabled",
+                    "features": {"multi_agent": False},
+                    "mcp_servers": {},
+                    "project_doc_max_bytes": 0,
+                }
+                self.naming = self.call(
+                    "thread/start",
+                    cwd=str(self.turn.folder),
+                    ephemeral=True,
+                    model=model,
+                    sandbox="read-only",
+                    approvalPolicy="never",
+                    config=config,
+                    baseInstructions=NAMING,
+                )["thread"]["id"]
+                self.call(
+                    "turn/start",
+                    threadId=self.naming,
+                    effort="low",
+                    input=[{"type": "text", "text": f"<message>\n{self.turn.unnamed}\n</message>"}],
+                    outputSchema={
+                        "type": "object",
+                        "properties": {"title": {"type": "string"}},
+                        "required": ["title"],
+                        "additionalProperties": False,
+                    },
+                )
         except Failed:  # the answer matters, not its title
             pass
 
@@ -664,7 +948,9 @@ class Codex(RPC):
         turn, always = self.turn, None
         if method == "item/commandExecution/requestApproval":
             command = p.get("command") or ""
-            if allowed_command(command, turn.folder, wrapped=True, cwd=p.get("cwd")) and not (p.get("networkApprovalContext") or p.get("additionalPermissions")):
+            if allowed_command(command, turn.folder, wrapped=True, cwd=p.get("cwd")) and not (
+                p.get("networkApprovalContext") or p.get("additionalPermissions")
+            ):
                 return {"decision": "accept"}
             always = p.get("proposedExecpolicyAmendment")
             shell = re.fullmatch(r"(?:/usr)?/bin/(?:ba|z)?sh -l?c (.+)", command, re.S)
@@ -682,7 +968,12 @@ class Codex(RPC):
 
     def update(self, method: str, p: dict) -> None:
         turn = self.turn
-        if self.naming and p.get("threadId") == self.naming and method == "item/completed" and p["item"]["type"] == "agentMessage":
+        if (
+            self.naming
+            and p.get("threadId") == self.naming
+            and method == "item/completed"
+            and p["item"]["type"] == "agentMessage"
+        ):
             try:
                 turn.name(json.loads(p["item"]["text"])["title"])
             except (ValueError, TypeError, KeyError):
@@ -701,8 +992,18 @@ class Codex(RPC):
             key, kind = item["id"], item["type"]
             if kind == "agentMessage" and method == "item/completed" and key != self.message:
                 if turn.questions and item.get("questions"):  # it does not wait: the answers are the next message
-                    turn.on(posed([{"question": q["title"], "options": [{"label": o, "about": ""} for o in q.get("options") or []], "several": True}
-                                   for q in item["questions"]]))
+                    turn.on(
+                        posed(
+                            [
+                                {
+                                    "question": q["title"],
+                                    "options": [{"label": o, "about": ""} for o in q.get("options") or []],
+                                    "several": True,
+                                }
+                                for q in item["questions"]
+                            ]
+                        )
+                    )
                 else:
                     turn.say(item["text"], True)
             if kind == "fileChange":
@@ -733,11 +1034,18 @@ class ACP(RPC):
     """OpenCode and Antigravity. Ignore history replayed while loading the session."""
 
     def hello(self) -> dict:
-        return self.call("initialize", protocolVersion=1, clientInfo=self.info,
-                         clientCapabilities={"elicitation": {"form": {}}} if self.turn.questions else {})["agentCapabilities"]
+        return self.call(
+            "initialize",
+            protocolVersion=1,
+            clientInfo=self.info,
+            clientCapabilities={"elicitation": {"form": {}}} if self.turn.questions else {},
+        )["agentCapabilities"]
 
     def setting(self, session: dict, category: str) -> dict:
-        return next((o for o in session.get("configOptions") or [] if o.get("category") == category and o["type"] == "select"), {})
+        return next(
+            (o for o in session.get("configOptions") or [] if o.get("category") == category and o["type"] == "select"),
+            {},
+        )
 
     def choose(self, setting: dict, value: str) -> dict:
         """Give a setting a value, and give the session's settings as they then are."""
@@ -753,8 +1061,16 @@ class ACP(RPC):
         for o in setting.get("options", []):
             for m in o.get("options", [o]):
                 group, _, name = m["name"].rpartition(" / ")
-                found.append(offer(m["value"], name, m.get("description") or "", o["name"] if "options" in o else group,
-                                   [e for e in EFFORTS if f"{m['value']}-{e}" in variants], level))
+                found.append(
+                    offer(
+                        m["value"],
+                        name,
+                        m.get("description") or "",
+                        o["name"] if "options" in o else group,
+                        [e for e in EFFORTS if f"{m['value']}-{e}" in variants],
+                        level,
+                    )
+                )
         return found, setting
 
     def models(self) -> tuple[list[dict], str]:
@@ -787,7 +1103,11 @@ class ACP(RPC):
                 raise Failed(f"{AGENTS[turn.agent][0]} no longer offers this model. Choose another.")
             session = self.choose(setting, turn.model)
         level = self.setting(session or {}, "thought_level")
-        if turn.effort and turn.effort != level.get("currentValue") and turn.effort in [o["value"] for o in level.get("options", [])]:
+        if (
+            turn.effort
+            and turn.effort != level.get("currentValue")
+            and turn.effort in [o["value"] for o in level.get("options", [])]
+        ):
             self.choose(level, turn.effort)
         if turn.agent == "antigravity" and not turn.schema:
             self.call("session/set_mode", sessionId=self.session, modeId="auto")
@@ -798,13 +1118,19 @@ class ACP(RPC):
         texts = [turn.text, turn.instructions + ("" if turn.session else skill())]
         shown = []
         if turn.schema:
-            texts = [f"{turn.instructions}\n\nReply with only a JSON object of this JSON Schema, and no other text:\n{json.dumps(turn.schema)}\n\n{turn.text}"]
+            texts = [
+                f"{turn.instructions}\n\nReply with only a JSON object of this JSON Schema, and no other text:\n{json.dumps(turn.schema)}\n\n{turn.text}"
+            ]
             if turn.pictures and not caps.get("promptCapabilities", {}).get("image"):
                 raise Failed(f"{AGENTS[turn.agent][0]} cannot look at photos. Choose another agent, or paste the text.")
             shown = [{"type": "image", "mimeType": "image/jpeg", "data": encoded(p)} for p in turn.pictures]
         for _ in range(5):
             self.refused = False
-            r = self.call("session/prompt", sessionId=self.session, prompt=[*shown, *({"type": "text", "text": text} for text in texts)])
+            r = self.call(
+                "session/prompt",
+                sessionId=self.session,
+                prompt=[*shown, *({"type": "text", "text": text} for text in texts)],
+            )
             # An agent may end its turn at a refusal without a word, so it hears of it as the next prompt.
             if r["stopReason"] != "end_turn" and not self.refused:
                 turn.failed(r["stopReason"])
@@ -823,9 +1149,18 @@ class ACP(RPC):
                 own[of] = key
             else:
                 asked.append((key, f, choices))
-        given = self.turn.pose([{"question": f.get("description") or f.get("title") or key, "several": f["type"] == "array",
-                                 "options": [{"label": o.get("title") or value, "about": o.get("description") or ""} for value, o in choices]}
-                                for key, f, choices in asked])
+        given = self.turn.pose(
+            [
+                {
+                    "question": f.get("description") or f.get("title") or key,
+                    "several": f["type"] == "array",
+                    "options": [
+                        {"label": o.get("title") or value, "about": o.get("description") or ""} for value, o in choices
+                    ],
+                }
+                for key, f, choices in asked
+            ]
+        )
         filled = {}
         for (key, f, choices), a in zip(asked, given):
             picked, typed = [choices[i][0] for i in a["picked"]], a["typed"] or (SKIPPED if not a["picked"] else "")
@@ -845,12 +1180,16 @@ class ACP(RPC):
         command = command_of(args)
         if self.turn.schema:
             answer = "no"
-        elif command and allowed_command(command, self.turn.folder, cwd=args.get("cwd") or args.get("workdir") or args.get("Cwd")):
+        elif command and allowed_command(
+            command, self.turn.folder, cwd=args.get("cwd") or args.get("workdir") or args.get("Cwd")
+        ):
             answer = "once"
         else:
             path = (call.get("locations") or [{}])[0].get("path", "")
-            answer = self.turn.allow(*wanted(call.get("kind") or "", args, self.turn.folder, path, call.get("title") or "a tool"),
-                                     "" if "allow_always" in options else None)  # it does not say what that covers
+            answer = self.turn.allow(
+                *wanted(call.get("kind") or "", args, self.turn.folder, path, call.get("title") or "a tool"),
+                "" if "allow_always" in options else None,
+            )  # it does not say what that covers
         self.refused = self.refused or answer == "no"
         chosen = options.get({"once": "allow_once", "always": "allow_always", "no": "reject_once"}[answer])
         return {"outcome": {"outcome": "selected", "optionId": chosen} if chosen else {"outcome": "cancelled"}}

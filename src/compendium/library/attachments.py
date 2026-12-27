@@ -1,5 +1,6 @@
 """Files of the student's own added to a question, kept in the compendium folder for the agent to
 see until their conversation is deleted."""
+
 import re
 import shutil
 import time
@@ -38,5 +39,8 @@ def remove(data: Path, path: str) -> None:
 
 def unsent(data: Path, sent: set[str]) -> list[str]:
     """Those never sent, once they are old."""
-    return [p for f in (data / FOLDER).glob("*/*") if (p := f.relative_to(data).as_posix()) not in sent
-            and f.parent.stat().st_mtime < time.time() - UNSENT]
+    return [
+        p
+        for f in (data / FOLDER).glob("*/*")
+        if (p := f.relative_to(data).as_posix()) not in sent and f.parent.stat().st_mtime < time.time() - UNSENT
+    ]

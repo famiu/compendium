@@ -3,6 +3,7 @@ Its steps are pages of their own elsewhere, mostly in Settings; this strings the
 
 It is under way while the folder has neither a Degree.yaml nor a term, and from then on while STATE is there, which
 keeps how far it is. The site opens on it (server.py), so closing the browser loses nothing."""
+
 from __future__ import annotations
 
 import json
@@ -53,13 +54,21 @@ def current(lib) -> str:
 
 # ---------------------------------------------------------------- the pages
 
+
 def framed(lib, step: str, title: str, body: str, foot: str = "", lead: str = "", script: str = "") -> str:
     """The page of a step. foot is what stands under it, "" when that is in the body."""
     now = state(lib)
     of = steps(now)
     above = f"Step {of.index(step) + 1} of {len(of)}" if step in of else ""
-    return panel_page(lib, title, f'<style>\n{part("setup.css")}\n</style>\n<div data-step="{step}">{body}{f"<div class=\"form-foot\">{foot}</div>" if foot else ""}</div>',
-                      above=above, lead=lead, at="setup", script=script + "\n" + part("setup.js"))
+    return panel_page(
+        lib,
+        title,
+        f'<style>\n{part("setup.css")}\n</style>\n<div data-step="{step}">{body}{f'<div class="form-foot">{foot}</div>' if foot else ""}</div>',
+        above=above,
+        lead=lead,
+        at="setup",
+        script=script + "\n" + part("setup.js"),
+    )
 
 
 def back(lib, step: str) -> str:
@@ -74,7 +83,9 @@ NEXT = '<button type="button" class="btn btn-primary" data-next>Continue</button
 
 def given(lib, step: str) -> str:
     """What goes on from a step that begins a job of the same name: it leaves the step out unless the job was begun already."""
-    return NEXT if any(c.job == step for c in lib.ask.jobs("queued", "running", "waiting") + lib.ask.ended(step)) else SKIP
+    return (
+        NEXT if any(c.job == step for c in lib.ask.jobs("queued", "running", "waiting") + lib.ask.ended(step)) else SKIP
+    )
 
 
 def results(lib) -> str:
@@ -91,34 +102,92 @@ def step_page(lib, step: str) -> str | None:
     of = (*steps(now), "end")
     if step == "welcome" and not (lib.data / STATE).is_file():  # the agent comes next, unless one is ready
         first, to = ("get to know you", "studies") if ready() else ("set up your agent", "agent")
-        return fill("welcome.html", styles() | {"HAND": FONT_PREFIX + "reenie-beanie.woff2", "FIRST": first, "NEXT": f"{SETUP}/{to}"})
+        return fill(
+            "welcome.html",
+            styles() | {"HAND": FONT_PREFIX + "reenie-beanie.woff2", "FIRST": first, "NEXT": f"{SETUP}/{to}"},
+        )
     if step == "agent":
-        body = agents_page.form(lib, setup=True) + ('<div class="form-foot without"><p>Don’t see your agent? You can still use the rest of Compendium.</p>'
-                                                    '<button type="button" class="btn btn-quiet" data-plain>Continue without an agent</button></div>')
-        return framed(lib, step, "Your agent", body, script=agents_page.script(),
-                      lead="Set up an AI agent on this computer to transcribe notes, make study guides and answer questions.")
+        body = agents_page.form(lib, setup=True) + (
+            '<div class="form-foot without"><p>Don’t see your agent? You can still use the rest of Compendium.</p>'
+            '<button type="button" class="btn btn-quiet" data-plain>Continue without an agent</button></div>'
+        )
+        return framed(
+            lib,
+            step,
+            "Your agent",
+            body,
+            script=agents_page.script(),
+            lead="Set up an AI agent on this computer to transcribe notes, make study guides and answer questions.",
+        )
     if step not in of or of.index(step) > of.index(now["step"]):
         return None
     if step == "studies":
-        return framed(lib, step, studies.TITLE, posted(f"{SETUP}/studies", studies.form(lib), CONTINUE), script=studies.script())
+        return framed(
+            lib, step, studies.TITLE, posted(f"{SETUP}/studies", studies.form(lib), CONTINUE), script=studies.script()
+        )
     if step == "term":
         at = max(lib.addresses.terms, key=lambda t: t.number, default=None)
         foot = back(lib, step) + term_form.foot("Continue without courses", "Continue")
-        return framed(lib, step, f"Your {word(lib)}", posted(f"{SETUP}/term", term_form.form(lib, at, fresh=True), foot), script=term_form.script())
+        return framed(
+            lib,
+            step,
+            f"Your {word(lib)}",
+            posted(f"{SETUP}/term", term_form.form(lib, at, fresh=True), foot),
+            script=term_form.script(),
+        )
     if step == "calendar":
         on = calendar_page.summary(lib) == "On"
-        return framed(lib, step, calendar_page.TITLE, calendar_page.form(lib, setup=True), back(lib, step) + (NEXT if on else SKIP), calendar_page.LEAD, calendar_page.script())
+        return framed(
+            lib,
+            step,
+            calendar_page.TITLE,
+            calendar_page.form(lib, setup=True),
+            back(lib, step) + (NEXT if on else SKIP),
+            calendar_page.LEAD,
+            calendar_page.script(),
+        )
     if step == "study":
-        return framed(lib, step, study_page.TITLE, posted(f"{SETUP}/study", study_page.form(lib, setup=True), back(lib, step) + study_page.foot() + SKIP), lead=study_page.LEAD, script=study_page.script())
+        return framed(
+            lib,
+            step,
+            study_page.TITLE,
+            posted(f"{SETUP}/study", study_page.form(lib, setup=True), back(lib, step) + study_page.foot() + SKIP),
+            lead=study_page.LEAD,
+            script=study_page.script(),
+        )
     if step == "degree":
-        return framed(lib, step, JOBS["degree"], degree_pages.form(), back(lib, step) + given(lib, step), degree_pages.LEAD, coursework.script())
+        return framed(
+            lib,
+            step,
+            JOBS["degree"],
+            degree_pages.form(),
+            back(lib, step) + given(lib, step),
+            degree_pages.LEAD,
+            coursework.script(),
+        )
     if step == "coursework":
-        return framed(lib, step, coursework.TITLE, coursework.form(lib), back(lib, step) + given(lib, step), coursework.LEAD, coursework.script())
-    return framed(lib, step, "Your degree and coursework", results(lib), '<button type="button" class="btn btn-primary" data-done>Open Compendium</button>',
-                  "You can open Compendium now, even if your agent is still working.", part("run.js") + "\n" + part("reports.js"))
+        return framed(
+            lib,
+            step,
+            coursework.TITLE,
+            coursework.form(lib),
+            back(lib, step) + given(lib, step),
+            coursework.LEAD,
+            coursework.script(),
+        )
+    return framed(
+        lib,
+        step,
+        "Your degree and coursework",
+        results(lib),
+        '<button type="button" class="btn btn-primary" data-done>Open Compendium</button>',
+        "You can open Compendium now, even if your agent is still working.",
+        part("run.js") + "\n" + part("reports.js"),
+    )
 
 
 # ---------------------------------------------------------------- going on
+
 
 def after(lib, step: str) -> dict:
     """Go on from a step, and the reply that leads the page there."""

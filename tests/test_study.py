@@ -1,4 +1,5 @@
 """Tests of How you study: the list in AGENTS.md, its page, and what an agent makes of what the student says."""
+
 from html import unescape
 import json
 import re
@@ -27,9 +28,17 @@ class Section(Forms):
     def test_only_the_changed_lines_are_written(self):
         text = BEFORE + SECTION + AFTER
         self.same(text, LINES, text)
-        self.same(text, ["Explain with worked examples.", "No diagrams."], text.replace("Use a diagram where it helps.", "No diagrams."))
+        self.same(
+            text,
+            ["Explain with worked examples.", "No diagrams."],
+            text.replace("Use a diagram where it helps.", "No diagrams."),
+        )
         self.same(text, LINES[1:], text.replace("- Explain with worked examples.\n", ""))
-        self.same(text, ["First.", *LINES, "Last."], text.replace("- Explain", "- First.\n- Explain").replace("helps.\n", "helps.\n- Last.\n"))
+        self.same(
+            text,
+            ["First.", *LINES, "Last."],
+            text.replace("- Explain", "- First.\n- Explain").replace("helps.\n", "helps.\n- Last.\n"),
+        )
         self.same(text, [LINES[1], LINES[0]], BEFORE + f"## How I study\n\n- {LINES[1]}\n- {LINES[0]}\n" + AFTER)
 
     def test_the_section_is_made(self):
@@ -49,13 +58,29 @@ class Section(Forms):
         self.same(said.replace("- One.\n", ""), ["Two."], said.replace("- One.\n", "") + "\n- Two.\n")
 
     def test_lists_as_people_write_them(self):
-        text = ("## how i study ##\n* A line that\n  goes on.\n* Second.\n\n  More of the second.\n\nText.\n\n### Exams\n1. Third.\n   + Beneath it.\n\n"
-                "```\n## Sources\n- code\n```\n<!--\n- gone\n-->\n- - -\n# Next\n- other\n")
+        text = (
+            "## how i study ##\n* A line that\n  goes on.\n* Second.\n\n  More of the second.\n\nText.\n\n### Exams\n1. Third.\n   + Beneath it.\n\n"
+            "```\n## Sources\n- code\n```\n<!--\n- gone\n-->\n- - -\n# Next\n- other\n"
+        )
         self.assertEqual(self.items(text), ["A line that goes on.", "Second.", "Third.", "Beneath it."])
-        self.same(text, ["A line that goes on.", "Second.", "New.", "Third.", "Beneath it."], text.replace("of the second.\n", "of the second.\n* New.\n"))
-        self.same(text, ["A line that goes on.", "Second.", "Third.", "Beneath it.", "Fourth."], text.replace("Beneath it.\n", "Beneath it.\n2. Fourth.\n"))
-        self.same(text, ["Changed.", "Second.", "Third.", "Beneath it."], text.replace("A line that\n  goes on.", "Changed."))
-        self.same(text, ["Second."], text.replace("* A line that\n  goes on.\n", "").replace("1. Third.\n   + Beneath it.\n", ""))
+        self.same(
+            text,
+            ["A line that goes on.", "Second.", "New.", "Third.", "Beneath it."],
+            text.replace("of the second.\n", "of the second.\n* New.\n"),
+        )
+        self.same(
+            text,
+            ["A line that goes on.", "Second.", "Third.", "Beneath it.", "Fourth."],
+            text.replace("Beneath it.\n", "Beneath it.\n2. Fourth.\n"),
+        )
+        self.same(
+            text, ["Changed.", "Second.", "Third.", "Beneath it."], text.replace("A line that\n  goes on.", "Changed.")
+        )
+        self.same(
+            text,
+            ["Second."],
+            text.replace("* A line that\n  goes on.\n", "").replace("1. Third.\n   + Beneath it.\n", ""),
+        )
 
     def test_where_it_ends_and_begins(self):
         self.assertEqual(self.items("```\n## How I study\n- a\n```\n## How I study\n- b\nOther\n===\n- c\n"), ["b"])
@@ -98,7 +123,10 @@ class Page(Forms):
         self.file.unlink()
         data = self.shown()[0]
         self.assertEqual((data["lines"], data["list"], data["agent"]), ([], True, False))
-        self.assertEqual(self.post("/settings/study", {"version": data["version"], "lines": ["By  hand.\n", " "]}), (200, {"go": "/settings"}))
+        self.assertEqual(
+            self.post("/settings/study", {"version": data["version"], "lines": ["By  hand.\n", " "]}),
+            (200, {"go": "/settings"}),
+        )
         self.assertEqual(self.file.read_bytes(), b"## How I study\n\n- By hand.\n")
 
     def test_a_long_list_stays(self):
@@ -117,7 +145,9 @@ class Page(Forms):
         self.assertIn("Reload the page", said["error"])
         self.file.write_bytes(("New above.\n\n" + BEFORE + SECTION).encode())  # the rest of the file may change
         self.assertEqual(self.post("/settings/study", {"version": version, "lines": LINES[:1]})[0], 200)
-        self.assertEqual(self.text("AGENTS.md"), "New above.\n\n" + BEFORE + SECTION.replace("- Use a diagram where it helps.\n", ""))
+        self.assertEqual(
+            self.text("AGENTS.md"), "New above.\n\n" + BEFORE + SECTION.replace("- Use a diagram where it helps.\n", "")
+        )
 
     def test_what_cannot_be_read_is_left_alone(self):
         raw = "## How I study\n- a\n".encode("utf-16")
@@ -140,8 +170,12 @@ class Making(Forms):
             if isinstance(found, Exception):
                 raise found
             return found(turn) if callable(found) else found
+
         with mock.patch.object(agents, "reply", reply):
-            status, said = self.post("/_library/read/study", {"key": "a" * 32, "text": "Formula first", "photos": [], "agent": "claude", "lines": LINES} | sent)
+            status, said = self.post(
+                "/_library/read/study",
+                {"key": "a" * 32, "text": "Formula first", "photos": [], "agent": "claude", "lines": LINES} | sent,
+            )
         return status, said, asked
 
     def test_what_the_agent_gets_and_gives(self):
@@ -160,14 +194,21 @@ class Making(Forms):
         nine = {"lines": [f"Line {n}." for n in range(9)]}
         self.assertEqual(self.make(nine, nine, nine)[1], {"none": True})
         self.assertEqual(self.make(nine, lines=[*nine["lines"], "Another."])[1], nine)  # there were more
-        self.assertEqual(self.make({"lines": ["Press <kbd>x</kbd>."]}, lines=["Press <kbd>x</kbd>."])[1], {"lines": ["Press <kbd>x</kbd>."]})
+        self.assertEqual(
+            self.make({"lines": ["Press <kbd>x</kbd>."]}, lines=["Press <kbd>x</kbd>."])[1],
+            {"lines": ["Press <kbd>x</kbd>."]},
+        )
 
     def test_failing_and_stopping(self):
-        self.assertIn("stopped before it had made your list", self.make(agents.Failed("Claude Code ended unexpectedly."))[1]["error"])
+        self.assertIn(
+            "stopped before it had made your list",
+            self.make(agents.Failed("Claude Code ended unexpectedly."))[1]["error"],
+        )
 
         def stopped(turn):
             self.post("/_library/read/study", {"stop": "a" * 32})
             self.assertTrue(turn.stopped)
+
         self.assertEqual(self.make(stopped)[1], {"none": True})
 
     def test_what_is_not_understood(self):

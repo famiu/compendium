@@ -1,4 +1,5 @@
 """Tests of finding programs installed after this process started. The programs and the user's folders are stand-ins."""
+
 import os
 import shutil
 import sys
@@ -16,6 +17,7 @@ WINDOWS = sys.platform == "win32"
 
 class Installed(unittest.TestCase):
     """Programs in a folder that is not on PATH, which a terminal opened now has on its own."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -106,11 +108,17 @@ class Shell(Installed):
         for shell in self.shells:
             with self.subTest(shell):
                 os.environ["PATH"], programs.due = "/usr/bin:/bin", 0.0
-                self.startup(shell, "echo Welcome\n" + (f"set -gx PATH '{self.bin}' $PATH\n" if shell == "fish" else f'export PATH="{self.bin}:$PATH"\n'))
+                self.startup(
+                    shell,
+                    "echo Welcome\n"
+                    + (
+                        f"set -gx PATH '{self.bin}' $PATH\n" if shell == "fish" else f'export PATH="{self.bin}:$PATH"\n'
+                    ),
+                )
                 self.assertEqual(programs.find("compendium-stand-in"), str(program))
 
     def test_a_program_the_startup_file_leaves_running_is_not_waited_for(self):
-        self.startup("bash", f"sleep 4 &\nexport PATH=\"{self.bin}\"\nPATH=$PATH:/usr/bin:/bin\n")
+        self.startup("bash", f'sleep 4 &\nexport PATH="{self.bin}"\nPATH=$PATH:/usr/bin:/bin\n')
         began = time.monotonic()
         self.assertIn(str(self.bin), programs.shell_path())
         self.assertLess(time.monotonic() - began, 3)
@@ -133,6 +141,7 @@ class Registry(Installed):
 
     def test_a_folder_an_installer_added_to_the_users_variables(self):
         import winreg
+
         program = self.install("compendium-stand-in")
         os.environ["COMPENDIUM_HOME"] = str(self.home)  # as a login sets it, while the other is only in the registry
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.KEY) as key:

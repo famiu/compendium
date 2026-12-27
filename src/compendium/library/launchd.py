@@ -1,6 +1,7 @@
 """The Library's launch agents on macOS, one for each compendium folder: launchd starts the server when the user logs in and
 again if it fails, and it runs until they log out.
 """
+
 import os
 import plistlib
 import subprocess
@@ -46,16 +47,18 @@ def unavailable() -> str | None:
 
 
 def content(exe: Path, data: Path, port: int) -> bytes:
-    return plistlib.dumps({
-        "Label": label(port),
-        "ProgramArguments": [str(exe), "serve", "--port", str(port), "--data", str(data)],
-        "EnvironmentVariables": {"PATH": programs(exe)},
-        "RunAtLoad": True,
-        "KeepAlive": {"SuccessfulExit": False},
-        "ProcessType": "Interactive",  # it answers someone who waits: launchd slows the other kinds down
-        "StandardOutPath": str(log_file(port)),
-        "StandardErrorPath": str(log_file(port)),
-    })
+    return plistlib.dumps(
+        {
+            "Label": label(port),
+            "ProgramArguments": [str(exe), "serve", "--port", str(port), "--data", str(data)],
+            "EnvironmentVariables": {"PATH": programs(exe)},
+            "RunAtLoad": True,
+            "KeepAlive": {"SuccessfulExit": False},
+            "ProcessType": "Interactive",  # it answers someone who waits: launchd slows the other kinds down
+            "StandardOutPath": str(log_file(port)),
+            "StandardErrorPath": str(log_file(port)),
+        }
+    )
 
 
 def installed() -> dict[int, Path]:
@@ -85,6 +88,7 @@ def stop(port: int) -> None:
 
 def apply(exe: Path, data: Path, port: int) -> None:
     from compendium.library.service import Failed
+
     stop(port)
     folder().mkdir(parents=True, exist_ok=True)
     plist(port).write_bytes(content(exe, data, port))

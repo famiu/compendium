@@ -1,5 +1,6 @@
 """How far a job of the agent is (ask.JOBS), as the pages show it: its card in the Inbox, and the box of a course's
 notes (pages/run.js)."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -31,7 +32,10 @@ def progress(lib, chat) -> str:
     said, zone = remarks(chat.events), resolve.now_in(lib.data).tzinfo
     if not said:
         return f'<p class="doing">{START.get(chat.job, "Starting")}</p>'
-    rows = "".join(f"<li><time>{dates.time(dt.datetime.fromtimestamp(at, zone).time())}</time><span>{esc(text.rstrip('.:'))}</span></li>" for at, text in said)
+    rows = "".join(
+        f"<li><time>{dates.time(dt.datetime.fromtimestamp(at, zone).time())}</time><span>{esc(text.rstrip('.:'))}</span></li>"
+        for at, text in said
+    )
     return f'<details class="more doing"><summary><span>{esc(said[-1][1].rstrip(".:"))}</span></summary><ol>{rows}</ol></details>'
 
 
@@ -39,8 +43,10 @@ def head(lib, chat, title: str, count: str = "") -> str:
     """The top of a job's card: its name, how much there is of it, how far it is, and what ends it."""
     end = f'data-stop="{chat.path.stem}">{"Cancel" if chat.queued else "Stop"}'
     count = f'<span class="count">{count}</span>' if count else ""
-    return (f'<div class="card-head"><div><h2>{esc(title)}{count}</h2>{progress(lib, chat)}</div>'
-            f'<button type="button" class="btn btn-small needs-js" {end}</button></div>')
+    return (
+        f'<div class="card-head"><div><h2>{esc(title)}{count}</h2>{progress(lib, chat)}</div>'
+        f'<button type="button" class="btn btn-small needs-js" {end}</button></div>'
+    )
 
 
 def card(lib, chat, count: str = "", body: str = "") -> str:

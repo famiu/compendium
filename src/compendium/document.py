@@ -23,6 +23,7 @@ built. A `plot` label with gid="overlap-ok" is exempt.
 (diagramNN_<kind>.png), for comparing against the scans, and lists the
 svg blocks and the labels marked overlap-ok. It needs the Cairo library.
 """
+
 # Everything is rendered here, so the page is static HTML that reads without scripts and makes
 # no network requests: Markdown, maths as MathML (maths.py), code coloured by Shiki
 # (engine.py), diagrams as SVG (diagrams.py), with the fonts subset to the characters the page
@@ -57,19 +58,33 @@ from compendium.questions import PRIORITY, fence_name
 TEMPLATE = ASSETS / "document-template.html"
 SHARED = ASSETS / "shared"  # styles and script that pages have in common
 
-ADDED_TITLE = re.compile(r"(Copied from|Adapted from|Checked by the agent against) \S.*"
-                         r"|Worked by the agent( from \S.*)?")
+ADDED_TITLE = re.compile(
+    r"(Copied from|Adapted from|Checked by the agent against) \S.*"
+    r"|Worked by the agent( from \S.*)?"
+)
 ACTIVITY_FRAME = ASSETS / "activity-frame.html"
 # A document's role is what it is: "transcript", of class notes, the one with review marks;
 # "material", the text of a course material; or "practice", material written to study with,
 # the one that takes problems, activities, checks and references.
-PRACTICE_BLOCKS = {"exam": "an exam", "problem": "a problem", "set": "a set of problems", "activity": "an activity", "numeric": "a numeric check", "references": "a references block", "ask": "an <ask>"}
+PRACTICE_BLOCKS = {
+    "exam": "an exam",
+    "problem": "a problem",
+    "set": "a set of problems",
+    "activity": "an activity",
+    "numeric": "a numeric check",
+    "references": "a references block",
+    "ask": "an <ask>",
+}
 MAX_SHORTCUTS = 3
 # After a link that stands alone: it goes to a page of the site or of the document, or leaves for another.
-GO_ICON, LEAVE_ICON = (f'<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>'
-                       for d in ("M2.5 8h11M9 3.5 13.5 8 9 12.5", "M4 12 12 4M5.5 4H12v6.5"))
-ASK_ICON = ('<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" '
-            'stroke-linejoin="round"><path d="M4.5 2.75h7A2.25 2.25 0 0 1 13.75 5v4a2.25 2.25 0 0 1-2.25 2.25H8L5 13.75v-2.5h-.5A2.25 2.25 0 0 1 2.25 9V5A2.25 2.25 0 0 1 4.5 2.75z"/></svg>')
+GO_ICON, LEAVE_ICON = (
+    f'<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>'
+    for d in ("M2.5 8h11M9 3.5 13.5 8 9 12.5", "M4 12 12 4M5.5 4H12v6.5")
+)
+ASK_ICON = (
+    '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" '
+    'stroke-linejoin="round"><path d="M4.5 2.75h7A2.25 2.25 0 0 1 13.75 5v4a2.25 2.25 0 0 1-2.25 2.25H8L5 13.75v-2.5h-.5A2.25 2.25 0 0 1 2.25 9V5A2.25 2.25 0 0 1 4.5 2.75z"/></svg>'
+)
 MARK_KINDS = {"?": "Unsure", "illegible": "Illegible", "fixed": "Fixed", "completed": "Completed"}
 MARK_CSS = {"?": "unsure", "illegible": "illegible", "fixed": "fixed", "completed": "completed"}
 SYMBOLS = {"★": "star", "⚠": "warn", "✓": "ok"}
@@ -81,9 +96,11 @@ MARK_START = re.compile(r"\[(\?|illegible|fixed|completed)(?=[\s\]:])")
 MARK_FULL = re.compile(r"(\?|illegible|fixed|completed) p(\d+)(?:: (\S.*))?", re.DOTALL)
 REQUEST_START = re.compile(r"\[@(?:add(?=\])|(?:add|note): (?=[^\s\]]))")  # a request in the user's notes (lecture.md)
 # Opens a figure, or a table too wide for its column, in a larger view (content.js).
-LARGER = ('<button type="button" class="icon-btn larger" aria-label="Larger view" title="Larger view">'
-          '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" '
-          'stroke-linejoin="round"><path d="M6 2.5H2.5V6M10 2.5h3.5V6M6 13.5H2.5V10M10 13.5h3.5V10"/></svg></button>')
+LARGER = (
+    '<button type="button" class="icon-btn larger" aria-label="Larger view" title="Larger view">'
+    '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" '
+    'stroke-linejoin="round"><path d="M6 2.5H2.5V6M10 2.5h3.5V6M6 13.5H2.5V10M10 13.5h3.5V10"/></svg></button>'
+)
 CODE_MARK = re.compile(r"\[(\?|illegible|fixed|completed) p(\d+)(?::((?:[^\]\[]|\[[^\]]*\])*))?\]")
 SECTION_NUM = re.compile(r"(\d+|[A-Z])\.[ \t]+")
 SHAPES = {"rect", "circle", "ellipse", "polygon", "polyline", "path"}
@@ -118,14 +135,16 @@ def decoded(raw: bytes) -> str:
 
 # ---------------------------------------------------------------- front matter
 
+
 def front_matter(md: str, require: list[str]) -> tuple[dict, str, list[str]]:
     """The front matter, the document with it blanked out (keeping line
     numbers), and problems with it."""
     import yaml
+
     m = FRONT.match(md)
     if not m:
         return {}, md, ["1: file must start with YAML front matter between '---' lines"]
-    body = re.sub(r"[^\n]", " ", m.group(0)) + md[m.end():]
+    body = re.sub(r"[^\n]", " ", m.group(0)) + md[m.end() :]
     try:
         meta = yaml.load(m.group(1), Loader=yaml.BaseLoader)  # every value as it is written
     except yaml.YAMLError as e:
@@ -141,8 +160,10 @@ def front_matter(md: str, require: list[str]) -> tuple[dict, str, list[str]]:
             problems.append("1: front matter values must be text or lists of text")
             return str(v)
         return v
+
     if isinstance(meta.get("shortcuts"), list) and any(
-            not isinstance(s, str) or not s.strip() or not plain_text(s) for s in meta["shortcuts"]):
+        not isinstance(s, str) or not s.strip() or not plain_text(s) for s in meta["shortcuts"]
+    ):
         problems.append("1: each shortcut must be a heading in plain text")
     meta = {str(k): plain(v) for k, v in meta.items() if v != ""}
     if isinstance(meta.get("title"), list):
@@ -179,13 +200,21 @@ def find_shortcuts(meta: dict, headings: list[dict]) -> tuple[list[dict], list[s
         if len(found) == 1 and found[0] not in out:
             out.append(found[0])
         else:
-            problems.append(f"1: shortcut {title!r} " + ("is given twice" if len(found) == 1 else
-                            "is the title of several headings; a shortcut names one" if found else
-                            "is not the title of a heading; write one exactly, without its number"))
+            problems.append(
+                f"1: shortcut {title!r} "
+                + (
+                    "is given twice"
+                    if len(found) == 1
+                    else "is the title of several headings; a shortcut names one"
+                    if found
+                    else "is not the title of a heading; write one exactly, without its number"
+                )
+            )
     return out, problems
 
 
 # ---------------------------------------------------------------- Markdown
+
 
 def closing_bracket(src: str, start: int) -> int | None:
     """Index of the ']' that closes the '[' at start, skipping $...$ maths."""
@@ -201,7 +230,7 @@ def closing_bracket(src: str, start: int) -> int | None:
                 return None
             i = j + 1
             continue
-        if c == "\n" and src[i + 1:i + 2] == "\n":
+        if c == "\n" and src[i + 1 : i + 2] == "\n":
             return None
         if c == "[":
             depth += 1
@@ -238,8 +267,14 @@ def make_md(marks: bool, fragment: bool = False, answer: bool = False):
 
     # A fragment is plain text: a tag in it is shown as written, and a line break is kept.
     md = MarkdownIt("commonmark", {"html": not fragment, "breaks": fragment}).enable("table")
-    md.use(dollarmath_plugin, allow_labels=False, allow_space=False, allow_digits=True,
-           allow_blank_lines=False, double_inline=True)
+    md.use(
+        dollarmath_plugin,
+        allow_labels=False,
+        allow_space=False,
+        allow_digits=True,
+        allow_blank_lines=False,
+        double_inline=True,
+    )
     blocks.add(md, (*CALLOUTS, "figure") if fragment else tuple(blocks.TAGS))
     if answer:
         md.core.ruler.push("show_tags", show_tags)
@@ -247,6 +282,7 @@ def make_md(marks: bool, fragment: bool = False, answer: bool = False):
         allowed = md.validateLink
         md.validateLink = lambda url: allowed(url) or url.lower().startswith("file:")  # ask.links opens its folder
     if marks:
+
         def rmark(state, silent):
             src, pos = state.src, state.pos
             if src[pos] != "[" or not MARK_START.match(src, pos):
@@ -254,15 +290,20 @@ def make_md(marks: bool, fragment: bool = False, answer: bool = False):
             end = closing_bracket(src, pos)
             if end is None:
                 return False
-            m = MARK_FULL.fullmatch(src[pos + 1:end])
+            m = MARK_FULL.fullmatch(src[pos + 1 : end])
             if not m:
                 return False
             if not silent:
                 tok = state.push("rmark", "", 0)
-                tok.meta = {"kind": m.group(1), "page": int(m.group(2)), "note": (m.group(3) or "").strip(),
-                            "src": src[pos:end + 1]}
+                tok.meta = {
+                    "kind": m.group(1),
+                    "page": int(m.group(2)),
+                    "note": (m.group(3) or "").strip(),
+                    "src": src[pos : end + 1],
+                }
             state.pos = end + 1
             return True
+
         md.inline.ruler.before("link", "rmark", rmark)
     return md
 
@@ -273,8 +314,11 @@ def name_passages(tokens: list, text: str) -> None:
     lines = text.split("\n")
     seen = {}
     for i, token in enumerate(tokens):
-        if not token.map or token.hidden or token.type not in (
-                "paragraph_open", "tr_open", "math_block", "code_block", "list_item_open", "fence"):
+        if (
+            not token.map
+            or token.hidden
+            or token.type not in ("paragraph_open", "tr_open", "math_block", "code_block", "list_item_open", "fence")
+        ):
             continue
         start, end = token.map
         digest = hashlib.sha256("\n".join(lines[start:end]).encode()).hexdigest()[:16]
@@ -303,14 +347,15 @@ def takes_caption(tok) -> bool:
 
 def fence_title(tok) -> str:
     """The title written after a fence's name, as in ```schemdraw Series circuit."""
-    return tok.info.strip()[len((tok.info.split() or [""])[0]):].strip()
+    return tok.info.strip()[len((tok.info.split() or [""])[0]) :].strip()
 
 
 def diagram_blocks(text: str) -> list[tuple[str, str, int]]:
     """The diagram blocks of a document's source, in order: each one's kind, code and line."""
     md_text = front_matter(text, [])[1]
-    return [(lang, t.content, t.map[0] + 1) for t in make_md(False).parse(md_text)
-            if (lang := fence_name(t)) in DIAGRAMS]
+    return [
+        (lang, t.content, t.map[0] + 1) for t in make_md(False).parse(md_text) if (lang := fence_name(t)) in DIAGRAMS
+    ]
 
 
 # ---------------------------------------------------------------- lint
@@ -322,6 +367,7 @@ def script_problems(body: str) -> list[tuple[int, str]]:
     """The scripts of an activity that do not compile, each with its line in the activity,
     counted from 0. The scripts are compiled and never run."""
     from py_mini_racer import JSEvalException
+
     out = []
     for m in SCRIPT.finditer(body):
         kind = re.search(r"""\btype\s*=\s*["']?([^"'\s>]*)""", m[1], re.IGNORECASE)
@@ -343,7 +389,7 @@ def script_problems(body: str) -> list[tuple[int, str]]:
 
 def solution_follows(tokens: list, i: int) -> bool:
     """Whether the token after the one at i opens a solution that is not empty."""
-    after = [t.type for t in tokens[i + 1:i + 3]]
+    after = [t.type for t in tokens[i + 1 : i + 3]]
     return after[:1] == ["container_solution_open"] and after[1:] != ["container_solution_close"]
 
 
@@ -382,6 +428,7 @@ def svg_problems(code: str) -> list[str]:
             problems.append(f"<{tag}> has no fill; set fill explicitly ('none' for an outline)")
         for child in el:
             walk(child, fill)
+
     walk(root, None)
     return problems
 
@@ -391,8 +438,11 @@ def not_a_tag(text: str) -> str:
     m = blocks.TAG.match(text.lstrip())
     if m and (meant := blocks.similar(m[2])):
         return f"unknown tag <{m[2]}>; did you mean <{meant}>?"
-    return ((f"<{m[2]}> is not a tag of a document" if m else "HTML cannot stand on its own in a document")
-            + ": a drawing is an ```svg block, HTML to read is a code block, and the tags are " + ", ".join(blocks.TAGS))
+    return (
+        (f"<{m[2]}> is not a tag of a document" if m else "HTML cannot stand on its own in a document")
+        + ": a drawing is an ```svg block, HTML to read is a code block, and the tags are "
+        + ", ".join(blocks.TAGS)
+    )
 
 
 def code_lines(tokens: list) -> set[int]:
@@ -417,7 +467,10 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
         if fence_name(t) in ("plot", "schemdraw"):
             for c in [*COLOUR_KW.finditer(t.content), *HEX.finditer(t.content)]:
                 if c.group(1).replace(" ", "").lower() not in ALLOWED:
-                    at_line(t.map[0] + 2 + t.content.count("\n", 0, c.start()), f"colour {c.group(1)!r} is not black, white or a palette colour")
+                    at_line(
+                        t.map[0] + 2 + t.content.count("\n", 0, c.start()),
+                        f"colour {c.group(1)!r} is not black, white or a palette colour",
+                    )
 
     def blank(m: re.Match) -> str:
         return re.sub(r"[^\n]", " ", m[0])
@@ -434,19 +487,28 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
     if marks:
         for m in MARK_START.finditer(md_text):
             end = closing_bracket(md_text, m.start())
-            full = MARK_FULL.fullmatch(md_text[m.start() + 1:end]) if end is not None else None
+            full = MARK_FULL.fullmatch(md_text[m.start() + 1 : end]) if end is not None else None
             if not full:
-                shown = md_text[m.start():end + 1] if end is not None else md_text[m.start():m.start() + 20]
-                at(m.start(), f"review mark {shown!r} must be [? p3], [illegible p3] or [? p3: note], with the scan page")
+                shown = md_text[m.start() : end + 1] if end is not None else md_text[m.start() : m.start() + 20]
+                at(
+                    m.start(),
+                    f"review mark {shown!r} must be [? p3], [illegible p3] or [? p3: note], with the scan page",
+                )
             elif full.group(1) in ("fixed", "completed") and not full.group(3):
-                at(m.start(), f"a [{full.group(1)}] mark says what the scan has, as in "
-                   f"[{full.group(1)} p{full.group(2)}: the scan writes ...]")
+                at(
+                    m.start(),
+                    f"a [{full.group(1)}] mark says what the scan has, as in "
+                    f"[{full.group(1)} p{full.group(2)}: the scan writes ...]",
+                )
         in_marks = [range(m.start(), m.end()) for m in CODE_MARK.finditer(md_text)]  # one may quote a request
         for m in REQUEST_START.finditer(md_text):
             end = closing_bracket(md_text, m.start())
             if end is not None and not any(m.start() in r for r in in_marks):
-                at(m.start(), f"request {md_text[m.start():end + 1]!r} left in the transcript; carry it out, or replace it "
-                   "with [? p3: request not filled: <the request>; <why>]")
+                at(
+                    m.start(),
+                    f"request {md_text[m.start() : end + 1]!r} left in the transcript; carry it out, or replace it "
+                    "with [? p3: request not filled: <the request>; <why>]",
+                )
         for m in MATH.finditer(prose):
             for k in MARK_START.finditer(m.group(0)):
                 at(m.start() + k.start(), "review mark inside maths; put it on its own line after the block")
@@ -467,15 +529,21 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
             holders.append(t)
             if block == "reveal" and not title:
                 at_line(line, "a <reveal> has a title, which says what it holds")
-            if block == "ask" and ([k.type for k in tokens[i + 1:i + 5]] != ["paragraph_open", "inline", "paragraph_close", "container_ask_close"]
-                                   or any(k.type in ("link_open", "image") for k in tokens[i + 2].children or [])):
+            if block == "ask" and (
+                [k.type for k in tokens[i + 1 : i + 5]]
+                != ["paragraph_open", "inline", "paragraph_close", "container_ask_close"]
+                or any(k.type in ("link_open", "image") for k in tokens[i + 2].children or [])
+            ):
                 at_line(line, "an <ask> holds one request, in one paragraph without links or images")
             if block == "choices" and t.meta["attrs"].get("shuffle", "false") not in ("true", "false"):
                 at_line(line, 'shuffle is "false" to keep the choices in the order written, or left out')
             if block == "added" and not ADDED_TITLE.fullmatch(title):
-                at_line(line, "an 'added' callout's title says how its content was made and from what: "
-                        "'Copied from <source>', 'Adapted from <source>', 'Worked by the agent', "
-                        "'Worked by the agent from <sources>' or 'Checked by the agent against <source>'")
+                at_line(
+                    line,
+                    "an 'added' callout's title says how its content was made and from what: "
+                    "'Copied from <source>', 'Adapted from <source>', 'Worked by the agent', "
+                    "'Worked by the agent from <sources>' or 'Checked by the agent against <source>'",
+                )
         elif block:
             holders.pop()
         if t.type == "container_figure_open":
@@ -484,8 +552,13 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
             if group["diagrams"] < 2:
                 at_line(group["line"], "a figure group holds two or more diagrams")
             group = None
-        elif group and t.level == group["level"] and t.nesting >= 0 and not is_diagram(t) and not (
-                t.type == "paragraph_open" and tokens[i + 1].content.startswith("Caption:")):
+        elif (
+            group
+            and t.level == group["level"]
+            and t.nesting >= 0
+            and not is_diagram(t)
+            and not (t.type == "paragraph_open" and tokens[i + 1].content.startswith("Caption:"))
+        ):
             at_line(line, "a figure group holds only diagrams, each with its caption")
             group = dict(group, level=-1, diagrams=2)  # said once
         if group and is_diagram(t):
@@ -499,12 +572,18 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
             elif k.type == "html_inline" and (m := blocks.TAG.match(k.content)) and m[2] in blocks.TAGS:
                 at_line(line, f"<{m[1]}{m[2]}> stands at the start of a line, and not within a paragraph")
             if k.type in ("html_block", "html_inline") and (active := active_markup(k.content)):
-                at_line(line, f"{active} cannot go in the document itself"
-                        + ("; an interactive figure is an 'activity' block" if role == "practice" else ""))
+                at_line(
+                    line,
+                    f"{active} cannot go in the document itself"
+                    + ("; an interactive figure is an 'activity' block" if role == "practice" else ""),
+                )
         name = fence_name(t) or (block if t.nesting == 1 else "")
         if name in PRACTICE_BLOCKS and role != "practice":
-            at_line(line, f"{PRACTICE_BLOCKS[name]} goes in practice material, not in a "
-                    + ("transcript" if role == "transcript" else "material's text version"))
+            at_line(
+                line,
+                f"{PRACTICE_BLOCKS[name]} goes in practice material, not in a "
+                + ("transcript" if role == "transcript" else "material's text version"),
+            )
             continue
         if name == "svg":
             for p in svg_problems(t.content):
@@ -513,7 +592,7 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
             if not seen_h2:
                 at_line(line, f"{PRACTICE_BLOCKS[block]} belongs to a ## section")
             attrs = t.meta["attrs"]
-            for key in (("title",) if block == "exam" else ("source", "type")):
+            for key in ("title",) if block == "exam" else ("source", "type"):
                 for mm in MATH.finditer(attrs.get(key, "")):
                     try:
                         render_tex(mm.group(0).strip("$").strip(), False)
@@ -529,7 +608,10 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
             if fence_title(t):
                 at_line(line, "a references block has no title")
             if i < 3 or not heads_part(tokens, i - 3):
-                at_line(line, "a references block goes straight after the heading of the section, or the opening line of the problem, it is about")
+                at_line(
+                    line,
+                    "a references block goes straight after the heading of the section, or the opening line of the problem, it is about",
+                )
             problems += [f"{line + 1 + n}: {p}" for n, p in citations.read_references(t.content, sources or [])[1]]
         if is_activity(t):
             if not fence_title(t) or not t.content.strip():
@@ -539,21 +621,33 @@ def lint(md_text: str, role: str, sources: list[str]) -> list[str]:
             seen_h2 = seen_h2 or (t.tag == "h2" and t.level == 0)
             holder = next((h for h in holders if blocks.name(h) in ("exam", "set", "problem", *CALLOUTS)), None)
             if holder and not heads_problem(tokens, i):
-                at_line(line, f"no headings inside the <{blocks.name(holder)}> opened on line {holder.map[0] + 1}; "
-                        + ("each question in it is a <part>" if blocks.name(holder) == "problem" else "use a bold label"))
+                at_line(
+                    line,
+                    f"no headings inside the <{blocks.name(holder)}> opened on line {holder.map[0] + 1}; "
+                    + ("each question in it is a <part>" if blocks.name(holder) == "problem" else "use a bold label"),
+                )
         if t.type == "paragraph_open":
             inline = tokens[i + 1]
             after = i > 0 and takes_caption(tokens[i - 1])
             if inline.content.startswith("Caption:") and not after:
-                at_line(line, "a 'Caption:' paragraph goes straight after the diagram, activity or figure group it describes")
+                at_line(
+                    line,
+                    "a 'Caption:' paragraph goes straight after the diagram, activity or figure group it describes",
+                )
             kids = [k for k in inline.children or [] if not (k.type == "text" and not k.content.strip())]
-            if after and kids and kids[0].type == "em_open" and kids[-1].type == "em_close" \
-                    and not any(k.type == "em_open" for k in kids[1:]):
+            if (
+                after
+                and kids
+                and kids[0].type == "em_open"
+                and kids[-1].type == "em_close"
+                and not any(k.type == "em_open" for k in kids[1:])
+            ):
                 at_line(line, "write a diagram's caption as a paragraph starting 'Caption:'")
     return by_line(problems)
 
 
 # ---------------------------------------------------------------- render
+
 
 def slug(text: str) -> str:
     text = re.sub(r"\\[a-zA-Z]+", " ", text)
@@ -564,7 +658,7 @@ def attr_text(value: str) -> str:
     """An attribute value as HTML: plain text with its $...$ maths rendered."""
     out, pos = [], 0
     for m in MATH.finditer(value):
-        out += [esc(value[pos:m.start()]), wrap_points(render_tex(m.group(0).strip("$").strip(), False))]
+        out += [esc(value[pos : m.start()]), wrap_points(render_tex(m.group(0).strip("$").strip(), False))]
         pos = m.end()
     return "".join(out) + esc(value[pos:])
 
@@ -587,7 +681,11 @@ def pmeta(attrs: dict) -> str:
         bits.append(f'<span class="pm-{p}"><i class="pg" data-p="{p}"></i>{PRIORITY[p]}</span>')
     if "type" in attrs:
         m = TYPE_ID.match(attrs["type"])
-        bits.append('<span class="pm-type">' + (f"<b>{esc(m[1])}</b>{attr_text(m[2])}" if m else attr_text(attrs["type"])) + "</span>")
+        bits.append(
+            '<span class="pm-type">'
+            + (f"<b>{esc(m[1])}</b>{attr_text(m[2])}" if m else attr_text(attrs["type"]))
+            + "</span>"
+        )
     if "source" in attrs:
         bits.append(f'<span class="pm-src">{attr_text(attrs["source"])}</span>')
     if attrs.get("untaught"):
@@ -610,6 +708,7 @@ def name_headings(tokens: list) -> list[dict]:
     on the page. A problem's heading also has the problem's number ("problem", 0 for any
     other) and attributes ("attrs"); without a title, it is "Problem N". The number leaves the tokens."""
     from markdown_it.token import Token
+
     used_ids, out, problems = set(), [], 0
 
     def unique(i: str) -> str:
@@ -631,12 +730,24 @@ def name_headings(tokens: list) -> list[dict]:
             else:
                 inline.content = f"Problem {problem}"
                 inline.children = [Token("text", "", 0, content=inline.content)]
-        elif level in (2, 3) and inline.children and inline.children[0].type == "text" and (m := SECTION_NUM.match(inline.children[0].content)):
+        elif (
+            level in (2, 3)
+            and inline.children
+            and inline.children[0].type == "text"
+            and (m := SECTION_NUM.match(inline.children[0].content))
+        ):
             num = m[1]
             inline.children[0].content = SECTION_NUM.sub("", inline.children[0].content, count=1)
             inline.content = SECTION_NUM.sub("", inline.content, count=1)
-        t.meta = {"num": num, "problem": problem, "attrs": attrs, "level": level, "id": unique(f"p{problem}" if problem else slug(inline.content)),
-                  "text": inline.content.strip(), "line": t.map[0] + 1}
+        t.meta = {
+            "num": num,
+            "problem": problem,
+            "attrs": attrs,
+            "level": level,
+            "id": unique(f"p{problem}" if problem else slug(inline.content)),
+            "text": inline.content.strip(),
+            "line": t.map[0] + 1,
+        }
         out.append(t.meta)
     return out
 
@@ -668,14 +779,17 @@ def section_references(tokens: list, sources: list[str]) -> list[dict]:
         if fence_name(t) != "references" or i < 3 or not heads_part(tokens, i - 3):
             continue
         head = tokens[i - 3].meta
-        t.meta["references"] = [r | {"anchor": head["id"], "section": head["text"], "line": t.map[0] + 2 + r["line"]}
-                  for r in citations.read_references(t.content, sources)[0]]
+        t.meta["references"] = [
+            r | {"anchor": head["id"], "section": head["text"], "line": t.map[0] + 2 + r["line"]}
+            for r in citations.read_references(t.content, sources)[0]
+        ]
         out += t.meta["references"]
     return out
 
 
 def new_token(content: str, kind: str = "html_block"):
     from markdown_it.token import Token
+
     token = Token(kind, "", 0)
     token.content = content
     return token
@@ -688,18 +802,26 @@ def arrange_blocks(tokens: list, links_apart: bool) -> None:
     i = 0
     while i < len(tokens):
         t = tokens[i]
-        if takes_caption(t) and i + 3 < len(tokens) and tokens[i + 1].type == "paragraph_open" \
-                and tokens[i + 2].content.startswith("Caption:"):
+        if (
+            takes_caption(t)
+            and i + 3 < len(tokens)
+            and tokens[i + 1].type == "paragraph_open"
+            and tokens[i + 2].content.startswith("Caption:")
+        ):
             cap = tokens[i + 2]
             if cap.children and cap.children[0].type == "text":
-                cap.children[0].content = cap.children[0].content[len("Caption:"):].lstrip()
+                cap.children[0].content = cap.children[0].content[len("Caption:") :].lstrip()
             t.meta = dict(t.meta or {}, caption=cap)
-            del tokens[i + 1:i + 4]
+            del tokens[i + 1 : i + 4]
         i += 1
 
     for i, t in enumerate(tokens):
         if t.type == "paragraph_open":  # a paragraph holding only a review mark
-            kids = [k for k in tokens[i + 1].children or [] if not (k.type in ("text", "softbreak") and not k.content.strip())]
+            kids = [
+                k
+                for k in tokens[i + 1].children or []
+                if not (k.type in ("text", "softbreak") and not k.content.strip())
+            ]
             if len(kids) == 1 and kids[0].type == "rmark":
                 t.attrSet("class", "rm-solo")
                 kids[0].meta["solo"] = True  # the note stands in for a reference to it
@@ -711,7 +833,14 @@ def arrange_blocks(tokens: list, links_apart: bool) -> None:
                         kids[0].meta["block_from"] = tokens[j].map[0]
                         break
             links = [k for k in kids if k.type == "link_open"]
-            if links_apart and not t.hidden and len(links) == 1 and kids[0] is links[0] and kids[-1].type == "link_close" and not any(k.type == "image" for k in kids):
+            if (
+                links_apart
+                and not t.hidden
+                and len(links) == 1
+                and kids[0] is links[0]
+                and kids[-1].type == "link_close"
+                and not any(k.type == "image" for k in kids)
+            ):
                 links[0].attrSet("class", "go-to")
                 icon = LEAVE_ICON if re.match(r"(?:https?:)?//", links[0].attrGet("href")) else GO_ICON
                 all_ = tokens[i + 1].children
@@ -747,7 +876,11 @@ def in_sections(tokens: list, answers: bool) -> list:
                     out.append(new_token('<div class="lead">\n'))
                 open_unit = True
                 out.append(new_token(f'<section class="sub" aria-labelledby="{t.meta["id"]}">\n'))
-        elif t.type in ("container_problem_open", "container_set_open", "container_exam_open") and t.level == 0 and open_unit:
+        elif (
+            t.type in ("container_problem_open", "container_set_open", "container_exam_open")
+            and t.level == 0
+            and open_unit
+        ):
             out.append(new_token("</section>\n"))
             open_unit = False
         if t.level == 0 and t.nesting >= 0 and not open_sec and not in_lead:
@@ -763,8 +896,15 @@ def in_sections(tokens: list, answers: bool) -> list:
     return out
 
 
-def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = False, answer: bool = False,
-                figures=None, sources: list[str] | None = None) -> tuple[str, dict]:
+def render_body(
+    md_text: str,
+    marks: bool,
+    check: Path | None,
+    fragment: bool = False,
+    answer: bool = False,
+    figures=None,
+    sources: list[str] | None = None,
+) -> tuple[str, dict]:
     """The document body as HTML, and what the page around it needs: the
     outline, the problems, the review marks, the number of folded blocks, the
     references, the number of checks and the number of diagrams left to draw.
@@ -791,11 +931,25 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
         while e > t.map[0] + 1 and not src_lines[e - 1].strip():
             e -= 1
         return e
+
     starts = sorted({t.map[0] for t in tokens if t.map and t.nesting >= 0})
     ends = sorted({end(t) for t in tokens if t.map and t.nesting >= 0})
     heads = [t.map[0] for t in tokens if t.type == "heading_open" and t.level == 0 and t.tag in ("h2", "h3")]
-    info = {"outline": [], "marks": [], "problems": [], "reveal": 0, "svgs": [], "overlaps": [], "overlap_ok": [],
-            "pending": 0, "headings": name_headings(tokens), "references": [], "checks": 0, "questions": 0, "exams": 0}
+    info = {
+        "outline": [],
+        "marks": [],
+        "problems": [],
+        "reveal": 0,
+        "svgs": [],
+        "overlaps": [],
+        "overlap_ok": [],
+        "pending": 0,
+        "headings": name_headings(tokens),
+        "references": [],
+        "checks": 0,
+        "questions": 0,
+        "exams": 0,
+    }
     counter = {"diagram": 0}
     if not fragment:
         info["references"] = section_references(tokens, sources or [])
@@ -810,6 +964,7 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
                 yield t.content.strip(), MATH_DISPLAY[t.type]
             if t.children:
                 yield from formulas(t.children)
+
     prerender_tex(formulas(tokens))
     env = {}
     # chip > 0 inside a table, heading, callout or caption: marks stay inline. map: the
@@ -827,10 +982,20 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
         nth = sum(1 for m in info["marks"] if m["at"] == at and " ".join(m["src"].split()) == key)
         lo = max((h for h in heads if h <= block[0]), default=0)
         hi = min((h for h in heads if h > block[0]), default=md_text.count("\n") + 1)
-        info["marks"].append({"id": mid, "kind": kind, "page": page, "note": note,
-                              "src": src, "at": at, "block": block, "nth": nth,
-                              "above": [s for s in reversed(starts) if lo <= s < block[0]],
-                              "below": [e for e in ends if block[1] < e <= hi]})
+        info["marks"].append(
+            {
+                "id": mid,
+                "kind": kind,
+                "page": page,
+                "note": note,
+                "src": src,
+                "at": at,
+                "block": block,
+                "nth": nth,
+                "above": [s for s in reversed(starts) if lo <= s < block[0]],
+                "below": [e for e in ends if block[1] < e <= hi],
+            }
+        )
 
     def math(tok, display):
         try:
@@ -851,21 +1016,30 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
     def code_inline(self, toks, idx, options, env):
         # A short code span stays on one line; a longer one may wrap at its spaces.
         c = toks[idx].content
-        return f'<code{' class="nw"' if len(c) <= 20 else ""}>{esc(c)}</code>'
+        return f"<code{' class="nw"' if len(c) <= 20 else ''}>{esc(c)}</code>"
 
     def rmark(self, toks, idx, options, env):
         meta = toks[idx].meta
         n = len(info["marks"]) + 1
         note = md.renderInline(meta["note"], env) if meta["note"] else ""
         side = bool(note) and state["chip"] == 0
-        add_mark(f"rm-{n}", meta["kind"], meta["page"],
-                 html.unescape(re.sub(r"<annotation\b.*?</annotation>|<[^>]+>", "", note)), meta["src"], meta.get("block_from"))
+        add_mark(
+            f"rm-{n}",
+            meta["kind"],
+            meta["page"],
+            html.unescape(re.sub(r"<annotation\b.*?</annotation>|<[^>]+>", "", note)),
+            meta["src"],
+            meta.get("block_from"),
+        )
         css = MARK_CSS[meta["kind"]]
         ref = f'<sup class="rm-ref" data-kind="{css}">{n}</sup>' if side and not meta.get("solo") else ""
-        return (f'{ref}<span class="rmark{" side" if side else ""}" id="rm-{n}" data-kind="{css}">'
-                f'<span class="rmark-kind"><span class="rmark-num">{n}</span>{MARK_KINDS[meta["kind"]]}</span>'
-                f'<span class="rmark-page">p{meta["page"]}{":" if note else ""}</span>'
-                + (f' <span class="rmark-text">{note}</span>' if note else "") + "</span>")
+        return (
+            f'{ref}<span class="rmark{" side" if side else ""}" id="rm-{n}" data-kind="{css}">'
+            f'<span class="rmark-kind"><span class="rmark-num">{n}</span>{MARK_KINDS[meta["kind"]]}</span>'
+            f'<span class="rmark-page">p{meta["page"]}{":" if note else ""}</span>'
+            + (f' <span class="rmark-text">{note}</span>' if note else "")
+            + "</span>"
+        )
 
     def code_html(code: str, lang: str = "") -> str:
         """Code in colour. A review mark in it stands in as one private-use character meanwhile, so that it stays whole."""
@@ -876,6 +1050,7 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
             add_mark(f"rm-{n}", m[1], int(m[2]), (m[3] or "").strip(), m[0])
             held.append(f'<span class="rm-code" id="rm-{n}" data-kind="{MARK_CSS[m[1]]}">{esc(m[0])}</span>')
             return chr(0xE000 + len(held) - 1)
+
         out = highlight(CODE_MARK.sub(hold, code) if marks else code, lang)
         for n, mark in enumerate(held):
             out = out.replace(chr(0xE000 + n), mark)
@@ -913,8 +1088,10 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
         style = f' style="--min-w: {round(width * 0.4)}px"' if width else ""
         title, cap = figure_title(self, tok, options), caption(self, tok, options)
         panel = " panel" if title or cap else ""  # a titled or captioned diagram sits on a panel
-        return (f'<figure class="diagram{panel}" id="{fid}" data-kind="{kind}"{pending}>{title}'
-                f'<div class="diagram-box scroll-x"{style}>{svg}</div>{cap}{LARGER}</figure>\n')
+        return (
+            f'<figure class="diagram{panel}" id="{fid}" data-kind="{kind}"{pending}>{title}'
+            f'<div class="diagram-box scroll-x"{style}>{svg}</div>{cap}{LARGER}</figure>\n'
+        )
 
     def figure_title(self, tok, options) -> str:
         title = fence_title(tok) if tok.type == "fence" else tok.info
@@ -945,10 +1122,12 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
             failures.append(f"{line}: an activity goes in a document, not here")
             return ""
         title = fence_title(tok)
-        return (f'<figure class="activity panel">{figure_title(self, tok, options)}'
-                f'<iframe class="activity-frame" title="{esc(re.sub(r"[$*_`]", "", title))}" sandbox="allow-scripts" '
-                f'loading="lazy"{lab_height(tok.content)} srcdoc="{esc(activity_page(tok.content, line + 1))}"></iframe>'
-                f'{caption(self, tok, options)}</figure>\n')
+        return (
+            f'<figure class="activity panel">{figure_title(self, tok, options)}'
+            f'<iframe class="activity-frame" title="{esc(re.sub(r"[$*_`]", "", title))}" sandbox="allow-scripts" '
+            f'loading="lazy"{lab_height(tok.content)} srcdoc="{esc(activity_page(tok.content, line + 1))}"></iframe>'
+            f"{caption(self, tok, options)}</figure>\n"
+        )
 
     def check_form(tok) -> str:
         if fragment:
@@ -956,12 +1135,16 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
             return ""
         check_ = numeric.read_check(tok.content)[0]
         if answer:  # what it asks for, as text
-            return check_ and "<ul>" + "".join(f"<li>{esc(label)}</li>" for label, _, _ in check_.fields) + "</ul>\n" or ""
+            return (
+                check_ and "<ul>" + "".join(f"<li>{esc(label)}</li>" for label, _, _ in check_.fields) + "</ul>\n" or ""
+            )
         info["checks"] += 1
         return numeric.check_html(check_, fence_title(tok), info["checks"])
 
     def figure_open(self, toks, idx, options, env):
-        return f'<figure class="figure-group panel">{figure_title(self, toks[idx], options)}<div class="figure-panels">\n'
+        return (
+            f'<figure class="figure-group panel">{figure_title(self, toks[idx], options)}<div class="figure-panels">\n'
+        )
 
     def figure_close(self, toks, idx, options, env):
         return f"</div>{caption(self, toks[idx], options)}{LARGER}</figure>\n"
@@ -1004,7 +1187,10 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
                         prompt = toks[idx + 4]
                         if all(k.type in ("text", "softbreak") for k in prompt.children):
                             info["outline"][-1]["prompt"] = esc(textwrap.shorten(prompt.content, 60, placeholder="…"))
-                    toks[idx + 1].children = [new_token('<span class="p-word">Problem </span>', "html_inline"), new_token(str(meta["problem"]), "text")]
+                    toks[idx + 1].children = [
+                        new_token('<span class="p-word">Problem </span>', "html_inline"),
+                        new_token(str(meta["problem"]), "text"),
+                    ]
         return f'<{tok.tag} id="{meta["id"]}">{num}'
 
     def heading_close(self, toks, idx, options, env):
@@ -1017,32 +1203,42 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
         attrs = tok.meta["attrs"]
         info["exams"] += 1
         if tok.info:
-            title_id = f'exam_{attrs["id"]}'
+            title_id = f"exam_{attrs['id']}"
             title = f'<p class="set-title" id="{esc(title_id)}">{attr_text(tok.info)}</p>\n'
         else:
             title_id = next(h["id"] for h in reversed(info["outline"]) if h["level"] == 2)
             title = ""
-        return (f'<section class="exam" data-id="{esc(attrs["id"])}" data-time="{esc(attrs["time"])}" data-state="wait" aria-labelledby="{esc(title_id)}">\n'
-                + title + '<div class="exam-panel"></div>\n<div class="exam-body">\n')
+        return (
+            f'<section class="exam" data-id="{esc(attrs["id"])}" data-time="{esc(attrs["time"])}" data-state="wait" aria-labelledby="{esc(title_id)}">\n'
+            + title
+            + '<div class="exam-panel"></div>\n<div class="exam-body">\n'
+        )
 
     def problem_open(self, toks, idx, options, env):
         meta = toks[idx + 1].meta
         data = "".join(f' data-{k}="{esc(v)}"' for k, v in meta["attrs"].items())
         plain = "" if toks[idx].info else " is-untitled"
-        return f'<section class="problem{plain}" aria-labelledby="{meta["id"]}" data-number="{meta["problem"]}"{data}>\n'
+        return (
+            f'<section class="problem{plain}" aria-labelledby="{meta["id"]}" data-number="{meta["problem"]}"{data}>\n'
+        )
 
     def part_open(self, toks, idx, options, env):
         letter, attrs = toks[idx].meta.get("letter", ""), toks[idx].meta["attrs"]
         info["questions"] += 1
         marks = f' data-marks="{esc(attrs["marks"])}"' if "marks" in attrs else ""
-        return (f'<section class="part" data-id="{esc(attrs.get("id", ""))}" data-letter="{letter}"{marks} aria-label="Part {letter}"><span class="part-letter">{letter}.</span>'
-                + (f'<span class="part-marks">{marks_text(attrs["marks"])}</span>' if "marks" in attrs else "") + "\n")
+        return (
+            f'<section class="part" data-id="{esc(attrs.get("id", ""))}" data-letter="{letter}"{marks} aria-label="Part {letter}"><span class="part-letter">{letter}.</span>'
+            + (f'<span class="part-marks">{marks_text(attrs["marks"])}</span>' if "marks" in attrs else "")
+            + "\n"
+        )
 
     def set_open(self, toks, idx, options, env):
         tok = toks[idx]
         info["questions"] += 1
-        return (f'<section class="problem-set"><p class="set-range">Problems {tok.meta.get("first")}–{tok.meta.get("last")}</p>\n'
-                + (f'<p class="set-title">{md.renderInline(tok.info, env)}</p>\n' if tok.info else ""))
+        return (
+            f'<section class="problem-set"><p class="set-range">Problems {tok.meta.get("first")}–{tok.meta.get("last")}</p>\n'
+            + (f'<p class="set-title">{md.renderInline(tok.info, env)}</p>\n' if tok.info else "")
+        )
 
     def choices_open(self, toks, idx, options, env):
         info["questions"] += 1
@@ -1051,31 +1247,43 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
         return f'<form class="mcq" data-right="{meta.get("right", 0)}" autocomplete="off"><ol class="mcq-choices" data-columns="{meta.get("columns", 1)}">\n'
 
     def choices_close(self, toks, idx, options, env):
-        return ('</ol><div class="mcq-foot" hidden><button type="submit" class="btn btn-small" disabled>Check</button>'
-                '<span class="mcq-said" role="status"></span></div></form>\n')
+        return (
+            '</ol><div class="mcq-foot" hidden><button type="submit" class="btn btn-small" disabled>Check</button>'
+            '<span class="mcq-said" role="status"></span></div></form>\n'
+        )
 
     def item_open(self, toks, idx, options, env):
         n = toks[idx].meta.get("choice")
         if n is None:
             return self.renderToken(toks, idx, options, env)
-        return (f'<li class="mcq-choice"><label><input type="radio" name="mcq_{state["choices"]}" value="{n}" disabled>'
-                f'<span class="mcq-letter">{chr(65 + n)}.</span><span class="mcq-text">')
+        return (
+            f'<li class="mcq-choice"><label><input type="radio" name="mcq_{state["choices"]}" value="{n}" disabled>'
+            f'<span class="mcq-letter">{chr(65 + n)}.</span><span class="mcq-text">'
+        )
 
     def item_close(self, toks, idx, options, env):
-        start = next(i for i in range(idx - 1, -1, -1) if toks[i].type == "list_item_open" and toks[i].level == toks[idx].level)
+        start = next(
+            i for i in range(idx - 1, -1, -1) if toks[i].type == "list_item_open" and toks[i].level == toks[idx].level
+        )
         if "choice" not in toks[start].meta:
             return self.renderToken(toks, idx, options, env)
         return ("</div>" if toks[idx - 1].type == "container_why_close" else "</span></label>") + "</li>\n"
 
     def list_edge(self, toks, idx, options, env):
         near = toks[idx - 1] if toks[idx].nesting == 1 else toks[idx + 1] if idx + 1 < len(toks) else None
-        return "" if near is not None and blocks.name(near) == "choices" and near.nesting == toks[idx].nesting else self.renderToken(toks, idx, options, env)
+        return (
+            ""
+            if near is not None and blocks.name(near) == "choices" and near.nesting == toks[idx].nesting
+            else self.renderToken(toks, idx, options, env)
+        )
 
     def fold_open(self, toks, idx, options, env):
         kind = blocks.name(toks[idx])
         info["reveal"] += kind != "reveal"
-        return (f'<details class="reveal fold" data-kind="{kind}"><summary>{FOLDS[kind] or md.renderInline(toks[idx].info, env)}'
-                '</summary><div class="details-body">\n')
+        return (
+            f'<details class="reveal fold" data-kind="{kind}"><summary>{FOLDS[kind] or md.renderInline(toks[idx].info, env)}'
+            '</summary><div class="details-body">\n'
+        )
 
     def chip_wrap(open_html, close_html):
         def o(self, toks, idx, options, env):
@@ -1085,6 +1293,7 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
         def c(self, toks, idx, options, env):
             state["chip"] -= 1
             return close_html
+
         return o, c
 
     def callout_open(kind):
@@ -1093,19 +1302,35 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
             t = f'<p class="callout-title">{md.renderInline(tok.info, env)}</p>\n' if tok.info else ""
             state["map"] = outer
             return f'<aside class="callout" data-kind="{kind}">{t}'
+
         return f
 
-    rules = {"text": text, "code_inline": code_inline, "rmark": rmark, "fence": fence, "code_block": code_block,
-             "math_inline": lambda self, t, i, o, e: math(t[i], False),
-             "math_inline_double": lambda self, t, i, o, e: math(t[i], True).replace("<div", "<span", 1)[:-7] + "</span>",
-             "math_block": lambda self, t, i, o, e: math(t[i], True),
-             "heading_open": heading_open, "heading_close": heading_close}
-    rules["table_open"], rules["table_close"] = chip_wrap(f'<div class="table-wrap scroll-x">{LARGER}<table>\n', "</table></div>\n")
+    rules = {
+        "text": text,
+        "code_inline": code_inline,
+        "rmark": rmark,
+        "fence": fence,
+        "code_block": code_block,
+        "math_inline": lambda self, t, i, o, e: math(t[i], False),
+        "math_inline_double": lambda self, t, i, o, e: math(t[i], True).replace("<div", "<span", 1)[:-7] + "</span>",
+        "math_block": lambda self, t, i, o, e: math(t[i], True),
+        "heading_open": heading_open,
+        "heading_close": heading_close,
+    }
+    rules["table_open"], rules["table_close"] = chip_wrap(
+        f'<div class="table-wrap scroll-x">{LARGER}<table>\n', "</table></div>\n"
+    )
     for kind in CALLOUTS:
         rules[f"container_{kind}_open"], rules[f"container_{kind}_close"] = chip_wrap(callout_open(kind), "</aside>\n")
     rules["container_figure_open"], rules["container_figure_close"] = figure_open, figure_close
-    rules["container_exam_open"], rules["container_exam_close"] = exam_open, lambda self, t, i, o, e: "</div>\n</section>\n"
-    rules["container_problem_open"], rules["container_problem_close"] = problem_open, lambda self, t, i, o, e: "</section>\n"
+    rules["container_exam_open"], rules["container_exam_close"] = (
+        exam_open,
+        lambda self, t, i, o, e: "</div>\n</section>\n",
+    )
+    rules["container_problem_open"], rules["container_problem_close"] = (
+        problem_open,
+        lambda self, t, i, o, e: "</section>\n",
+    )
     rules["container_part_open"], rules["container_set_open"] = part_open, set_open
     rules["container_part_close"] = rules["container_set_close"] = lambda self, t, i, o, e: "</section>\n"
     rules["container_choices_open"], rules["container_choices_close"] = choices_open, choices_close
@@ -1113,17 +1338,25 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
     rules["list_item_open"], rules["list_item_close"] = item_open, item_close
     rules["container_why_open"] = lambda self, t, i, o, e: '</span></label><div class="mcq-why" hidden>\n'
     rules["container_why_close"] = lambda self, t, i, o, e: ""
+
     def ask_open(self, toks, idx, options, env):
         first = not (idx and toks[idx - 1].type == "container_ask_close")
         toks[idx + 1].hidden = toks[idx + 3].hidden = True  # a button holds text and no paragraph
-        return ('<div class="asks">' if first else "") + f'<button type="button" class="ask-for" data-ask-new data-fill="{esc(toks[idx + 2].content)}">{ASK_ICON}<span>'
+        return (
+            ('<div class="asks">' if first else "")
+            + f'<button type="button" class="ask-for" data-ask-new data-fill="{esc(toks[idx + 2].content)}">{ASK_ICON}<span>'
+        )
 
     def ask_close(self, toks, idx, options, env):
         last = not (idx + 1 < len(toks) and toks[idx + 1].type == "container_ask_open")
         return "</span></button>" + ("</div>\n" if last else "")
+
     rules["container_ask_open"], rules["container_ask_close"] = ask_open, ask_close
     for kind in FOLDS:
-        rules[f"container_{kind}_open"], rules[f"container_{kind}_close"] = fold_open, lambda self, t, i, o, e: "</div></details>\n"
+        rules[f"container_{kind}_open"], rules[f"container_{kind}_close"] = (
+            fold_open,
+            lambda self, t, i, o, e: "</div></details>\n",
+        )
     if fragment:  # no italic: an asterisk or underscore that would start one is shown as written
         rules["em_open"] = rules["em_close"] = lambda self, t, i, o, e: esc(t[i].markup)
     for name, fn in rules.items():
@@ -1136,8 +1369,11 @@ def render_body(md_text: str, marks: bool, check: Path | None, fragment: bool = 
             state["line"], state["map"] = tok.map[0] + 1, tuple(tok.map)
         if tok.type == "math_block":  # a run of display formulas is set as one block
             before, after = (0 <= j < len(tokens) and tokens[j].type == "math_block" for j in (idx - 1, idx + 1))
-            parts.append(('<div class="math-run">\n' if after and not before else "") + r.rules[tok.type](tokens, idx, md.options, env)
-                         + ("</div>\n" if before and not after else ""))
+            parts.append(
+                ('<div class="math-run">\n' if after and not before else "")
+                + r.rules[tok.type](tokens, idx, md.options, env)
+                + ("</div>\n" if before and not after else "")
+            )
         elif tok.type == "inline":
             parts.append(r.renderInline(tok.children, md.options, env))
         elif tok.type in r.rules:
@@ -1172,7 +1408,9 @@ def lab_height(body: str) -> str:
     # The rows under the drawing where the frame is wide, then on a phone, where they stack.
     wide = 60 + actions + 62 * ((controls + 1) // 2) + 64 * ((readings + 3) // 4)
     narrow = 90 + actions + 62 * controls + 64 * ((readings + 1) // 2)
-    return f' style="height: calc(min(100vw - 5rem, 600px) * .6 + max({wide}px, min({narrow}px, (700px - 100vw) * 99)))"'
+    return (
+        f' style="height: calc(min(100vw - 5rem, 600px) * .6 + max({wide}px, min({narrow}px, (700px - 100vw) * 99)))"'
+    )
 
 
 def activity_page(body: str, line: int = 1) -> str:
@@ -1184,9 +1422,12 @@ def activity_page(body: str, line: int = 1) -> str:
     if uses_lab(body):
         css, js = ((ASSETS / f"activity-lab.{kind}").read_text(encoding="utf-8") for kind in ("css", "js"))
         lab = f"<style>\n{css}</style>\n<script>\n{js}</script>\n"
-    parts = {"FONTS_CSS": text_fonts_css({ord(c) for c in body + lab if ord(c) >= 0x20} | set(range(0x20, 0x7F))),
-             "TOKENS_CSS": (SHARED / "tokens.css").read_text(encoding="utf-8").rstrip(),
-             "LAB": lab, "SOURCE_LINE": str(line)}
+    parts = {
+        "FONTS_CSS": text_fonts_css({ord(c) for c in body + lab if ord(c) >= 0x20} | set(range(0x20, 0x7F))),
+        "TOKENS_CSS": (SHARED / "tokens.css").read_text(encoding="utf-8").rstrip(),
+        "LAB": lab,
+        "SOURCE_LINE": str(line),
+    }
     page = ACTIVITY_FRAME.read_text(encoding="utf-8")
     for name, value in parts.items():
         page = page.replace("{{" + name + "}}", value)
@@ -1217,26 +1458,40 @@ def header_html(meta: dict, marks: bool, info: dict) -> str:
         if isinstance(v, list):
             if len(v) > 3:  # a long list folds away under its label
                 items = "".join(f"<li>{inline_md().renderInline(str(x))}</li>" for x in v)
-                lists.append(f'<details class="doc-list more"><summary>{esc(label)} · {len(v)}</summary><ul>{items}</ul></details>')
+                lists.append(
+                    f'<details class="doc-list more"><summary>{esc(label)} · {len(v)}</summary><ul>{items}</ul></details>'
+                )
                 continue
             v = ", ".join(str(x) for x in v)
         if k == "date":
             d = datetime.date.fromisoformat(v)
-            rows.append(f'<div data-key="date"><dt></dt><dd><time datetime="{v}">{d:%A}, {d.day} {d:%B %Y}</time></dd></div>')
+            rows.append(
+                f'<div data-key="date"><dt></dt><dd><time datetime="{v}">{d:%A}, {d.day} {d:%B %Y}</time></dd></div>'
+            )
         elif k == "source":
-            rows.append(f'<div data-key="source"><dt>{esc(label)}</dt><dd title="{esc(v)}">{esc(Path(v).name)}</dd></div>')
+            rows.append(
+                f'<div data-key="source"><dt>{esc(label)}</dt><dd title="{esc(v)}">{esc(Path(v).name)}</dd></div>'
+            )
         else:
-            rows.append(f'<div data-key="{esc(k)}"><dt>{esc(label)}</dt><dd>{inline_md().renderInline(str(v))}</dd></div>')
+            rows.append(
+                f'<div data-key="{esc(k)}"><dt>{esc(label)}</dt><dd>{inline_md().renderInline(str(v))}</dd></div>'
+            )
     if info["problems"]:
         n = len(info["problems"])
         total = sum(float(p["attrs"].get("marks", 0)) for p in info["problems"])
-        rows.append(f'<div data-key="problems"><dt></dt><dd>{n} problem{"s" if n != 1 else ""}'
-                    + (f" · {total:g} marks" if total else "") + "</dd></div>")
-    head = ('<header class="doc-head">'
-            + (f'<p class="doc-kicker">{"".join(f"<span>{esc(k)}</span>" for k in kicker)}</p>' if kicker else "")
-            + f'<h1 class="doc-title">{DATE.sub(r"<span>\g<0></span>", inline_md().renderInline(title))}</h1>'
-            + (f'<dl class="doc-meta">{"".join(rows)}</dl>' if rows else "")
-            + "".join(lists) + "</header>")
+        rows.append(
+            f'<div data-key="problems"><dt></dt><dd>{n} problem{"s" if n != 1 else ""}'
+            + (f" · {total:g} marks" if total else "")
+            + "</dd></div>"
+        )
+    head = (
+        '<header class="doc-head">'
+        + (f'<p class="doc-kicker">{"".join(f"<span>{esc(k)}</span>" for k in kicker)}</p>' if kicker else "")
+        + f'<h1 class="doc-title">{DATE.sub(r"<span>\g<0></span>", inline_md().renderInline(title))}</h1>'
+        + (f'<dl class="doc-meta">{"".join(rows)}</dl>' if rows else "")
+        + "".join(lists)
+        + "</header>"
+    )
     return head
 
 
@@ -1245,41 +1500,58 @@ def panel_icon(right: bool, hide: bool) -> str:
     rest of it an arrow the way the panel's edge moves."""
     line, arrow = ("M10 3v10", 5.9) if right else ("M6 3v10", 10.1)
     d = 1 if right == hide else -1
-    return ('<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
-            f'<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="{line}M{arrow - d * .9:.1f} 6.2l{d * 1.8} 1.8 {d * -1.8} 1.8"/></svg>')
+    return (
+        '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+        f'<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="{line}M{arrow - d * 0.9:.1f} 6.2l{d * 1.8} 1.8 {d * -1.8} 1.8"/></svg>'
+    )
 
 
-CLOSE_ICON = ('<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" '
-              'stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>')
-UNFOLD_ICON = ('<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" '
-               'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path class="i-open" d="M4 5 7 2l3 3M4 9l3 3 3-3"/>'
-               '<path class="i-close" d="M4 2l3 3 3-3M4 12l3-3 3 3"/></svg>')
+CLOSE_ICON = (
+    '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" '
+    'stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'
+)
+UNFOLD_ICON = (
+    '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" '
+    'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path class="i-open" d="M4 5 7 2l3 3M4 9l3 3 3-3"/>'
+    '<path class="i-close" d="M4 2l3 3 3-3M4 12l3-3 3 3"/></svg>'
+)
 
 
 def toc_html(info: dict) -> str:
     """The contents: a header with their buttons, then the tools for problems and for
     hints and solutions, the sections (with each one's problems, in a document of
     problems), and the review marks."""
-    out = ['<div class="toc-head"><p class="toc-name">Contents</p><div class="toc-actions">'
-           f'<button type="button" class="icon-btn toc-hide" aria-label="Hide contents" title="Hide contents  [">{panel_icon(False, True)}</button>'
-           f'<button type="button" class="icon-btn toc-close" aria-label="Close contents">{CLOSE_ICON}</button>'
-           '</div></div><div class="toc-body">']
+    out = [
+        '<div class="toc-head"><p class="toc-name">Contents</p><div class="toc-actions">'
+        f'<button type="button" class="icon-btn toc-hide" aria-label="Hide contents" title="Hide contents  [">{panel_icon(False, True)}</button>'
+        f'<button type="button" class="icon-btn toc-close" aria-label="Close contents">{CLOSE_ICON}</button>'
+        '</div></div><div class="toc-body">'
+    ]
     outline, problems = info["outline"], info["problems"]
     tools = []
     if problems:
         counts = {p: sum(1 for x in problems if x["attrs"].get("priority") == p) for p in PRIORITY}
         if any(counts.values()):
-            tools.append('<div class="seg" role="group" aria-label="Show problems">'
-                         f'<button type="button" data-f="all" aria-pressed="true"><span class="n">{len(problems)}</span>'
-                         '<span class="l">All</span></button>'
-                         + "".join(f'<button type="button" data-f="{p}" aria-pressed="false"{" disabled" if not counts[p] else ""}>'
-                                   f'<span class="n"><i class="pg" data-p="{p}"></i>{counts[p]}</span>'
-                                   f'<span class="l">{"Skip" if p == "skip" else PRIORITY[p]}</span></button>' for p in PRIORITY)
-                         + "</div>")
-        tools.append(f'<label class="goto"><input class="input" type="text" inputmode="numeric" placeholder="Go to problem 1–{len(problems)}" '
-                     'aria-label="Go to problem number"><kbd>/</kbd></label>')
+            tools.append(
+                '<div class="seg" role="group" aria-label="Show problems">'
+                f'<button type="button" data-f="all" aria-pressed="true"><span class="n">{len(problems)}</span>'
+                '<span class="l">All</span></button>'
+                + "".join(
+                    f'<button type="button" data-f="{p}" aria-pressed="false"{" disabled" if not counts[p] else ""}>'
+                    f'<span class="n"><i class="pg" data-p="{p}"></i>{counts[p]}</span>'
+                    f'<span class="l">{"Skip" if p == "skip" else PRIORITY[p]}</span></button>'
+                    for p in PRIORITY
+                )
+                + "</div>"
+            )
+        tools.append(
+            f'<label class="goto"><input class="input" type="text" inputmode="numeric" placeholder="Go to problem 1–{len(problems)}" '
+            'aria-label="Go to problem number"><kbd>/</kbd></label>'
+        )
     if info["reveal"]:
-        tools.append(f'<button type="button" class="textbtn toggle-all">{UNFOLD_ICON}<span>Open all hints and solutions</span></button>')
+        tools.append(
+            f'<button type="button" class="textbtn toggle-all">{UNFOLD_ICON}<span>Open all hints and solutions</span></button>'
+        )
     if tools:
         out.append(f'<div class="toc-tools">{"".join(tools)}</div>')
 
@@ -1296,28 +1568,37 @@ def toc_html(info: dict) -> str:
             h = gr["h"]
             letter = f'<span class="tg-num">{esc(h["num"])}</span>' if h["num"] else ""
             if not gr["items"]:
-                out.append(f'<a class="row plain" href="#{h["id"]}" data-id="{h["id"]}"><span class="rt">{letter}{h["title"]}</span></a>')
+                out.append(
+                    f'<a class="row plain" href="#{h["id"]}" data-id="{h["id"]}"><span class="rt">{letter}{h["title"]}</span></a>'
+                )
                 continue
             n = sum(1 for o in gr["items"] if o["problem"])
-            out.append(f'<details class="tg" data-h="{h["id"]}" data-id="{h["id"]}"><summary><span class="tg-chev" aria-hidden="true"></span>'
-                       f'<a class="tg-row" href="#{h["id"]}"><span class="tg-name">{letter}{h["title"]}</span>'
-                       + (f'<span class="tg-count">{n}</span>' if n else "") + "</a></summary><ol>")
+            out.append(
+                f'<details class="tg" data-h="{h["id"]}" data-id="{h["id"]}"><summary><span class="tg-chev" aria-hidden="true"></span>'
+                f'<a class="tg-row" href="#{h["id"]}"><span class="tg-name">{letter}{h["title"]}</span>'
+                + (f'<span class="tg-count">{n}</span>' if n else "")
+                + "</a></summary><ol>"
+            )
             for o in gr["items"]:
                 if not o["problem"]:
-                    out.append(f'<li><a class="row plain" href="#{o["id"]}" data-id="{o["id"]}"><span class="rt">{o["title"]}</span></a></li>')
+                    out.append(
+                        f'<li><a class="row plain" href="#{o["id"]}" data-id="{o["id"]}"><span class="rt">{o["title"]}</span></a></li>'
+                    )
                     continue
                 a, rx = o["attrs"], ""
                 if "priority" in a:
                     rx += f'<i class="pg" data-p="{a["priority"]}" title="{PRIORITY[a["priority"]]}"></i>'
                 if "marks" in a:
-                    rx += f'<span>{esc(a["marks"])}</span>'
+                    rx += f"<span>{esc(a['marks'])}</span>"
                 if "type" in a and (m := TYPE_ID.match(a["type"])):
-                    rx += f'<span>{esc(m[1])}</span>'
+                    rx += f"<span>{esc(m[1])}</span>"
                 title = o["title"] if o["num"] else o.get("prompt", "Problem")
                 exam = f' data-exam="{esc(o["exam"])}" hidden' if "exam" in o else ""
-                out.append(f'<li data-p="{esc(a.get("priority", ""))}"{exam}><a class="row{" untaught" if a.get("untaught") else ""}" '
-                           f'href="#{o["id"]}" data-id="{o["id"]}"><span class="rn">{o["problem"]}</span>'
-                           f'<span class="rt">{title}</span><span class="rx">{rx}</span></a></li>')
+                out.append(
+                    f'<li data-p="{esc(a.get("priority", ""))}"{exam}><a class="row{" untaught" if a.get("untaught") else ""}" '
+                    f'href="#{o["id"]}" data-id="{o["id"]}"><span class="rn">{o["problem"]}</span>'
+                    f'<span class="rt">{title}</span><span class="rx">{rx}</span></a></li>'
+                )
             out.append("</ol></details>")
         out.append("</div>")
     elif outline:
@@ -1331,29 +1612,41 @@ def toc_html(info: dict) -> str:
                 under = subs[o["id"]] = []
             elif subs:
                 under.append(f'<li><a class="row" href="#{o["id"]}" data-id="{o["id"]}">{o["title"]}</a></li>')
-        out.append(f'<ol class="outline{" numbered" if numbered else ""}">' + "".join(
-            f'<li><a class="row" href="#{o["id"]}" data-id="{o["id"]}">'
-            + (f'<span class="rn">{esc(o["num"] or "")}</span>' if numbered else "")
-            + f'<span class="rt">{o["title"]}</span></a>'
-            + (f'<ol class="subs">{"".join(subs[o["id"]])}</ol>' if subs.get(o["id"]) else "") + "</li>" for o in rows) + "</ol>")
+        out.append(
+            f'<ol class="outline{" numbered" if numbered else ""}">'
+            + "".join(
+                f'<li><a class="row" href="#{o["id"]}" data-id="{o["id"]}">'
+                + (f'<span class="rn">{esc(o["num"] or "")}</span>' if numbered else "")
+                + f'<span class="rt">{o["title"]}</span></a>'
+                + (f'<ol class="subs">{"".join(subs[o["id"]])}</ol>' if subs.get(o["id"]) else "")
+                + "</li>"
+                for o in rows
+            )
+            + "</ol>"
+        )
     if info["marks"]:
         by = {}
         for m in info["marks"]:
             by[m["kind"]] = by.get(m["kind"], 0) + 1
-        out.append('<p class="toc-label">Places to check</p><div class="marks-sum">'
-                   + "".join(f'<span data-kind="{MARK_CSS[k]}">{n} {MARK_KINDS[k]}</span>' for k, n in by.items())
-                   + '</div><ol class="mlist">')
+        out.append(
+            '<p class="toc-label">Places to check</p><div class="marks-sum">'
+            + "".join(f'<span data-kind="{MARK_CSS[k]}">{n} {MARK_KINDS[k]}</span>' for k, n in by.items())
+            + '</div><ol class="mlist">'
+        )
         for m in info["marks"]:
             where = json.dumps({k: m[k] for k in ("src", "at", "block", "nth", "above", "below")}, ensure_ascii=False)
-            out.append(f'<li><a class="row" href="#{m["id"]}" data-kind="{MARK_CSS[m["kind"]]}" data-mark="{esc(where)}">'
-                       '<span class="dot"></span>'
-                       f'<span class="rn">p{m["page"]}</span><span class="rt">{esc(m["note"] or MARK_KINDS[m["kind"]])}</span></a></li>')
+            out.append(
+                f'<li><a class="row" href="#{m["id"]}" data-kind="{MARK_CSS[m["kind"]]}" data-mark="{esc(where)}">'
+                '<span class="dot"></span>'
+                f'<span class="rn">p{m["page"]}</span><span class="rt">{esc(m["note"] or MARK_KINDS[m["kind"]])}</span></a></li>'
+            )
         out.append("</ol>")
     out.append("</div>")
     return "\n".join(x for x in out if x)
 
 
 # ---------------------------------------------------------------- build
+
 
 def role_at(path: Path) -> str | None:
     """The role of a document by where it is in its course's folder, or None elsewhere."""
@@ -1381,7 +1674,9 @@ def render_text(text: str, role: str = "practice", require=(), check: Path | Non
     meta, md_text, problems = front_matter(text, list(require))
     if not problems:
         problems += lint(md_text, role, source_names(meta))
-        shortcuts, found = find_shortcuts(meta, name_headings(make_md(marks).parse(md_text)) if "shortcuts" in meta else [])
+        shortcuts, found = find_shortcuts(
+            meta, name_headings(make_md(marks).parse(md_text)) if "shortcuts" in meta else []
+        )
         problems += found
     if problems:
         raise BuildError(by_line(problems))
@@ -1394,13 +1689,28 @@ def render_text(text: str, role: str = "practice", require=(), check: Path | Non
         notes += ["svg blocks; confirm no other block can show each:", *info["svgs"]]
     if check and info["overlap_ok"]:
         notes += [f'labels marked gid="{OVERLAP_OK}"; confirm each overlap is intended:', *info["overlap_ok"]]
-    return {"TITLE": esc(re.sub(r"\$([^$]*)\$", r"\1", meta["title"])),
-            "BODY_CLASS": "doc-problems" if info["problems"] else "doc-notes",
-            "LANG": meta.get("lang", "en"), "TOC": toc_html(info), "HEADER": header, "BODY": body,
-            "notes": notes, "warnings": info["overlaps"], "marks": len(info["marks"]),
-            "pending": info["pending"], "checks": info["checks"], "questions": info["questions"], "exams": info["exams"], "headings": info["headings"],
-            "references": info["references"], "summary": meta.get("summary", "").strip(), "shortcuts": shortcut_links(shortcuts),
-            "outline": [{"id": h["id"], "level": h["level"], "title": h["title"], "problem": h["problem"]} for h in info["outline"]]}
+    return {
+        "TITLE": esc(re.sub(r"\$([^$]*)\$", r"\1", meta["title"])),
+        "BODY_CLASS": "doc-problems" if info["problems"] else "doc-notes",
+        "LANG": meta.get("lang", "en"),
+        "TOC": toc_html(info),
+        "HEADER": header,
+        "BODY": body,
+        "notes": notes,
+        "warnings": info["overlaps"],
+        "marks": len(info["marks"]),
+        "pending": info["pending"],
+        "checks": info["checks"],
+        "questions": info["questions"],
+        "exams": info["exams"],
+        "headings": info["headings"],
+        "references": info["references"],
+        "summary": meta.get("summary", "").strip(),
+        "shortcuts": shortcut_links(shortcuts),
+        "outline": [
+            {"id": h["id"], "level": h["level"], "title": h["title"], "problem": h["problem"]} for h in info["outline"]
+        ],
+    }
 
 
 def assemble(content: dict, fonts: str | None = None, nav: str = "", above: str = "") -> str:
@@ -1409,19 +1719,30 @@ def assemble(content: dict, fonts: str | None = None, nav: str = "", above: str 
     Otherwise fonts is the URL prefix the font files are served at, and the page
     links them whole. nav is HTML put in the top bar, and above is put above the title."""
     parts = {k: v for k, v in content.items() if k.isupper()}
-    parts |= {"ICON": (SHARED / "icon.html").read_text(encoding="utf-8").rstrip(), "NAV": nav, "ABOVE": above, "FONTS_CSS": "" if fonts is None else linked_fonts_css(fonts),
-              "TOKENS_CSS": (SHARED / "tokens.css").read_text(encoding="utf-8").rstrip(),
-              "CONTENTS_SHOW": panel_icon(False, False), "RELATED_SHOW": panel_icon(True, False), "RELATED_HIDE": panel_icon(True, True),
-              "CONTROLS_CSS": (SHARED / "controls.css").read_text(encoding="utf-8").rstrip(),
-              "CONTENT_CSS": (SHARED / "content.css").read_text(encoding="utf-8").rstrip(),
-              "ARTICLE_CSS": (SHARED / "article.css").read_text(encoding="utf-8").rstrip(),
-              "SELECTION": (ASSETS / "selection.html").read_text(encoding="utf-8"),
-              "CONTENT_JS": (SHARED / "content.js").read_text(encoding="utf-8")}
-    parts["BODY_CLASS"] += (" in-site" if nav else "") + ("" if '<div class="toc-body"></div>' in parts["TOC"] else " has-contents")
+    parts |= {
+        "ICON": (SHARED / "icon.html").read_text(encoding="utf-8").rstrip(),
+        "NAV": nav,
+        "ABOVE": above,
+        "FONTS_CSS": "" if fonts is None else linked_fonts_css(fonts),
+        "TOKENS_CSS": (SHARED / "tokens.css").read_text(encoding="utf-8").rstrip(),
+        "CONTENTS_SHOW": panel_icon(False, False),
+        "RELATED_SHOW": panel_icon(True, False),
+        "RELATED_HIDE": panel_icon(True, True),
+        "CONTROLS_CSS": (SHARED / "controls.css").read_text(encoding="utf-8").rstrip(),
+        "CONTENT_CSS": (SHARED / "content.css").read_text(encoding="utf-8").rstrip(),
+        "ARTICLE_CSS": (SHARED / "article.css").read_text(encoding="utf-8").rstrip(),
+        "SELECTION": (ASSETS / "selection.html").read_text(encoding="utf-8"),
+        "CONTENT_JS": (SHARED / "content.js").read_text(encoding="utf-8"),
+    }
+    parts["BODY_CLASS"] += (" in-site" if nav else "") + (
+        "" if '<div class="toc-body"></div>' in parts["TOC"] else " has-contents"
+    )
     # Styles and scripts only some documents need.
-    for needed, css, js in ((content.get("references"), "citations.css", None),
-                            (content.get("checks"), "numeric.css", "numeric.js"),
-                            (content.get("questions"), "questions.css", "questions.js")):
+    for needed, css, js in (
+        (content.get("references"), "citations.css", None),
+        (content.get("checks"), "numeric.css", "numeric.js"),
+        (content.get("questions"), "questions.css", "questions.js"),
+    ):
         if needed:
             parts["CONTENT_CSS"] += "\n" + (ASSETS / css).read_text(encoding="utf-8").rstrip()
             parts["CONTENT_JS"] += (ASSETS / js).read_text(encoding="utf-8") if js else ""
@@ -1433,6 +1754,7 @@ def assemble(content: dict, fonts: str | None = None, nav: str = "", above: str 
 
     def fill() -> str:
         return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: parts[m.group(1)], template)
+
     if fonts is None:
         parts["FONTS_CSS"] = fonts_css(fill())
     return fill()

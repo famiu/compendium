@@ -39,6 +39,7 @@ With a password (login.py), every request needs a session but those of the sign-
 /_library/info answers with a key of the compendium folder served (addresses.folder_key),
 the address and the server's process id, as JSON.
 """
+
 import argparse
 import errno
 import hashlib
@@ -61,10 +62,60 @@ from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 import yaml
 
-from compendium import ASSETS, agents, cache_folder, config, dates, diagrams, document, edits, exceptions, inbox, materials, pdf, resolve, term_edit
+from compendium import (
+    ASSETS,
+    agents,
+    cache_folder,
+    config,
+    dates,
+    diagrams,
+    document,
+    edits,
+    exceptions,
+    inbox,
+    materials,
+    pdf,
+    resolve,
+    term_edit,
+)
 from compendium.artist import artists
-from compendium.library import ask, attachments, calendar_page, courses, coursework, help_page, inbox_page, login, photos, readings, related, reports, review, service, settings, setup_pages, study_page, term_form, views
-from compendium.library.addresses import DEGREE, EDIT, FIND, HELP, INBOX, NEW, REPORTS, SETTINGS, SETUP, PRACTICE, Addresses, Place, folder_key, inside
+from compendium.library import (
+    ask,
+    attachments,
+    calendar_page,
+    courses,
+    coursework,
+    help_page,
+    inbox_page,
+    login,
+    photos,
+    readings,
+    related,
+    reports,
+    review,
+    service,
+    settings,
+    setup_pages,
+    study_page,
+    term_form,
+    views,
+)
+from compendium.library.addresses import (
+    DEGREE,
+    EDIT,
+    FIND,
+    HELP,
+    INBOX,
+    NEW,
+    REPORTS,
+    SETTINGS,
+    SETUP,
+    PRACTICE,
+    Addresses,
+    Place,
+    folder_key,
+    inside,
+)
 from compendium.library.course_page import course_page
 from compendium.library.courses import front_matter
 from compendium.library.degree_pages import PLAN, degree_page, plan_page
@@ -78,8 +129,18 @@ from compendium.library.views import FONT_PREFIX, esc, fill, not_found, tool, tr
 FONTS = ASSETS / "fonts"
 INFO = "/_library/info"
 PHOTOS = ask.PREFIX + "photos/"
-SCRIPTS = {"/_library/mathlive.js": "mathlive.min.js", "/_library/shiki.js": "shiki.min.js"}  # loaded once a page needs them
-SHOWN = {"application/pdf", "text/plain; charset=utf-8", "image/png", "image/jpeg", "image/gif", "image/webp"}  # opened in the browser
+SCRIPTS = {
+    "/_library/mathlive.js": "mathlive.min.js",
+    "/_library/shiki.js": "shiki.min.js",
+}  # loaded once a page needs them
+SHOWN = {
+    "application/pdf",
+    "text/plain; charset=utf-8",
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+}  # opened in the browser
 MAX_POST = 4 << 20  # bytes: the largest request the review dialog sends
 STALE = "These notes have changed since this page was made. Reload the page and try again."
 UNDO_SECONDS = 10  # how long the last change that resolved marks can be undone
@@ -87,10 +148,12 @@ UNDO_SECONDS = 10  # how long the last change that resolved marks can be undone
 
 # ---------------------------------------------------------------- compendium folder
 
+
 @dataclass
 class Undo:
     """The last change to a transcript that resolved marks, undone for UNDO_SECONDS
     while the transcript is as it left it."""
+
     before: bytes  # the source before the change
     after: str  # the version the change left
     marks: int  # how many marks it resolved
@@ -100,19 +163,29 @@ class Undo:
 
     def offer(self) -> str:
         """What the page shows to offer undoing it, with the seconds left and of how many."""
-        return json.dumps({"marks": self.marks, "edited": self.edited, "at": self.reopen,
-                           "seconds": round(self.until - time.monotonic()), "of": UNDO_SECONDS})
+        return json.dumps(
+            {
+                "marks": self.marks,
+                "edited": self.edited,
+                "at": self.reopen,
+                "seconds": round(self.until - time.monotonic()),
+                "of": UNDO_SECONDS,
+            }
+        )
 
 
 # ---------------------------------------------------------------- pages
+
 
 def review_tools(file: Path, version: str, scan: str, pages: int, undo: str) -> str:
     """The review dialog put on a viewed transcript: file is its source, version the
     source's version, scan the address of its scan and pages its number of pages, or
     "" and 0 when the Library cannot show the scan, and undo the offer to undo the last
     change that resolved marks (Undo.offer), or "" when there is none."""
-    return fill("review.html", {"FILE": esc(str(file)), "VERSION": esc(version), "SCAN": esc(scan), "PAGES": str(pages),
-                                "UNDO": esc(undo)})
+    return fill(
+        "review.html",
+        {"FILE": esc(str(file)), "VERSION": esc(version), "SCAN": esc(scan), "PAGES": str(pages), "UNDO": esc(undo)},
+    )
 
 
 # ---------------------------------------------------------------- server
@@ -177,37 +250,65 @@ class Library:
             return self.reply(200, self.ask.available())
         if path == ask.PREFIX + "models":
             agent = dict(parse_qsl(query)).get("agent")
-            return self.reply(200, agents.models(agent, self.data)) if agent in agents.AGENTS else self.reply(404, {"error": "No such agent."})
+            return (
+                self.reply(200, agents.models(agent, self.data))
+                if agent in agents.AGENTS
+                else self.reply(404, {"error": "No such agent."})
+            )
         if path == ask.PREFIX + "conversations":
             return self.reply(200, {"conversations": self.ask.summaries()})
         if path == ask.PREFIX + "files":
             self.addresses = Addresses(self.data)
-            return self.reply(200, {"files": [{"path": f.rel, "title": f.title, "about": f"{f.course.name} · {KINDS[f.kind]}"}
-                                              for f in courses.files(self, self.addresses.visible)]})
+            return self.reply(
+                200,
+                {
+                    "files": [
+                        {"path": f.rel, "title": f.title, "about": f"{f.course.name} · {KINDS[f.kind]}"}
+                        for f in courses.files(self, self.addresses.visible)
+                    ]
+                },
+            )
         if path.startswith(PHOTOS):
             photo = photos.file(self.data, path.removeprefix(PHOTOS))
-            return (200, {"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400"}, photo.read_bytes()) if photo else \
-                self.reply(404, {"error": "This photo is gone."})
+            return (
+                (200, {"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400"}, photo.read_bytes())
+                if photo
+                else self.reply(404, {"error": "This photo is gone."})
+            )
         if path == ask.PREFIX + "open":
             return self.asked_about(dict(parse_qsl(query)).get("file", ""))
         if path.startswith(ask.PREFIX):
             return self.reply(404, {"error": "No such address."})
         if path.startswith(FONT_PREFIX):
-            name = path[len(FONT_PREFIX):]
+            name = path[len(FONT_PREFIX) :]
             f = FONTS / name
             if "/" in name or not name.endswith(".woff2") or not f.is_file():
                 return self.html(404, not_found(self))
             return 200, {"Content-Type": "font/woff2", "Cache-Control": "max-age=86400"}, f.read_bytes()
         if path in SCRIPTS:
-            return 200, {"Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "max-age=86400"}, (ASSETS / "js" / SCRIPTS[path]).read_bytes()
+            return (
+                200,
+                {"Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "max-age=86400"},
+                (ASSETS / "js" / SCRIPTS[path]).read_bytes(),
+            )
         if path == INFO:
-            return 200, {"Content-Type": "application/json", "Cache-Control": "no-store"}, \
-                json.dumps({"folder": folder_key(self.data), "address": self.address, "pid": os.getpid()}).encode()
+            return (
+                200,
+                {"Content-Type": "application/json", "Cache-Control": "no-store"},
+                json.dumps({"folder": folder_key(self.data), "address": self.address, "pid": os.getpid()}).encode(),
+            )
         self.addresses = Addresses(self.data)
         if self.addresses.config_problems:
             return self.html(422, views.config_page(self))
         if path == SETUP or path == "/" and setup_pages.under_way(self):
-            return 302, {"Location": setup_pages.current(self) if setup_pages.under_way(self) else "/", "Cache-Control": "no-store"}, b""
+            return (
+                302,
+                {
+                    "Location": setup_pages.current(self) if setup_pages.under_way(self) else "/",
+                    "Cache-Control": "no-store",
+                },
+                b"",
+            )
         if path.startswith(SETUP + "/"):
             text = setup_pages.step_page(self, path.removeprefix(SETUP + "/")) if setup_pages.under_way(self) else None
             return self.html(200, text) if text else (302, {"Location": "/", "Cache-Control": "no-store"}, b"")
@@ -251,13 +352,24 @@ class Library:
             if not path.endswith("/"):
                 return 301, {"Location": quote(path) + "/"}, b""
             self.renderer.prune()
-            text = home(self, place.term) if place.kind == "term" else \
-                course_page(self, place.term, place.course, dict(parse_qsl(query)).get("event", ""))
+            text = (
+                home(self, place.term)
+                if place.kind == "term"
+                else course_page(self, place.term, place.course, dict(parse_qsl(query)).get("event", ""))
+            )
             return self.html(200, text) if text else self.html(404, not_found(self))
         if place.kind == "clash":
             name = place.rel.rsplit("/", 1)[1]
-            return self.html(422, views.problems_page(self, name, [
-                f"Two practice files have this name, {name}.md and {name}.yaml, so neither can be shown: rename one."]))
+            return self.html(
+                422,
+                views.problems_page(
+                    self,
+                    name,
+                    [
+                        f"Two practice files have this name, {name}.md and {name}.yaml, so neither can be shown: rename one."
+                    ],
+                ),
+            )
         if not (self.data / place.rel).is_file() or not inside(self.data, self.data / place.rel):
             return self.html(404, not_found(self))
         if place.kind in ("original", "notes"):
@@ -283,19 +395,33 @@ class Library:
             return 302, {"Location": address, "Cache-Control": "no-store"}, b""
         if not attachments.PATH.fullmatch(rel) and not rel.startswith(inbox.INBOX + "/"):
             return self.html(404, not_found(self))
-        kind = "text/plain; charset=utf-8" if file.suffix.lower() in materials.TEXTS else mimetypes.guess_type(file.name)[0]
+        kind = (
+            "text/plain; charset=utf-8"
+            if file.suffix.lower() in materials.TEXTS
+            else mimetypes.guess_type(file.name)[0]
+        )
         shown = kind in SHOWN  # any other could run as a page of this site
-        return 200, {"Content-Type": kind if shown else "application/octet-stream",
-                     "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(file.name)}",
-                     "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}, file.read_bytes()
+        return (
+            200,
+            {
+                "Content-Type": kind if shown else "application/octet-stream",
+                "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(file.name)}",
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+            file.read_bytes(),
+        )
 
     def figure(self, rel: str, key: str) -> tuple[int, dict[str, str], bytes]:
         """A diagram of the document at rel, named by its key (diagrams.figure_key):
         {"svg", "width"}, or {"error"} with status 422 when it fails to draw, or 409
         when the document no longer has it."""
         try:
-            found = [(k, code, line) for k, code, line in document.diagram_blocks(document.decoded((self.data / rel).read_bytes()))
-                     if diagrams.figure_key(k, code) == key]
+            found = [
+                (k, code, line)
+                for k, code, line in document.diagram_blocks(document.decoded((self.data / rel).read_bytes()))
+                if diagrams.figure_key(k, code) == key
+            ]
         except (OSError, document.BuildError):
             found = []
         if not found:
@@ -318,7 +444,12 @@ class Library:
             return reply(*self.ask.post(path.removeprefix(ask.PREFIX), body, self.renderer))
         self.addresses = Addresses(self.data)
         if self.addresses.config_problems:
-            return reply(422, {"error": f"Nothing was changed: {config.CONFIG.as_posix()} has a problem to fix. Reload the page to see it."})
+            return reply(
+                422,
+                {
+                    "error": f"Nothing was changed: {config.CONFIG.as_posix()} has a problem to fix. Reload the page to see it."
+                },
+            )
         if path == INBOX:
             return self.inbox_request(body)
         if path == readings.PREFIX + "timetable":
@@ -326,15 +457,27 @@ class Library:
         if path == readings.PREFIX + "study":
             return self.read_for(body, study_page.make)
         if path == NEW or path.startswith(EDIT + "/"):
-            return self.form(body, lambda sent: term_form.save(self, path.removeprefix(EDIT + "/") if path != NEW else None, sent), self.writing, True)
+            return self.form(
+                body,
+                lambda sent: term_form.save(self, path.removeprefix(EDIT + "/") if path != NEW else None, sent),
+                self.writing,
+                True,
+            )
         if path == SETUP or path.startswith(SETUP + "/"):
-            return self.form(body, lambda sent: setup_pages.save(self, path.removeprefix(SETUP).lstrip("/"), sent), self.writing)
+            return self.form(
+                body, lambda sent: setup_pages.save(self, path.removeprefix(SETUP).lstrip("/"), sent), self.writing
+            )
         if path == login.ADDRESS:  # a wrong password takes a while, which holds up no other edit
             status, about, data = self.form(body, lambda sent: login.save(self, sent), nullcontext())
             return status, about | (login.cookie(self) if status == 200 else {}), data
         if path.startswith(SETTINGS + "/"):
             key = path.removeprefix(SETTINGS + "/")
-            return self.form(body, lambda sent: settings.save(self, key, sent), nullcontext() if key in settings.WAITING else self.writing, key == "studies")
+            return self.form(
+                body,
+                lambda sent: settings.save(self, key, sent),
+                nullcontext() if key in settings.WAITING else self.writing,
+                key == "studies",
+            )
         place = self.addresses.place(path)
         if place and place.kind == "course" and path.endswith("/") and self.course_dir(place).is_dir():
             return self.delete(place, body)
@@ -385,11 +528,16 @@ class Library:
         reply = self.reply
 
         def mark_of(d: dict) -> dict:
-            mark = {"src": str(d["src"]), "at": [int(x) for x in d["at"]], "block": [int(x) for x in d["block"]],
-                    "nth": int(d["nth"])}
+            mark = {
+                "src": str(d["src"]),
+                "at": [int(x) for x in d["at"]],
+                "block": [int(x) for x in d["block"]],
+                "nth": int(d["nth"]),
+            }
             if len(mark["at"]) != 2 or len(mark["block"]) != 2:
                 raise ValueError(mark)
             return mark
+
         try:
             req = json.loads(body)
             action, version = req["action"], str(req["version"])
@@ -427,7 +575,9 @@ class Library:
             if refused := self.rewrite(rel, raw, new):
                 return refused
             if removed:
-                self.undo[rel] = Undo(raw, review.version(new), int(removed), edited, reopen, time.monotonic() + UNDO_SECONDS)
+                self.undo[rel] = Undo(
+                    raw, review.version(new), int(removed), edited, reopen, time.monotonic() + UNDO_SECONDS
+                )
             return reply(200, {"removed": bool(removed)})
 
     def take_back(self, rel: str, raw: bytes, version: str) -> tuple[int, dict[str, str], bytes]:
@@ -452,8 +602,13 @@ class Library:
         try:
             content = self.renderer.render(rel, new)
         except document.BuildError as e:
-            return self.reply(422, {"error": "Compendium couldn’t save your edit because it would introduce these problems.",
-                                    "problems": e.problems})
+            return self.reply(
+                422,
+                {
+                    "error": "Compendium couldn’t save your edit because it would introduce these problems.",
+                    "problems": e.problems,
+                },
+            )
         try:
             edits.save((src, raw, new))
         except edits.Changed:
@@ -475,8 +630,12 @@ class Library:
                 raise ValueError(req)
             files = [(str(f["path"]), str(f["version"])) for f in req["files"]]
             names = [n for n, _ in files]
-            if not files or len(set(names)) != len(names) or \
-                    req["from"] == "practice" and any("/" in n or not PRACTICE.fullmatch(n) for n in names):
+            if (
+                not files
+                or len(set(names)) != len(names)
+                or req["from"] == "practice"
+                and any("/" in n or not PRACTICE.fullmatch(n) for n in names)
+            ):
                 raise ValueError(names)
         except (ValueError, KeyError, TypeError):
             return reply(400, {"error": "Compendium couldn’t read the request."})
@@ -486,10 +645,21 @@ class Library:
             listed = {i.source: i for i in course.materials} if course and req["from"] == "materials" else {}
             for name, version in files:
                 item = listed.get(name)
-                paths = courses.files_of(course, item) if item else [folder / "Practice" / name] if req["from"] == "practice" else []
+                paths = (
+                    courses.files_of(course, item)
+                    if item
+                    else [folder / "Practice" / name]
+                    if req["from"] == "practice"
+                    else []
+                )
                 if not paths or not all(p.is_file() for p in paths) or courses.stamp(paths) != version:
-                    return reply(409, {"error": f"{name.rsplit('/', 1)[-1]} has changed or gone since this page was made, so nothing "
-                                                "was deleted. Reload the page and try again."})
+                    return reply(
+                        409,
+                        {
+                            "error": f"{name.rsplit('/', 1)[-1]} has changed or gone since this page was made, so nothing "
+                            "was deleted. Reload the page and try again."
+                        },
+                    )
                 chosen += paths
             for path in chosen:
                 path.unlink()
@@ -509,7 +679,9 @@ class Library:
                 marked: dict[str, list[dict]] = {}
                 for c in req["classes"]:
                     marked.setdefault(str(c["term"]), []).append(
-                        {"date": str(c["date"]), "course": str(c["course"]), "kind": req["kind"]} | ({"at": str(c["at"])} if c.get("at") else {}))
+                        {"date": str(c["date"]), "course": str(c["course"]), "kind": req["kind"]}
+                        | ({"at": str(c["at"])} if c.get("at") else {})
+                    )
                 return self.mark_classes(marked, bool(req["on"]))
             if req["action"] not in ("remove", "show"):
                 raise ValueError(req["action"])
@@ -518,14 +690,19 @@ class Library:
             return self.reply(400, {"error": "Compendium couldn’t read the request."})
         if req["action"] == "show":
             folder.mkdir(exist_ok=True)
-            return self.reply(200, {}) if service.show(folder) else \
-                self.reply(500, {"error": f"The folder could not be opened. It is at {folder}."})
+            return (
+                self.reply(200, {})
+                if service.show(folder)
+                else self.reply(500, {"error": f"The folder could not be opened. It is at {folder}."})
+            )
         with self.writing:
             files = inbox.rows(self.data).get(name)
             if not files:
                 return self.reply(409, {"error": f"{name} is no longer in the Inbox."})
             if courses.stamp(files) != version:
-                return self.reply(409, {"error": f"{name} has changed since this page was made, so nothing was deleted."})
+                return self.reply(
+                    409, {"error": f"{name} has changed since this page was made, so nothing was deleted."}
+                )
             inbox.remove(self.data, files)
         return self.reply(200, {})
 
@@ -611,16 +788,26 @@ class Library:
             text, problems = None, e.problems
         if problems:
             title = courses.title(rel)
-            return self.html(422, views.problems_page(self, title, problems, above=trail(self.steps(place)),
-                                                      subject={"path": rel, "title": title, "starts": ["Fix this file so that it opens"]}))
+            return self.html(
+                422,
+                views.problems_page(
+                    self,
+                    title,
+                    problems,
+                    above=trail(self.steps(place)),
+                    subject={"path": rel, "title": title, "starts": ["Fix this file so that it opens"]},
+                ),
+            )
         headers = {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store"}
         if download:
             stem = name.rsplit(".", 1)[0]
             headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(stem + '.html')}"
         else:
-            headers["Content-Security-Policy"] = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
-                                                  "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
-                                                  "base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+            headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+                "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
+                "base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+            )
         return 200, headers, text.encode("utf-8")
 
     def around(self, place: Place, content: dict) -> tuple[str, str]:
@@ -635,16 +822,32 @@ class Library:
         elif place.kind == "transcript":
             notes = courses.transcripts(self, self.course_dir(place))
             at = next(n for n, i in enumerate(notes) if i.rel == rel)
-            own = (tool("Previous", notes[at + 1].href if at + 1 < len(notes) else "", "The class before")
-                   + tool("Next", notes[at - 1].href if at > 0 else "", "The class after")
-                   + tool("Original", self.handed_in(rel), "The notes this text was made from"))
+            own = (
+                tool("Previous", notes[at + 1].href if at + 1 < len(notes) else "", "The class before")
+                + tool("Next", notes[at - 1].href if at > 0 else "", "The class after")
+                + tool("Original", self.handed_in(rel), "The notes this text was made from")
+            )
             last = self.undo.get(rel)
             live = last and last.after == content["version"] and last.until - time.monotonic() >= 1
             tools = review_tools(self.data / rel, content["version"], *self.scan(rel), last.offer() if live else "")
-        reader = {"dataset": self.dataset, "path": self.addresses.of(rel), "course": up, "reference": rel,
-                  "courseUrl": up_href, "title": courses.title(rel), "version": content["version"], "related": related.groups(self, Path(rel))}
-        out = views.bar(self, "home") + reader_data(reader) + tools + fill("search-dialog.html", {}) + views.part("reference.html") \
+        reader = {
+            "dataset": self.dataset,
+            "path": self.addresses.of(rel),
+            "course": up,
+            "reference": rel,
+            "courseUrl": up_href,
+            "title": courses.title(rel),
+            "version": content["version"],
+            "related": related.groups(self, Path(rel)),
+        }
+        out = (
+            views.bar(self, "home")
+            + reader_data(reader)
+            + tools
+            + fill("search-dialog.html", {})
+            + views.part("reference.html")
             + views.ask_panel(self, {"path": rel, "title": courses.title(rel)})
+        )
         if place.kind == "practice":
             out += views.part("answers.html")
         if content["pending"]:
@@ -657,15 +860,22 @@ class Library:
         """What a viewed MCQ bank has above it: the bar, the trail and the Ask panel. The page puts
         its own menu in .app-tools."""
         version = hashlib.sha256((self.data / place.rel).read_bytes()).hexdigest()
-        return (f'<header class="topbar"><div class="topbar-in">{views.bar(self, "home")}</div></header>'
-                + trail(self.steps(place), tools=EXPORT + '<span class="app-tools"></span>') + reader_data({"version": version})
-                + views.ask_panel(self, {"path": place.rel, "title": courses.title(place.rel)}))
+        return (
+            f'<header class="topbar"><div class="topbar-in">{views.bar(self, "home")}</div></header>'
+            + trail(self.steps(place), tools=EXPORT + '<span class="app-tools"></span>')
+            + reader_data({"version": version})
+            + views.ask_panel(self, {"path": place.rel, "title": courses.title(place.rel)})
+        )
 
     def steps(self, place: Place) -> list[tuple[str, str]]:
         """The pages a file's page belongs to, as trail() takes them: its course and the tab it is in."""
         name, href = self.course_link(place)
-        key, tab = {"transcript": ("notes", "Notes"), "notes": ("notes", "Notes"), "practice": ("practice", "Study"),
-                    "bank": ("practice", "Study")}.get(place.kind, ("materials", "Materials"))
+        key, tab = {
+            "transcript": ("notes", "Notes"),
+            "notes": ("notes", "Notes"),
+            "practice": ("practice", "Study"),
+            "bank": ("practice", "Study"),
+        }.get(place.kind, ("materials", "Materials"))
         return [(name, href), (tab, f"{href}#{key}")]
 
     def course_link(self, place: Place) -> tuple[str, str]:
@@ -679,8 +889,11 @@ class Library:
         if not isinstance(source, str):
             return ""
         target = Path(os.path.normpath(place.term.folder / source))
-        if not target.is_relative_to(self.course_dir(place) / "Materials" / "Originals") or not target.is_file() \
-                or not inside(self.data, target):
+        if (
+            not target.is_relative_to(self.course_dir(place) / "Materials" / "Originals")
+            or not target.is_file()
+            or not inside(self.data, target)
+        ):
             return ""
         return self.addresses.checked(target.relative_to(self.data).as_posix()) or ""
 
@@ -698,23 +911,49 @@ class Library:
                 return self.html(404, not_found(self))
             return 200, {"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=300"}, image
         if is_pdf and "raw" not in flags and "download" not in flags:
-            address, written = self.addresses.of(rel), Path(rel.replace("/Originals/", "/Transcribed/", 1)).with_suffix(".md").as_posix()
-            text = self.addresses.checked(written) if inside(self.data, self.data / written) and (self.data / written).is_file() else ""
-            above = trail(self.steps(place), Path(name).stem, tool("Text", text or "", "The text made from this file")
-                          + tool("Export", address + "?download", "Download this file"))
+            address, written = (
+                self.addresses.of(rel),
+                Path(rel.replace("/Originals/", "/Transcribed/", 1)).with_suffix(".md").as_posix(),
+            )
+            text = (
+                self.addresses.checked(written)
+                if inside(self.data, self.data / written) and (self.data / written).is_file()
+                else ""
+            )
+            above = trail(
+                self.steps(place),
+                Path(name).stem,
+                tool("Text", text or "", "The text made from this file")
+                + tool("Export", address + "?download", "Download this file"),
+            )
             status, headers, text = self.html(200, views.pdf_page(self, name, address + "?raw", above, rel))
             headers["Content-Security-Policy"] = headers["Content-Security-Policy"] + "; frame-src 'self'"
             return status, headers, text
         is_text = Path(name).suffix.lower() in materials.TEXTS
         shown = (is_pdf or is_text) and "download" not in flags
-        return 200, {"Content-Type": "application/pdf" if is_pdf else "text/plain; charset=utf-8" if is_text else mimetypes.guess_type(name)[0] or "application/octet-stream",
-                     "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(name)}",
-                     "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}, target.read_bytes()
+        return (
+            200,
+            {
+                "Content-Type": "application/pdf"
+                if is_pdf
+                else "text/plain; charset=utf-8"
+                if is_text
+                else mimetypes.guess_type(name)[0] or "application/octet-stream",
+                "Content-Disposition": f"{'inline' if shown else 'attachment'}; filename*=UTF-8''{quote(name)}",
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+            },
+            target.read_bytes(),
+        )
 
     def notes_of(self, rel: str) -> Path | None:
         """The notes that the transcript at rel was made from, by their name: the PDF, else the first."""
         path = self.data / rel
-        files = [f for f in resolve.note_files(path.parents[2], resolve.ORIGINALS) if f.stem == path.stem and inside(self.data, f)]
+        files = [
+            f
+            for f in resolve.note_files(path.parents[2], resolve.ORIGINALS)
+            if f.stem == path.stem and inside(self.data, f)
+        ]
         return resolve.main_file(files) if files else None
 
     def handed_in(self, rel: str) -> str:
@@ -740,11 +979,17 @@ class Library:
 
     @staticmethod
     def html(status: int, text: str) -> tuple[int, dict[str, str], bytes]:
-        return status, {"Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-                        "Content-Security-Policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; "
-                                                   "style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; "
-                                                   "base-uri 'none'; form-action 'self'; frame-ancestors 'self'"}, \
-            text.encode("utf-8")
+        return (
+            status,
+            {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+                "base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+            },
+            text.encode("utf-8"),
+        )
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -757,7 +1002,11 @@ class Handler(BaseHTTPRequestHandler):
         """Whether the length of a request's body is known. A body that is not read ends the connection:
         what it holds would be taken for the next request."""
         lengths = set(self.headers.get_all("Content-Length") or ["0"])
-        known = len(lengths) == 1 and bool(re.fullmatch("[0-9]{1,18}", *lengths)) and "Transfer-Encoding" not in self.headers
+        known = (
+            len(lengths) == 1
+            and bool(re.fullmatch("[0-9]{1,18}", *lengths))
+            and "Transfer-Encoding" not in self.headers
+        )
         self.length = int(*lengths) if known else 0
         if not known or self.length and self.command != "POST":
             self.close_connection = True
@@ -817,15 +1066,20 @@ class Handler(BaseHTTPRequestHandler):
             u = urlsplit(self.path)
             path = unquote(u.path)
             asking = path.startswith(ask.PREFIX)
-            if asking and (not lib.allowed_host(self.headers.get("Host"), self.path) or
-                           self.headers.get("Origin", lib.address) != lib.address or
-                           self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")):
+            if asking and (
+                not lib.allowed_host(self.headers.get("Host"), self.path)
+                or self.headers.get("Origin", lib.address) != lib.address
+                or self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")
+            ):
                 self.close_connection = True
                 self.answer(*lib.reply(403, {"error": "Only Compendium's own pages can ask."}))
                 return
             if not lib.allowed_host(self.headers.get("Host"), self.path):
-                status, headers, data = 421, {"Content-Type": "text/plain; charset=utf-8"}, \
-                    b"This server answers only to its own address.\n"
+                status, headers, data = (
+                    421,
+                    {"Content-Type": "text/plain; charset=utf-8"},
+                    b"This server answers only to its own address.\n",
+                )
             else:
                 closed = True
                 try:
@@ -839,7 +1093,9 @@ class Handler(BaseHTTPRequestHandler):
                             status, headers, data = lib.add(file, self.headers, length, self.rfile)
                         elif path == ask.PREFIX + "attach":
                             self.close_connection = True
-                            status, headers, data = lib.attach(dict(parse_qsl(u.query)).get("file", ""), self.headers, length, self.rfile)
+                            status, headers, data = lib.attach(
+                                dict(parse_qsl(u.query)).get("file", ""), self.headers, length, self.rfile
+                            )
                         elif path == ask.PREFIX + "photo":
                             self.close_connection = True
                             status, headers, data = lib.add_photo(self.headers, length, self.rfile)
@@ -861,8 +1117,14 @@ class Handler(BaseHTTPRequestHandler):
                     if asking:
                         self.answer(*lib.reply(500, {"error": "Compendium could not finish this request."}))
                         return
-                    status, headers, data = 500, {"Content-Type": "text/plain; charset=utf-8"}, \
-                        ("Compendium couldn’t load this page" + (".\n" if closed else ":\n\n" + traceback.format_exc())).encode()
+                    status, headers, data = (
+                        500,
+                        {"Content-Type": "text/plain; charset=utf-8"},
+                        (
+                            "Compendium couldn’t load this page"
+                            + (".\n" if closed else ":\n\n" + traceback.format_exc())
+                        ).encode(),
+                    )
             self.answer(status, headers, data)
         finally:
             with lib.state:
@@ -909,6 +1171,7 @@ def main(argv: list[str]) -> None:
     a = ap.parse_args(argv)
     if sys.stderr is None:  # Windows started the service, without a window (startup.py)
         from compendium.library import startup
+
         sys.stdout = sys.stderr = open(startup.log_file(a.port), "w", encoding="utf-8", buffering=1)  # noqa: SIM115
     data = config.folder(a.data)
     cfg, problems = config.settings(data)
@@ -942,6 +1205,7 @@ def main(argv: list[str]) -> None:
 
         class Server6(Server):
             address_family = socket.AF_INET6
+
         try:
             servers = [Server(("127.0.0.1", port), Handler)]
         except OSError as e:

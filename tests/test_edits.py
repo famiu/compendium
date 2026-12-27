@@ -1,4 +1,5 @@
 """Tests of the changes made to YAML files as text (edits.py)."""
+
 import copy
 import random
 import tempfile
@@ -47,29 +48,46 @@ class Edited(unittest.TestCase):
         return [x for x in old if x not in new], [x for x in new if x not in old]
 
     def test_a_value_keeps_its_comment(self):
-        self.assertEqual(self.lines(lambda t: t.update(name="Autumn 2026")),
-                         (["name: Fall 2026   # as on the portal"], ["name: Autumn 2026   # as on the portal"]))
+        self.assertEqual(
+            self.lines(lambda t: t.update(name="Autumn 2026")),
+            (["name: Fall 2026   # as on the portal"], ["name: Autumn 2026   # as on the portal"]),
+        )
 
     def test_a_value_that_needs_quotes_gets_them(self):
         for name in ("A: B", "true", " x", "x #y", "- x", "#x", "{x}", "it's", 'a "b"', "x:"):
-            self.assertEqual(resolve.loads(edit(TERM, lambda t, n=name: t["courses"][1].update(name=n)))["courses"][1]["name"], name)
+            self.assertEqual(
+                resolve.loads(edit(TERM, lambda t, n=name: t["courses"][1].update(name=n)))["courses"][1]["name"], name
+            )
         self.assertIn('name: "a, b"', edit(TERM, lambda t: t["courses"][1].update(name="a, b")))
 
     def test_a_course_gets_a_class_and_loses_one(self):
-        self.assertEqual(self.lines(lambda t: t["courses"][0]["slots"].append("Fri 10:00-11:00 @ N1")), ([], ["      - Fri 10:00-11:00 @ N1"]))
-        self.assertEqual(self.lines(lambda t: t["courses"][0]["slots"].pop()), (["      - Wed 09:00-10:30 @ S2.14"], []))
+        self.assertEqual(
+            self.lines(lambda t: t["courses"][0]["slots"].append("Fri 10:00-11:00 @ N1")),
+            ([], ["      - Fri 10:00-11:00 @ N1"]),
+        )
+        self.assertEqual(
+            self.lines(lambda t: t["courses"][0]["slots"].pop()), (["      - Wed 09:00-10:30 @ S2.14"], [])
+        )
         self.assertEqual(self.lines(lambda t: t["courses"][0].pop("slots"))[1], [])
 
     def test_courses_are_added_in_the_way_of_those_there(self):
         course = {"code": "NEW1", "name": "New", "slots": ["Mon 09:00-10:30 @ A"]}
-        self.assertEqual(self.lines(lambda t: t["courses"].append(course)), ([], ["  - {code: NEW1, name: New, slots: [Mon 09:00-10:30 @ A]}"]))
+        self.assertEqual(
+            self.lines(lambda t: t["courses"].append(course)),
+            ([], ["  - {code: NEW1, name: New, slots: [Mon 09:00-10:30 @ A]}"]),
+        )
         out = edit("name: X\n", lambda t: t.update(courses=[course]))
-        self.assertEqual(out, "name: X\n\ncourses:\n  - code: NEW1\n    name: New\n    slots:\n      - Mon 09:00-10:30 @ A\n")
+        self.assertEqual(
+            out, "name: X\n\ncourses:\n  - code: NEW1\n    name: New\n    slots:\n      - Mon 09:00-10:30 @ A\n"
+        )
 
     def test_an_empty_list_fills_and_empties(self):
         change = {"date": "2026-10-05", "course": "BIO101", "kind": "Slots", "slots": ["Tue 09:00-10:30 @ S2.14"]}
         out = edit(TERM, lambda t: t["changes"].append(change))
-        self.assertIn("changes:  # none yet\n  - {date: 2026-10-05, course: BIO101, kind: Slots, slots: [Tue 09:00-10:30 @ S2.14]}\nevents:\n", out)
+        self.assertIn(
+            "changes:  # none yet\n  - {date: 2026-10-05, course: BIO101, kind: Slots, slots: [Tue 09:00-10:30 @ S2.14]}\nevents:\n",
+            out,
+        )
         self.assertIn("changes: []", edit(out, lambda t: t["changes"].clear()))
 
     def test_a_deleted_course_takes_only_its_lines(self):
@@ -89,15 +107,29 @@ class Edited(unittest.TestCase):
         """Any change either comes out as asked or is refused, and nearly none is refused."""
         dice, refused = random.Random(3), 0
         for _ in range(400):
+
             def make(t):
                 for _ in range(dice.randint(1, 4)):
                     c = dice.choice(t["courses"]) if t["courses"] else {}
-                    dice.choice([
-                        lambda: t.update(name=dice.choice(["Z", "a: b", "x, y"])), lambda: t.pop("events", 0), lambda: t.update(last_class="2026-12-01"),
-                        lambda: c.update(name=dice.choice(["Q", "r, s", "t: u"])), lambda: c.pop("slots", 0), lambda: c.update(slots=["Sun 08:00-09:00 @ 1, 2", "Mon 08:00-09:00 @ 1"]),
-                        lambda: c.update(code="C" + str(dice.randint(0, 99))), lambda: t["courses"].remove(c) if c else 0,
-                        lambda: t["courses"].insert(dice.randint(0, len(t["courses"])), {"code": "N" + str(dice.randint(0, 99)), "name": "n"}),
-                        lambda: t["changes"].append({"date": "2026-10-05", "course": "X", "kind": "Dropped"}), lambda: c.update(section="B")])()
+                    dice.choice(
+                        [
+                            lambda: t.update(name=dice.choice(["Z", "a: b", "x, y"])),
+                            lambda: t.pop("events", 0),
+                            lambda: t.update(last_class="2026-12-01"),
+                            lambda: c.update(name=dice.choice(["Q", "r, s", "t: u"])),
+                            lambda: c.pop("slots", 0),
+                            lambda: c.update(slots=["Sun 08:00-09:00 @ 1, 2", "Mon 08:00-09:00 @ 1"]),
+                            lambda: c.update(code="C" + str(dice.randint(0, 99))),
+                            lambda: t["courses"].remove(c) if c else 0,
+                            lambda: t["courses"].insert(
+                                dice.randint(0, len(t["courses"])),
+                                {"code": "N" + str(dice.randint(0, 99)), "name": "n"},
+                            ),
+                            lambda: t["changes"].append({"date": "2026-10-05", "course": "X", "kind": "Dropped"}),
+                            lambda: c.update(section="B"),
+                        ]
+                    )()
+
             try:
                 edit(TERM, make)
             except edits.Unchanged:
@@ -113,7 +145,9 @@ class Config(unittest.TestCase):
             before = (data / config.CONFIG).read_text(encoding="utf-8")
             config.change(data, site={"port": 9000}, calendar={"reminders": {"time": "08:00", "Exam": ["2d", "1d"]}})
             text = (data / config.CONFIG).read_text(encoding="utf-8")
-            self.assertEqual(text, before + 'site:\n  port: 9000\ncalendar:\n  reminders:\n    time: "08:00"\n    Exam: [2d, 1d]\n')
+            self.assertEqual(
+                text, before + 'site:\n  port: 9000\ncalendar:\n  reminders:\n    time: "08:00"\n    Exam: [2d, 1d]\n'
+            )
             config.change(data, site={"port": None})
             self.assertNotIn("site", yaml.safe_load((data / config.CONFIG).read_text(encoding="utf-8")))
             with self.assertRaises(ValueError):
@@ -136,6 +170,7 @@ class Config(unittest.TestCase):
             def meanwhile(raw):
                 (data / config.CONFIG).write_text("site: {port: 9999}\n", encoding="utf-8")
                 return real(raw)
+
             with mock.patch.object(config, "problems_in", meanwhile), self.assertRaises(edits.Changed):
                 config.change(data, site={"name": "Mine"})
             self.assertEqual((data / config.CONFIG).read_text(encoding="utf-8"), "site: {port: 9999}\n")
@@ -151,7 +186,9 @@ class Layout(unittest.TestCase):
         text = "k: [one,  # the first\n  two,\n  three]\n"
         with self.assertRaises(edits.Unchanged):
             edits.edited(text, {"k": ["one", "three"]}, yaml.safe_load, "x")
-        self.assertEqual(edits.edited("k: [one, two, three]\n", {"k": ["one", "three"]}, yaml.safe_load, "x"), "k: [one, three]\n")
+        self.assertEqual(
+            edits.edited("k: [one, two, three]\n", {"k": ["one", "three"]}, yaml.safe_load, "x"), "k: [one, three]\n"
+        )
 
 
 if __name__ == "__main__":

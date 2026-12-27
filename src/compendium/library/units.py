@@ -5,6 +5,7 @@ first request and which exits by itself when idle.
 The student's agent runs as a child of the service and needs the user's
 settings and the network. Diagram code runs separately under artist.guard.
 """
+
 import os
 import re
 import shutil
@@ -65,11 +66,11 @@ def programs(exe: Path) -> str:
 
 
 def service_text(exe: Path, data: Path, port: int) -> str:
-    return f"""# Written by compendium setup. Started by {unit(port, 'socket').name} on the first request;
+    return f"""# Written by compendium setup. Started by {unit(port, "socket").name} on the first request;
 # exits by itself after site.idle_minutes without one.
 [Unit]
 Description=Compendium on port {port}
-Requires={unit(port, 'socket').name}
+Requires={unit(port, "socket").name}
 
 [Service]
 ExecStart={quoted(str(exe))} serve --port {port} --data {quoted(str(data))}
@@ -91,6 +92,7 @@ def installed() -> dict[int, Path]:
 
 def systemctl(*args: str) -> None:
     from compendium.library.service import Failed
+
     r = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, errors="replace")
     if r.returncode:
         raise Failed(f"systemctl {' '.join(args)} failed: {r.stderr.strip()}")
@@ -99,7 +101,13 @@ def systemctl(*args: str) -> None:
 def show(folder: Path) -> bool:
     """Open a folder in the file manager; whether that could be done."""
     try:
-        subprocess.Popen(["xdg-open", str(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        subprocess.Popen(
+            ["xdg-open", str(folder)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
     except OSError:
         return False
     return True
@@ -114,7 +122,11 @@ def apply(exe: Path, data: Path, port: int) -> None:
     stops, so the next request starts one with the package as it is now."""
     texts = {"socket": socket_text(port), "service": service_text(exe, data, port)}
     socket = unit(port, "socket").name
-    changed = [k for k, text in texts.items() if not unit(port, k).is_file() or unit(port, k).read_text(encoding="utf-8") != text]
+    changed = [
+        k
+        for k, text in texts.items()
+        if not unit(port, k).is_file() or unit(port, k).read_text(encoding="utf-8") != text
+    ]
     folder().mkdir(parents=True, exist_ok=True)
     for kind in changed:
         unit(port, kind).write_text(texts[kind], encoding="utf-8")

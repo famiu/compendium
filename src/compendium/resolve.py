@@ -27,6 +27,7 @@ course folders are named by folders in .compendium/config.yaml, two folders abov
 TERM_DIR (references/config.schema.json). These commands assume both files
 are valid (compendium term check) and never write anything.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -51,11 +52,14 @@ NO_NOTES = ("No notes", "No new material")  # the class ran; no notes are expect
 ASSESSED = ("Exam period", "Exam", "Assessment", "Deadline")  # event kinds that keep a term going after last_class
 NO_CLASSES = "no classes recorded (no first_class)"
 ORIGINALS, TRANSCRIBED = "Class Notes/Originals", "Class Notes/Transcribed"  # in a course's folder
-SLOT = re.compile(r"(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{2}:\d{2})-(\d{2}:\d{2})"
-                  r"(?: every (\d+) weeks from (\d{4}-\d{2}-\d{2}))?(?: @ (\S.*))?")
+SLOT = re.compile(
+    r"(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{2}:\d{2})-(\d{2}:\d{2})"
+    r"(?: every (\d+) weeks from (\d{4}-\d{2}-\d{2}))?(?: @ (\S.*))?"
+)
 
 
 # ---- class notes ----------------------------------------------------------------
+
 
 def note_date(name: str) -> dt.date | None:
     """The date of the class whose notes a file holds, by its name: <YYYY-MM-DD>[_<whose>].<ext>;
@@ -83,8 +87,14 @@ def note_files(course: Path, kind: str) -> list[Path]:
     folder = course / kind
     if not folder.is_dir():
         return []
-    return sorted(f for f in folder.iterdir() if f.is_file() and not f.name.startswith(".") and f.stem
-                  and (f.suffix == ".md" if kind == TRANSCRIBED else f.suffix))
+    return sorted(
+        f
+        for f in folder.iterdir()
+        if f.is_file()
+        and not f.name.startswith(".")
+        and f.stem
+        and (f.suffix == ".md" if kind == TRANSCRIBED else f.suffix)
+    )
 
 
 def main_file(files: list[Path]) -> Path:
@@ -176,6 +186,7 @@ def slot(s: str) -> Slot:
 @dataclass
 class Course:
     """A course the user takes."""
+
     code: str
     name: str
     group: str | None  # courses with the same group are studied together
@@ -291,8 +302,11 @@ class Term:
 
     def events_between(self, start: dt.date, end: dt.date, codes: list[str] | None = None) -> list[Event]:
         """Events overlapping start to end (inclusive) whose scope is All or includes one of codes (any, without codes)."""
-        return [e for e in self.events if e.end >= start and e.start <= end
-                and (not codes or e.scope is None or set(e.scope) & set(codes))]
+        return [
+            e
+            for e in self.events
+            if e.end >= start and e.start <= end and (not codes or e.scope is None or set(e.scope) & set(codes))
+        ]
 
     def classes(self, start: dt.date, end: dt.date, codes: list[str] | None = None) -> list[Class]:
         """Every class from start to end (inclusive), in date and time order."""
@@ -309,6 +323,7 @@ class Term:
 
             def exception(d: dt.date, kind: str, s: Slot) -> Exception_ | None:
                 return next((x for x in excs if (x.date, x.kind) == (d, kind) and x.at in (None, s.start)), None)
+
             d = start
             while d <= end:
                 for s in p.slots_on(d) if p.active(d) and not self.closed(p.code, d) else ():
@@ -327,8 +342,11 @@ class Term:
                 if x.kind == "Moved" and start <= x.to <= end and p.active(x.to):
                     s = next((s for s in p.slots_on(x.date) if s.on(x.date) and x.at in (None, s.start)), None)
                     a, b = (s.start, s.end) if s and not x.time else hours(x.time)
-                    out.append(Class(p, x.to, a, b, x.room or (s.room if s else None), p.teacher_on(x.to), s,
-                                     moved_from=x.date))
+                    out.append(
+                        Class(
+                            p, x.to, a, b, x.room or (s.room if s else None), p.teacher_on(x.to), s, moved_from=x.date
+                        )
+                    )
                 elif x.kind == "Extra" and start <= x.date <= end:
                     a, b = hours(x.time)
                     out.append(Class(p, x.date, a, b, x.room, p.teacher_on(x.date), extra=True))
@@ -337,8 +355,13 @@ class Term:
             of = [x for x in self.exceptions if (x.course, x.date) == (c.course.code, c.date) and c.is_at(x.at)]
             c.exception = next((x for kind in ("Admin only",) + NO_NOTES for x in of if x.kind == kind), None)
             c.missed = any(x.kind == "Missed" for x in of)
-            c.assessments = [e for e in self.events if e.in_class and e.covers(c.course.code, c.date)
-                             and ((c.course.code, c.date) not in several or c.during(e.time))]
+            c.assessments = [
+                e
+                for e in self.events
+                if e.in_class
+                and e.covers(c.course.code, c.date)
+                and ((c.course.code, c.date) not in several or c.during(e.time))
+            ]
         return sorted(out, key=lambda c: (c.date, c.start or "", c.course.code))
 
     def admin_only(self, p: Course) -> set[dt.date]:
@@ -377,7 +400,11 @@ class Term:
         none to come."""
         if self.first_class is None:
             return []
-        return [c for c in self.classes(self.first_class, until, codes) if c.ended(now) and self.status(c, now) in ("no notes filed", "missed")]
+        return [
+            c
+            for c in self.classes(self.first_class, until, codes)
+            if c.ended(now) and self.status(c, now) in ("no notes filed", "missed")
+        ]
 
     def writers(self, c: Class) -> list[str]:
         """Whose notes of the class are filed, by the names of its transcripts, or of its
@@ -395,9 +422,16 @@ def load(term_dir: Path, raw: dict | None = None, whole: bool = False) -> Term:
     template = folders.folder_templates(term_dir.parent.parent)["course"]
     courses: dict[str, Course] = {}
     for c in raw["courses"]:
-        courses[c["code"]] = Course(c["code"], c["name"], c.get("group"), folders.course_folder(template, c), c.get("teacher"),
-                                    [slot(x) for x in c.get("slots", [])],
-                                    c.get("grade"), None if c.get("section") is None else str(c["section"]))
+        courses[c["code"]] = Course(
+            c["code"],
+            c["name"],
+            c.get("group"),
+            folders.course_folder(template, c),
+            c.get("teacher"),
+            [slot(x) for x in c.get("slots", [])],
+            c.get("grade"),
+            None if c.get("section") is None else str(c["section"]),
+        )
     for c in raw.get("changes", []):
         p = courses.get(c["course"])
         if not p:  # records.entry_errors reports it
@@ -409,35 +443,71 @@ def load(term_dir: Path, raw: dict | None = None, whole: bool = False) -> Term:
         elif kind == "Dropped":
             p.dropped = when
         else:
-            value = {"Slots": lambda: [slot(x) for x in c["slots"]], "Slot": lambda: slot(c["slot"]),
-                     "Teacher": lambda: c["teacher"]}[kind]()
+            value = {
+                "Slots": lambda: [slot(x) for x in c["slots"]],
+                "Slot": lambda: slot(c["slot"]),
+                "Teacher": lambda: c["teacher"],
+            }[kind]()
             p.changes.append((when, kind, value))
     for p in courses.values():
         p.changes.sort(key=lambda t: t[0])
-    events = [Event(date(e["date"]), date(e.get("to", e["date"])), None if e["scope"] == "All" else e["scope"],
-                    e["kind"], e["title"], e.get("time"), e.get("room"), e.get("in_class", False),
-                    e.get("tentative", False), [int(r[:-1]) for r in e["remind"]] if "remind" in e else None, e.get("details"))
-              for e in raw.get("events", [])]
-    exceptions = [Exception_(date(x["date"]), x["course"], x["kind"], x.get("at"), date(x["to"]) if "to" in x else None,
-                             x.get("time"), x.get("room"))
-                  for x in raw.get("exceptions", [])]
+    events = [
+        Event(
+            date(e["date"]),
+            date(e.get("to", e["date"])),
+            None if e["scope"] == "All" else e["scope"],
+            e["kind"],
+            e["title"],
+            e.get("time"),
+            e.get("room"),
+            e.get("in_class", False),
+            e.get("tentative", False),
+            [int(r[:-1]) for r in e["remind"]] if "remind" in e else None,
+            e.get("details"),
+        )
+        for e in raw.get("events", [])
+    ]
+    exceptions = [
+        Exception_(
+            date(x["date"]),
+            x["course"],
+            x["kind"],
+            x.get("at"),
+            date(x["to"]) if "to" in x else None,
+            x.get("time"),
+            x.get("room"),
+        )
+        for x in raw.get("exceptions", [])
+    ]
     if not whole and any(p.dropped for p in courses.values()):
+
         def taken(code: str, d: dt.date) -> bool:
             p = courses.get(code)
             return not (p and p.dropped and d > p.dropped)
+
         for e in events:
             e.scope = e.scope and [code for code in e.scope if taken(code, e.start)]
         events = [e for e in events if e.scope != []]
         exceptions = [x for x in exceptions if taken(x.course, x.date)]
-    return Term(term_dir, raw["name"], int(raw["number"]), date(raw["first_class"]) if "first_class" in raw else None,
-                    date(raw["last_class"]) if "last_class" in raw else None, courses, events, exceptions)
+    return Term(
+        term_dir,
+        raw["name"],
+        int(raw["number"]),
+        date(raw["first_class"]) if "first_class" in raw else None,
+        date(raw["last_class"]) if "last_class" in raw else None,
+        courses,
+        events,
+        exceptions,
+    )
 
 
 # ---- terms by date ---------------------------------------------------------
 
+
 @dataclass
 class Selection:
     """The terms to show on a date."""
+
     state: str  # active, upcoming, archive or none
     terms: list[Term]  # every active one, the latest started first; else the one shown instead, if any
 
@@ -493,8 +563,11 @@ def load_all(data: Path) -> tuple[list[Term], dict[Path, str]]:
 def describe(e: Event) -> str:
     when = f"{e.start}" + (f" to {e.end}" if e.end != e.start else "")
     scope = "All" if e.scope is None else ", ".join(e.scope)
-    extra = [x for x in (e.time, e.room and f"@ {e.room}", e.in_class and "in class",
-                         e.tentative and "tentative", e.details) if x]
+    extra = [
+        x
+        for x in (e.time, e.room and f"@ {e.room}", e.in_class and "in class", e.tentative and "tentative", e.details)
+        if x
+    ]
     return f"{when} | {scope} | {e.kind} | {e.title}" + "".join(f" | {x}" for x in extra)
 
 
@@ -527,13 +600,22 @@ def main(argv: list[str]) -> None:
         for c in term.classes(a.start or term.first_class, a.end or today, a.course):
             time = f"{c.start}-{c.end}" if c.start else "time not set"
             status, writers = term.status(c, now), term.writers(c)
-            notes = [n for n in (c.missed and status != "missed" and "missed",
-                                 writers and f"notes by {' and '.join(writers)}",
-                                 c.moved_from and f"moved from {c.moved_from}", c.extra and "extra class",
-                                 c.changed and "changed") if n]
+            notes = [
+                n
+                for n in (
+                    c.missed and status != "missed" and "missed",
+                    writers and f"notes by {' and '.join(writers)}",
+                    c.moved_from and f"moved from {c.moved_from}",
+                    c.extra and "extra class",
+                    c.changed and "changed",
+                )
+                if n
+            ]
             notes += [f"{e.title}{' (tentative)' if e.tentative else ''}" for e in c.assessments]
-            print(f"{c.date} {DAYS[c.date.weekday()]} | {c.course.code} | {time} @ {c.room or '?'} | "
-                  f"{status}" + "".join(f" | {n}" for n in notes))
+            print(
+                f"{c.date} {DAYS[c.date.weekday()]} | {c.course.code} | {time} @ {c.room or '?'} | "
+                f"{status}" + "".join(f" | {n}" for n in notes)
+            )
     elif a.command == "schedule":
         d = a.date or today
         for p in term.courses.values():

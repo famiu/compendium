@@ -11,6 +11,7 @@ as needing a PDF, and each text version as orphaned or with bad front matter; do
 front matter and anything stray in Materials/, and not on work still to do. The
 listing never writes anything.
 """
+
 import contextlib
 import hashlib
 import io
@@ -116,8 +117,12 @@ class Data(unittest.TestCase):
 
     def listing(self, *args: str) -> list[str]:
         """The lines `compendium materials` prints for the term, run as a program."""
-        out = subprocess.run([sys.executable, "-m", "compendium", "materials", str(self.term), *args],
-                             capture_output=True, text=True, check=True)
+        out = subprocess.run(
+            [sys.executable, "-m", "compendium", "materials", str(self.term), *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         return out.stdout.splitlines()
 
     def snapshot(self) -> dict[str, tuple[int, int]]:
@@ -139,19 +144,22 @@ class Listing(Data):
         self.original(CHM, "Lecture 6.pptx", b"six")
         self.original(CHM, "Lecture 7.pdf", b"seven")
         self.original(CHM, "Lecture 7.pptx", b"seven")
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            f"CHM1101 | Lecture 2.pdf | unconverted | sha256 {unconverted}",
-            "CHM1101 | Lecture 4.pdf | stale | sha256 " + sha(b"four"),
-            "CHM1101 | Lecture 5.md | bad front matter: source is "
-            "'Chemistry 2 [W]/Materials/Originals/Wrong.pdf', expected "
-            "'Chemistry 2 [W]/Materials/Originals/Lecture 5.pdf'",
-            f"CHM1101 | Lecture 6.pptx | unconverted | sha256 {sha(b'six')}",
-            f"CHM1101 | Lecture 7.pdf | unconverted | sha256 {sha(b'seven')}",
-            "CHM1101 | Lecture 7.pptx | copy of Lecture 7.pdf",
-            "CHM1101 | Old/Gone.md | orphaned",
-            "CHM1101 | Unit 1/Lecture 1.pdf | converted",
-            f"CHM1101 | Unit 1/Lecture 3.pdf | stale | sha256 {sha(b'three')}",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                f"CHM1101 | Lecture 2.pdf | unconverted | sha256 {unconverted}",
+                "CHM1101 | Lecture 4.pdf | stale | sha256 " + sha(b"four"),
+                "CHM1101 | Lecture 5.md | bad front matter: source is "
+                "'Chemistry 2 [W]/Materials/Originals/Wrong.pdf', expected "
+                "'Chemistry 2 [W]/Materials/Originals/Lecture 5.pdf'",
+                f"CHM1101 | Lecture 6.pptx | unconverted | sha256 {sha(b'six')}",
+                f"CHM1101 | Lecture 7.pdf | unconverted | sha256 {sha(b'seven')}",
+                "CHM1101 | Lecture 7.pptx | copy of Lecture 7.pdf",
+                "CHM1101 | Old/Gone.md | orphaned",
+                "CHM1101 | Unit 1/Lecture 1.pdf | converted",
+                f"CHM1101 | Unit 1/Lecture 3.pdf | stale | sha256 {sha(b'three')}",
+            ],
+        )
 
     def test_names_with_digits_and_superscripts_are_listed_in_natural_order(self):
         names = ["Lecture 2.pdf", "Lecture 10.pdf", "Lecture 10².pdf"]
@@ -175,12 +183,15 @@ class Listing(Data):
         self.write(f"{TERM}/{CHM}/Materials/Transcribed/c.md", "---\nsource: [unclosed\n---\n")
         self.original(CHM, "d.pdf", b"d")
         self.write(f"{TERM}/{CHM}/Materials/Transcribed/d.md", "---\n_sha256: abc\n---\n")
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            "CHM1101 | a.md | bad front matter: no front matter between --- lines",
-            "CHM1101 | b.md | bad front matter: no front matter between --- lines",
-            "CHM1101 | c.md | bad front matter: front matter is not valid YAML",
-            "CHM1101 | d.md | bad front matter: no source",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                "CHM1101 | a.md | bad front matter: no front matter between --- lines",
+                "CHM1101 | b.md | bad front matter: no front matter between --- lines",
+                "CHM1101 | c.md | bad front matter: front matter is not valid YAML",
+                "CHM1101 | d.md | bad front matter: no source",
+            ],
+        )
 
     def test_a_symlink_counts_as_a_file_and_a_broken_one_is_unreadable(self):
         target = self.write("Other/real.pdf", b"linked")
@@ -188,10 +199,13 @@ class Listing(Data):
         originals.mkdir(parents=True)
         os.symlink(target, originals / "link.pdf")
         os.symlink(self.tmp / "nowhere.pdf", originals / "broken.pdf")
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            "CHM1101 | broken.pdf | unreadable",
-            f"CHM1101 | link.pdf | unconverted | sha256 {sha(b'linked')}",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                "CHM1101 | broken.pdf | unreadable",
+                f"CHM1101 | link.pdf | unconverted | sha256 {sha(b'linked')}",
+            ],
+        )
 
     def test_a_skipped_course_gives_one_line_and_its_text_versions_are_not_orphans(self):
         self.write(f"{TERM}/{BIO}/Materials/Transcribed/Unit 1/Lecture 1.md", text_version("x", None))
@@ -214,47 +228,60 @@ class Copies(Data):
         self.original(CHM, "Mid/Lecture 1.pptx", b"pptx")
         self.original(CHM, "Mid/Lecture 1.docx", b"docx")
         self.text(CHM, "Mid/Lecture 1.pptx", sha(b"pptx"))
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            "CHM1101 | Mid/Lecture 1.docx | copy of Lecture 1.pptx",
-            "CHM1101 | Mid/Lecture 1.pptx | converted",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                "CHM1101 | Mid/Lecture 1.docx | copy of Lecture 1.pptx",
+                "CHM1101 | Mid/Lecture 1.pptx | converted",
+            ],
+        )
 
     def test_captions_and_recordings_are_items_of_their_own(self):
         self.original(CHM, "Lecture 4.pdf", b"slides")
         self.original(CHM, "Lecture 4.vtt", b"captions")
         self.original(CHM, "Lecture 5.mp4", b"video")
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            f"CHM1101 | Lecture 4.pdf | unconverted | sha256 {sha(b'slides')}",
-            "CHM1101 | Lecture 4.vtt | text already: read it as it is",
-            "CHM1101 | Lecture 5.mp4 | cannot be converted",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                f"CHM1101 | Lecture 4.pdf | unconverted | sha256 {sha(b'slides')}",
+                "CHM1101 | Lecture 4.vtt | text already: read it as it is",
+                "CHM1101 | Lecture 5.mp4 | cannot be converted",
+            ],
+        )
 
     def test_only_what_changed(self):
         self.original(CHM, "Lecture 1.pdf", b"new")
         self.text(CHM, "Lecture 1.pdf", sha(b"old"))
         self.original(CHM, "Lecture 2.pdf", b"two")
-        self.assertEqual(self.listing("--course", "CHM1101", "--stale"),
-                         [f"CHM1101 | Lecture 1.pdf | stale | sha256 {sha(b'new')}"])
+        self.assertEqual(
+            self.listing("--course", "CHM1101", "--stale"), [f"CHM1101 | Lecture 1.pdf | stale | sha256 {sha(b'new')}"]
+        )
 
     def test_a_text_version_made_from_another_copy_is_bad_front_matter(self):
         self.original(CHM, "Mid/Lecture 1.pdf", b"pdf")
         pptx = self.original(CHM, "Mid/Lecture 1.pptx", b"pptx")
         self.text(CHM, "Mid/Lecture 1.pptx", pptx)
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            "CHM1101 | Mid/Lecture 1.md | bad front matter: source is "
-            "'Chemistry 2 [W]/Materials/Originals/Mid/Lecture 1.pptx', expected "
-            "'Chemistry 2 [W]/Materials/Originals/Mid/Lecture 1.pdf'",
-            "CHM1101 | Mid/Lecture 1.pptx | copy of Lecture 1.pdf",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                "CHM1101 | Mid/Lecture 1.md | bad front matter: source is "
+                "'Chemistry 2 [W]/Materials/Originals/Mid/Lecture 1.pptx', expected "
+                "'Chemistry 2 [W]/Materials/Originals/Mid/Lecture 1.pdf'",
+                "CHM1101 | Mid/Lecture 1.pptx | copy of Lecture 1.pdf",
+            ],
+        )
 
     def test_the_same_stem_in_different_folders_is_not_grouped(self):
         pdf = self.original(CHM, "Mid/Lecture 1.pdf", b"pdf")
         final = self.original(CHM, "Final/Lecture 1.pdf", b"final")
         self.text(CHM, "Mid/Lecture 1.pdf", pdf)
-        self.assertEqual(self.listing("--course", "CHM1101"), [
-            f"CHM1101 | Final/Lecture 1.pdf | unconverted | sha256 {final}",
-            "CHM1101 | Mid/Lecture 1.pdf | converted",
-        ])
+        self.assertEqual(
+            self.listing("--course", "CHM1101"),
+            [
+                f"CHM1101 | Final/Lecture 1.pdf | unconverted | sha256 {final}",
+                "CHM1101 | Mid/Lecture 1.pdf | converted",
+            ],
+        )
 
 
 class Doctor(Data):

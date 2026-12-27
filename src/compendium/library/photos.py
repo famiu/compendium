@@ -1,4 +1,5 @@
 """Photos of the student's work, added to an answer: kept in the compendium folder for the agent to see."""
+
 import re
 import uuid
 from pathlib import Path

@@ -5,6 +5,7 @@ for a page: it numbers the sets, letters the parts, adds up a problem's marks an
 that says nothing of the right one. in_answer() leaves of them what an answer in Ask may hold. The page's script
 (assets/questions.js) checks a choice.
 """
+
 import hashlib
 import re
 from dataclasses import dataclass, field
@@ -20,6 +21,7 @@ PRIORITY = {"first": "Do first", "if-time": "If time", "skip": "Safe to skip"}
 @dataclass
 class Question:
     """A problem or a part of one: where its block opens and closes in the tokens, and what is straight in it."""
+
     start: int
     line: int
     kind: str
@@ -98,13 +100,25 @@ def read(tokens: list) -> tuple[list[Question], list[str]]:
             q.answers.append((kind or "numeric", line))
         elif q and kind == "solution" and t.nesting == 1:
             q.solution = t.map[1]
-        if sets and sets[-1]["problems"] and t.map and t.nesting >= 0 and t.level == sets[-1]["level"] and kind != "problem":
+        if (
+            sets
+            and sets[-1]["problems"]
+            and t.map
+            and t.nesting >= 0
+            and t.level == sets[-1]["level"]
+            and kind != "problem"
+        ):
             at(line, "what the problems of a <set> share goes before the first of them")
     for q in [x for p in out for x in (p, *p.parts)]:
-        last = q.solution and next((t for t in tokens[q.start:q.end] if t.map and t.nesting >= 0 and t.map[0] >= q.solution), None)
+        last = q.solution and next(
+            (t for t in tokens[q.start : q.end] if t.map and t.nesting >= 0 and t.map[0] >= q.solution), None
+        )
         if last:
-            at(last.map[0] + 1, f"nothing follows a {q.kind}'s last solution, which closes on line {q.solution}; "
-               f"put this in the solution or after the {q.kind}")
+            at(
+                last.map[0] + 1,
+                f"nothing follows a {q.kind}'s last solution, which closes on line {q.solution}; "
+                f"put this in the solution or after the {q.kind}",
+            )
     return out, wrong
 
 
@@ -116,7 +130,7 @@ def attribute_problems(kind: str, attrs: dict) -> list[str]:
     for key, value in attrs.items():
         if key == "untaught":
             if value != "true":
-                out.append('it is untaught="true", or without \'untaught\'')
+                out.append("it is untaught=\"true\", or without 'untaught'")
         elif not value.strip() and key != "id":
             out.append(f"attribute '{key}' needs a value")
         elif key == "priority" and value not in PRIORITY:
@@ -129,7 +143,7 @@ def attribute_problems(kind: str, attrs: dict) -> list[str]:
 def exam_marks(q: Question) -> list[tuple[int, str]]:
     """Every answer in an exam has marks. A single allocation for several parts gives each an equal share."""
     wrong = []
-    for item in ([q] if "marks" in q.attrs else q.parts or [q]):
+    for item in [q] if "marks" in q.attrs else q.parts or [q]:
         marks = item.attrs.get("marks", "")
         if not marks:
             wrong.append((item.line, f'give each {item.kind} in an exam marks, as in marks="2"'))
@@ -138,7 +152,9 @@ def exam_marks(q: Question) -> list[tuple[int, str]]:
             if not marks.isascii() or not halves or halves != int(halves):
                 wrong.append((item.line, "give the answer a positive number of whole or half marks"))
             elif item.parts and int(halves) % len(item.parts):
-                wrong.append((item.line, "these marks cannot be shared equally in half marks; put marks on each <part> instead"))
+                wrong.append(
+                    (item.line, "these marks cannot be shared equally in half marks; put marks on each <part> instead")
+                )
     return wrong
 
 
@@ -165,7 +181,11 @@ def in_answer(tokens: list, env: dict) -> list:
         if kind != "choices" or t.nesting != 1:
             out.append(t)
             continue
-        end = next(n for n in range(i, len(tokens)) if tokens[n].type == "container_choices_close" and tokens[n].level == t.level + len(held))
+        end = next(
+            n
+            for n in range(i, len(tokens))
+            if tokens[n].type == "container_choices_close" and tokens[n].level == t.level + len(held)
+        )
         inside = tokens[i:end]
         for x in (*inside, tokens[end]):
             x.level -= len(held)
@@ -203,7 +223,7 @@ def arrange(tokens: list, text: str) -> list:
     for q in found:
         for n, p in enumerate(q.parts, 1):
             if "exam" in tokens[q.start].meta and NUMBER.fullmatch(q.attrs.get("marks", "")):
-                p.attrs["marks"] = f'{(Decimal(q.attrs["marks"]) / len(q.parts)).normalize():f}'
+                p.attrs["marks"] = f"{(Decimal(q.attrs['marks']) / len(q.parts)).normalize():f}"
             tokens[p.start].meta["letter"] = letters(n)
         if marks := total(q.parts):
             q.attrs.setdefault("marks", marks)
@@ -227,17 +247,34 @@ def arrange(tokens: list, text: str) -> list:
         i += 1
         if kind != "choices" or t.nesting != 1:
             continue
-        end = next(n for n in range(i, len(tokens)) if tokens[n].type == "container_choices_close" and tokens[n].level == t.level)
+        end = next(
+            n
+            for n in range(i, len(tokens))
+            if tokens[n].type == "container_choices_close" and tokens[n].level == t.level
+        )
         items, before, after = [], [], []
         for x in tokens[i:end]:
             if x.type == "list_item_open" and x.level == t.level + 2:
                 items.append([])
-            (items[-1] if items and x.type != "bullet_list_close" or items and x.level > t.level + 1 else after if items else before).append(x)
+            (
+                items[-1]
+                if items and x.type != "bullet_list_close" or items and x.level > t.level + 1
+                else after
+                if items
+                else before
+            ).append(x)
         if t.meta["attrs"].get("shuffle") != "false":
-            items.sort(key=lambda x: hashlib.sha256((asked + "\n".join(lines[x[0].map[0]:x[0].map[1]]).partition("]")[2].strip()).encode()).digest())
+            items.sort(
+                key=lambda x: hashlib.sha256(
+                    (asked + "\n".join(lines[x[0].map[0] : x[0].map[1]]).partition("]")[2].strip()).encode()
+                ).digest()
+            )
         for n, x in enumerate(items):
             x[0].meta["choice"] = n
-        t.meta |= {"right": next((n for n, x in enumerate(items) if x[0].meta.get("right")), 0), "columns": columns(items)}
+        t.meta |= {
+            "right": next((n for n, x in enumerate(items) if x[0].meta.get("right")), 0),
+            "columns": columns(items),
+        }
         out += [*before, *(y for x in items for y in x), *after]
         i = end
     return out
@@ -245,7 +282,11 @@ def arrange(tokens: list, text: str) -> list:
 
 def columns(items: list[list]) -> int:
     """How many choices go beside one another where there is room: short ones in two or four columns, as on paper."""
-    if any(blocks.name(x) or x.type in ("fence", "table_open", "math_block", "code_block") for item in items for x in item):
+    if any(
+        blocks.name(x) or x.type in ("fence", "table_open", "math_block", "code_block") for item in items for x in item
+    ):
         return 1
-    longest = max(sum(len(re.sub(r"\\[a-zA-Z]+|[{}$^_\\]", "", x.content)) for x in item if x.type == "inline") for item in items)
+    longest = max(
+        sum(len(re.sub(r"\\[a-zA-Z]+|[{}$^_\\]", "", x.content)) for x in item if x.type == "inline") for item in items
+    )
     return 1 if longest > 26 or len(items) < 4 else 4 if longest <= 9 and len(items) == 4 else 2

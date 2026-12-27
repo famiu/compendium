@@ -8,6 +8,7 @@ is published while a record it is made from has an error. No test reaches a gist
 missed class keeps the status of whatever notes of it are filed, and whose they are.
 A class is without notes only once it is over.
 """
+
 import contextlib
 import io
 import os
@@ -29,7 +30,9 @@ grades:
   - {grade: A, points: "4.00"}
 """
 
-FALL = ("Fall 2030", """first_class: 2030-09-02
+FALL = (
+    "Fall 2030",
+    """first_class: 2030-09-02
 last_class: 2030-12-06
 courses:
   - code: M201
@@ -40,24 +43,34 @@ events:
   - {date: 2030-10-15, scope: [M201], kind: Exam, title: Midterm, time: 10:00-12:00}
   - {date: 2030-12-02, scope: [M201], kind: Assessment, title: Quiz 1, in_class: true, tentative: true}
   - {date: 2030-12-12, scope: [M201], kind: Exam, title: Final, time: 10:00-12:00, remind: [2d]}
-""")
-WINTER = ("Winter 2030", """first_class: 2030-12-02
+""",
+)
+WINTER = (
+    "Winter 2030",
+    """first_class: 2030-12-02
 last_class: 2030-12-20
 courses:
   - {code: H110, name: History, slots: ["Mon 08:00-08:50 @ 5", "Tue 14:00-15:30 @ 5"]}
 events:
   - {date: 2030-12-02, scope: [H110], kind: Deadline, title: Essay, time: "09:30"}
-""")
-SPRING = ("Spring 2031", """first_class: 2031-01-13
+""",
+)
+SPRING = (
+    "Spring 2031",
+    """first_class: 2031-01-13
 last_class: 2031-04-25
 courses:
   - {code: P210, name: Physics, slots: ["Tue 09:00-10:30 @ 7"]}
-""")
-SUMMER = ("Summer 2031", """first_class: 2031-05-12
+""",
+)
+SUMMER = (
+    "Summer 2031",
+    """first_class: 2031-05-12
 last_class: 2031-07-25
 courses:
   - {code: C210, name: Chemistry, slots: ["Tue 09:00-10:30 @ 7"]}
-""")
+""",
+)
 GRADED = ("Spring 2030", "courses:\n  - {code: M101, name: Calculus 1, grade: A}\n")
 PLANNED = ("Spring 2031", "courses:\n  - {code: P210, name: Physics}\n")
 
@@ -107,8 +120,9 @@ class Folders(Terms):
     def test_a_name_with_a_slash_has_a_folder_with_a_hyphen(self):
         self.record(("Winter 2030-31", WINTER[1]))
         path = self.folder("Winter 2030-31") / "Term.yaml"
-        path.write_text(path.read_text(encoding="utf-8").replace("name: Winter 2030-31", "name: Winter 2030/31"),
-                        encoding="utf-8")
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("name: Winter 2030-31", "name: Winter 2030/31"), encoding="utf-8"
+        )
         term, errors = records.check(path.parent)
         self.assertEqual(errors, [])
         self.assertEqual(term.name, "Winter 2030/31")
@@ -206,6 +220,7 @@ class Calendar(Terms):
         def uids(ics: str) -> dict[str, str]:
             events = re.findall(r"BEGIN:VEVENT\r\nUID:(\S+)\r\n(.*?)END:VEVENT", ics, re.S)
             return {uid: re.sub(r"DTSTAMP:\S+\r\n", "", body) for uid, body in events}
+
         self.record(FALL)
         alone, _ = self.calendar("2030-11-01")
         self.assertEqual(self.calendar("2030-11-20")[0], alone)
@@ -217,7 +232,7 @@ class Calendar(Terms):
         self.assertLessEqual(uids(alone).items(), both.items())
 
     def test_an_event_has_its_details_in_the_calendar_and_when_listed(self):
-        said = 'Covers sheets 7, 8 and 9. Bring a calculator.'
+        said = "Covers sheets 7, 8 and 9. Bring a calculator."
         name, body = FALL
         detailed = name, body.replace("title: Quiz 1,", f'title: Quiz 1, details: "{said}",')
         self.assertNotEqual(detailed, FALL)
@@ -230,13 +245,19 @@ class Calendar(Terms):
     def publish(self, day: str, live: str) -> list[tuple]:
         """What publish asks gh to change when the gist holds live."""
         calls = []
+
         def gh(*args):
             calls.append(args)
             return live
+
         (self.data / ".compendium").mkdir(exist_ok=True)
         (self.data / ".compendium/config.yaml").write_text("calendar: {gist: abc123}\n", encoding="utf-8")
-        with self.on(day), mock.patch.object(ical, "gh", gh), contextlib.redirect_stdout(io.StringIO()), \
-                contextlib.redirect_stderr(io.StringIO()):
+        with (
+            self.on(day),
+            mock.patch.object(ical, "gh", gh),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
             try:
                 ical.cmd_publish(self.data, False)
             except SystemExit:
@@ -250,14 +271,17 @@ class Calendar(Terms):
         self.assertEqual([c[:2] for c in self.publish("2030-11-01", "old")], [("gist", "edit")])
         self.record(FALL, without(SPRING, "last_class"))
         self.assertEqual(self.publish("2030-11-01", live), [])
-        for broken in (with_(SPRING, "events:\n  - {date: 2031-02-01, scope: [X1], kind: Exam, title: Final}\n"),
-                       with_(SPRING, "events: [")):
+        for broken in (
+            with_(SPRING, "events:\n  - {date: 2031-02-01, scope: [X1], kind: Exam, title: Final}\n"),
+            with_(SPRING, "events: ["),
+        ):
             self.record(FALL, broken)
             self.assertEqual(self.publish("2030-11-01", "old"), [("stopped",)])
 
 
 class GitHub:
     """Stands in for ical.gh: the gists of an account, whose calls fail while down is set."""
+
     def __init__(self):
         self.gists: dict[str, str] = {}
         self.calls: list[tuple[str, ...]] = []
@@ -265,7 +289,11 @@ class GitHub:
 
     def __call__(self, *args: str) -> str:
         self.calls.append(args)
-        gist = args[1].removeprefix("gists/") if args[0] == "api" and args[1] != "--method" else args[-1].removeprefix("gists/")
+        gist = (
+            args[1].removeprefix("gists/")
+            if args[0] == "api" and args[1] != "--method"
+            else args[-1].removeprefix("gists/")
+        )
         if self.down:
             raise ical.GitHubError(self.down)
         if args[:2] == ("gist", "create"):
@@ -304,7 +332,9 @@ class Publishing(Terms):
 
     def test_on_published_and_off(self):
         gist = ical.turn_on(self.data)
-        self.assertEqual(self.config.read_text(encoding="utf-8"), f"site: {{port: 9000}}  # ours\n\ncalendar:\n  gist: {gist}\n")
+        self.assertEqual(
+            self.config.read_text(encoding="utf-8"), f"site: {{port: 9000}}  # ours\n\ncalendar:\n  gist: {gist}\n"
+        )
         self.assertIn("SUMMARY:Calculus 2\r\n", self.github.gists[gist])
         self.assertEqual(ical.raw_url(gist), f"https://gist.githubusercontent.com/you/{gist}/raw/university.ics")
         self.assertFalse(ical.publish(self.data))
@@ -322,7 +352,10 @@ class Publishing(Terms):
             self.command(True)
 
     def test_no_gist_stays_when_the_config_cannot_be_written(self):
-        with mock.patch.object(ical.config, "change", side_effect=ValueError("no")), self.assertRaisesRegex(ical.CalendarError, "^no$"):
+        with (
+            mock.patch.object(ical.config, "change", side_effect=ValueError("no")),
+            self.assertRaisesRegex(ical.CalendarError, "^no$"),
+        ):
             ical.turn_on(self.data)
         self.assertEqual(self.github.gists, {})
 
@@ -335,8 +368,10 @@ class Publishing(Terms):
 
     def test_off_when_the_gist_is_gone_or_anothers(self):
         gist = ical.turn_on(self.data)
-        with mock.patch.object(ical, "gh", side_effect=[ical.GitHubError("HTTP 404"), gist]), \
-                self.assertRaisesRegex(ical.GitHubError, "another GitHub account"):
+        with (
+            mock.patch.object(ical, "gh", side_effect=[ical.GitHubError("HTTP 404"), gist]),
+            self.assertRaisesRegex(ical.GitHubError, "another GitHub account"),
+        ):
             ical.turn_off(self.data)
         self.github.gists.clear()
         ical.turn_off(self.data)
@@ -352,49 +387,79 @@ class Publishing(Terms):
 class GitHubCommand(unittest.TestCase):
     def test_its_failures_are_told_apart(self):
         run = mock.patch.object(ical.subprocess, "run")
-        for fault, said in ((FileNotFoundError(), "not installed"), (ical.subprocess.TimeoutExpired("gh", 1), "in time")):
+        for fault, said in (
+            (FileNotFoundError(), "not installed"),
+            (ical.subprocess.TimeoutExpired("gh", 1), "in time"),
+        ):
             with run as ran, self.assertRaisesRegex(ical.GitHubError, said):
                 ran.side_effect = fault
                 ical.gh("auth", "token")
 
     def test_one_too_old_says_so_where_it_says_everything(self):
-        said = ical.subprocess.CompletedProcess([], 1, stdout='unknown command "token" for "gh auth"\n', stderr="")  # as gh 2.4.0 does
-        with mock.patch.object(ical.programs, "find", return_value="/bin/gh"), mock.patch.object(ical.subprocess, "run", return_value=said):
+        said = ical.subprocess.CompletedProcess(
+            [], 1, stdout='unknown command "token" for "gh auth"\n', stderr=""
+        )  # as gh 2.4.0 does
+        with (
+            mock.patch.object(ical.programs, "find", return_value="/bin/gh"),
+            mock.patch.object(ical.subprocess, "run", return_value=said),
+        ):
             self.assertEqual(ical.gh_state(), "old")
 
     def test_whether_it_can_be_used(self):
-        for found, fails, state in ((None, "", "missing"), ("/bin/gh", "no", "signed out"), ("/bin/gh", "", "ready"),
-                                    ("/bin/gh", "GitHub's command, gh, did not run: Exec format error", "missing"),
-                                    ("/bin/gh", 'gh auth token failed: unknown command "token" for "gh auth"', "old")):
-            with mock.patch.object(ical.programs, "find", return_value=found), \
-                    mock.patch.object(ical, "gh", side_effect=ical.GitHubError(fails) if fails else None):
+        for found, fails, state in (
+            (None, "", "missing"),
+            ("/bin/gh", "no", "signed out"),
+            ("/bin/gh", "", "ready"),
+            ("/bin/gh", "GitHub's command, gh, did not run: Exec format error", "missing"),
+            ("/bin/gh", 'gh auth token failed: unknown command "token" for "gh auth"', "old"),
+        ):
+            with (
+                mock.patch.object(ical.programs, "find", return_value=found),
+                mock.patch.object(ical, "gh", side_effect=ical.GitHubError(fails) if fails else None),
+            ):
                 self.assertEqual(ical.gh_state(), state)
 
 
 class SeveralClasses(Terms):
     """Several classes of a course on one day, and classes every few weeks."""
-    BUSY = ("Fall 2030", """first_class: 2030-09-02
+
+    BUSY = (
+        "Fall 2030",
+        """first_class: 2030-09-02
 last_class: 2030-12-06
 courses:
   - code: B101
     name: Biology
     slots: ["Mon 09:00-10:00 @ 1", "Mon 14:00-16:00 @ Lab", "Thu 11:00-12:00 every 2 weeks from 2030-09-12 @ 3"]
-""")
+""",
+    )
 
     def errors(self, text: str = "") -> list[str]:
         self.record(with_(self.BUSY, text))
         return [e.split("Term.yaml: ")[-1] for e in records.check(self.folder("Fall 2030"))[1]]
 
     def classes(self, start: str, end: str) -> list[tuple]:
-        return [(str(c.date), c.start) for c in resolve.load(self.folder("Fall 2030")).classes(resolve.date(start), resolve.date(end))]
+        return [
+            (str(c.date), c.start)
+            for c in resolve.load(self.folder("Fall 2030")).classes(resolve.date(start), resolve.date(end))
+        ]
 
     def test_classes(self):
         self.assertEqual(self.errors(), [])
-        self.assertEqual(self.classes("2030-09-02", "2030-09-13"),
-                         [("2030-09-02", "09:00"), ("2030-09-02", "14:00"), ("2030-09-09", "09:00"),
-                          ("2030-09-09", "14:00"), ("2030-09-12", "11:00")])
-        self.assertEqual([d for d, _ in self.classes("2030-09-14", "2030-10-20") if d.endswith(("19", "26", "10"))],
-                         ["2030-09-26", "2030-10-10"])
+        self.assertEqual(
+            self.classes("2030-09-02", "2030-09-13"),
+            [
+                ("2030-09-02", "09:00"),
+                ("2030-09-02", "14:00"),
+                ("2030-09-09", "09:00"),
+                ("2030-09-09", "14:00"),
+                ("2030-09-12", "11:00"),
+            ],
+        )
+        self.assertEqual(
+            [d for d, _ in self.classes("2030-09-14", "2030-10-20") if d.endswith(("19", "26", "10"))],
+            ["2030-09-26", "2030-10-10"],
+        )
         self.record((self.BUSY[0], self.BUSY[1].replace("from 2030-09-12", "from 2030-09-13")))
         self.assertIn("2030-09-13 is not a Thu", " ".join(records.check(self.folder("Fall 2030"))[1]))
 
@@ -422,12 +487,16 @@ courses:
             self.assertEqual(ical.calendar(self.data).count("SUMMARY:Quiz 1"), 1)
 
     def test_a_slot_change_on_a_day_with_several(self):
-        self.assertIn("give all its slots", self.errors(
-            "changes:\n  - {date: 2030-10-07, course: B101, kind: Slot, slot: 'Mon 10:00-11:00 @ 1'}\n")[0])
+        self.assertIn(
+            "give all its slots",
+            self.errors("changes:\n  - {date: 2030-10-07, course: B101, kind: Slot, slot: 'Mon 10:00-11:00 @ 1'}\n")[0],
+        )
 
     def test_a_change_to_an_unknown_course_is_named(self):
-        self.assertIn("changes[0]: B999 is not a course taken this term",
-                      self.errors("changes:\n  - {date: 2030-10-07, course: B999, kind: Dropped}\n")[0])
+        self.assertIn(
+            "changes[0]: B999 is not a course taken this term",
+            self.errors("changes:\n  - {date: 2030-10-07, course: B999, kind: Dropped}\n")[0],
+        )
 
 
 class New(Terms):
@@ -449,12 +518,29 @@ class New(Terms):
         self.record(FALL)
         (self.data / ".compendium").mkdir()
         self.assertEqual(self.listed(), ["nothing new"])
-        for name in ("Biology 10.jpg", "Biology 9.jpg", "Slides/Week 1.pptx", "~$Week 1.pptx", ".DS_Store", "desktop.ini", "x.crdownload"):
+        for name in (
+            "Biology 10.jpg",
+            "Biology 9.jpg",
+            "Slides/Week 1.pptx",
+            "~$Week 1.pptx",
+            ".DS_Store",
+            "desktop.ini",
+            "x.crdownload",
+        ):
             self.put(f"Inbox/{name}")
         course = "Terms/01. Fall 2030/" + next(iter(resolve.load(self.folder("Fall 2030")).courses.values())).folder
         self.put(f"{course}/Materials/Originals/Week 2.pdf")
-        self.assertEqual(self.listed(), ["In the Inbox (3):", "  Biology 9.jpg", "  Biology 10.jpg", "  Slides/Week 1.pptx",
-                                         "Materials without a text version (1):", f"  {course}/Materials/Originals/Week 2.pdf"])
+        self.assertEqual(
+            self.listed(),
+            [
+                "In the Inbox (3):",
+                "  Biology 9.jpg",
+                "  Biology 10.jpg",
+                "  Slides/Week 1.pptx",
+                "Materials without a text version (1):",
+                f"  {course}/Materials/Originals/Week 2.pdf",
+            ],
+        )
         with mock.patch.object(inbox, "arrived", return_value=0):
             self.assertEqual(len(self.listed()), 4)  # an original left unconverted is not new for ever
 
@@ -470,7 +556,10 @@ class New(Terms):
             with contextlib.redirect_stdout(out):
                 command(list(args))
             return out.getvalue().strip()
-        return run, self.put("Terms/01. Fall 2030/Biology/Class Notes/Originals/2030-09-04.pdf").relative_to(self.data).as_posix()
+
+        return run, self.put("Terms/01. Fall 2030/Biology/Class Notes/Originals/2030-09-04.pdf").relative_to(
+            self.data
+        ).as_posix()
 
     def test_a_batch_can_be_of_some_of_the_files(self):
         run, _ = self.begin()
@@ -479,7 +568,9 @@ class New(Terms):
         with self.assertRaisesRegex(SystemExit, "Other.pdf not in Inbox/"):
             run(inbox.start, "Inbox/Scan.pdf", "Inbox/Other.pdf")
         self.assertEqual(inbox.batches(self.data), [])
-        self.assertEqual(run(inbox.start, "Inbox/Week 1", "Week 1/a.jpg").splitlines(), ["Inbox/Week 1/a.jpg", "Inbox/Week 1/b.jpg"])
+        self.assertEqual(
+            run(inbox.start, "Inbox/Week 1", "Week 1/a.jpg").splitlines(), ["Inbox/Week 1/a.jpg", "Inbox/Week 1/b.jpg"]
+        )
         self.assertEqual(run(inbox.start, str(self.data / "Inbox/Scan.pdf")), "Inbox/Scan.pdf")
 
     def test_a_batch_says_what_became_of_each_file(self):
@@ -498,10 +589,16 @@ class New(Terms):
         self.assertEqual(run(inbox.left, "What.pdf", "Which course is it for?"), "1 to go")
         self.assertEqual(sorted(p.name for p in (self.data / "Inbox").iterdir()), ["Late.pdf", "Other.pdf", "What.pdf"])
         items = inbox.batches(self.data)[0].items
-        self.assertEqual([(i.file, i.became, i.left) for i in items], [
-            ("Other.pdf", [], ""), ("Scan.pdf", [notes], ""), ("Week 1/1.jpg", [notes], ""), ("Week 1/2.jpg", [notes], ""),
-            ("What.pdf", [], "Which course is it for?")])
-
+        self.assertEqual(
+            [(i.file, i.became, i.left) for i in items],
+            [
+                ("Other.pdf", [], ""),
+                ("Scan.pdf", [notes], ""),
+                ("Week 1/1.jpg", [notes], ""),
+                ("Week 1/2.jpg", [notes], ""),
+                ("What.pdf", [], "Which course is it for?"),
+            ],
+        )
 
     def test_a_file_that_took_the_name_of_a_finished_one_stays(self):
         run, notes = self.begin()
@@ -527,7 +624,9 @@ class New(Terms):
             self.put(f"Inbox/{name}")
             run(inbox.start)
             run(inbox.done, f"Inbox/{name}", notes)
-        self.assertEqual([[i.file for i in b.items] for b in inbox.batches(self.data)], [["Three.pdf"], ["Two.pdf"], ["One.pdf"]])
+        self.assertEqual(
+            [[i.file for i in b.items] for b in inbox.batches(self.data)], [["Three.pdf"], ["Two.pdf"], ["One.pdf"]]
+        )
 
     def test_commands_at_the_same_time_are_all_recorded(self):
         run, notes = self.begin()
@@ -567,18 +666,26 @@ class Notes(Terms):
         self.assertEqual(self.classes("  []\n", "2030-09-04.md"), ["no notes filed", "transcript", "no notes filed"])
 
     def test_notes_of_any_format_and_of_a_topic(self):
-        self.assertEqual(self.classes("  []\n", "2030-09-02.docx", "2030-09-04.txt", "Limits.pdf")[:2], ["not transcribed"] * 2)
-        self.assertEqual([Path(f).name for f in self.run_command(records.main, "backlog").splitlines()],
-                         ["2030-09-02.docx", "2030-09-04.txt", "Limits.pdf"])
+        self.assertEqual(
+            self.classes("  []\n", "2030-09-02.docx", "2030-09-04.txt", "Limits.pdf")[:2], ["not transcribed"] * 2
+        )
+        self.assertEqual(
+            [Path(f).name for f in self.run_command(records.main, "backlog").splitlines()],
+            ["2030-09-02.docx", "2030-09-04.txt", "Limits.pdf"],
+        )
 
     def test_with_someone_elses_notes(self):
         self.assertEqual(self.classes(self.MISSED, "2030-09-04_Sam.pdf")[1], "not transcribed | missed | notes by Sam")
-        self.assertEqual(self.classes(self.MISSED, "2030-09-04_Sam.pdf", "2030-09-04_Sam.md")[1],
-                         "transcript | missed | notes by Sam")
+        self.assertEqual(
+            self.classes(self.MISSED, "2030-09-04_Sam.pdf", "2030-09-04_Sam.md")[1],
+            "transcript | missed | notes by Sam",
+        )
 
     def test_notes_of_several_writers(self):
-        self.assertEqual(self.classes("  []\n", "2030-09-04.md", "2030-09-04_Sam.md", "2030-09-04_External.md")[1],
-                         "transcript | notes by the user and someone else and Sam")
+        self.assertEqual(
+            self.classes("  []\n", "2030-09-04.md", "2030-09-04_Sam.md", "2030-09-04_External.md")[1],
+            "transcript | notes by the user and someone else and Sam",
+        )
 
     def test_with_what_the_class_held(self):
         nothing_new = self.MISSED + "  - {date: 2030-09-04, course: M201, kind: No new material}\n"
@@ -594,7 +701,9 @@ class Notes(Terms):
             with self.subTest(time=time):
                 at = ("2030-09-04", time)
                 self.assertIn(status, self.run_command(resolve.main, "classes", "--from", "2030-09-04", at=at))
-                self.assertEqual("2030-09-04 Wed" in self.run_command(records.main, "gaps", at=at), status == "no notes filed")
+                self.assertEqual(
+                    "2030-09-04 Wed" in self.run_command(records.main, "gaps", at=at), status == "no notes filed"
+                )
 
     def test_gaps_and_filing(self):
         self.classes(self.MISSED, "2030-09-02.pdf", "2030-09-04_Sam.pdf")
