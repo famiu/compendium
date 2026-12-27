@@ -164,6 +164,30 @@ class Config(unittest.TestCase):
                 edits.save((path, b"a: 1\n", b"a: 3\n"))
             self.assertEqual(path.read_bytes(), b"a: 2\n")
 
+    def test_a_failed_save_leaves_an_edit_made_since(self):
+        """Of the files written before the one that fails, only those nobody has changed since are put back."""
+        with tempfile.TemporaryDirectory() as folder:
+            files = [Path(folder).resolve() / f"{name}.yaml" for name in ("kept", "edited", "deleted", "new", "last")]
+            _, edited, deleted, new, last = files
+            for path in files:
+                if path != new:
+                    path.write_bytes(b"a: 1\n")
+            real = Path.replace
+
+            def failing(part, target):
+                if target == last:
+                    edited.write_bytes(b"a: 2\n")
+                    deleted.unlink()
+                    raise OSError("The disk is full")
+                return real(part, target)
+
+            with mock.patch.object(Path, "replace", failing), self.assertRaisesRegex(OSError, "The disk is full"):
+                edits.save(*((path, b"" if path == new else b"a: 1\n", b"a: 3\n") for path in files))
+            self.assertEqual(
+                {f.name: f.read_bytes() for f in Path(folder).iterdir()},
+                {"kept.yaml": b"a: 1\n", "edited.yaml": b"a: 2\n", "last.yaml": b"a: 1\n"},
+            )
+
     def test_the_config_is_not_taken_back_to_what_it_was(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
