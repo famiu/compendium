@@ -9,8 +9,10 @@ anything is changed.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
+import itertools
 import json
 import re
 import sys
@@ -126,7 +128,7 @@ def unused(term: resolve.Term, raw: dict, code: str) -> bool:
     return (
         not course.grade
         and code not in names
-        and not any(f.is_symlink() or f.is_file() and f.name != ".gitkeep" for f in folder.glob("**/*"))
+        and not any(f.is_symlink() or (f.is_file() and f.name != ".gitkeep") for f in folder.glob("**/*"))
     )
 
 
@@ -156,7 +158,7 @@ Pieces = list[tuple[dt.date, list[Slot]]]  # each from its day until the next on
 
 
 def timeline(c: resolve.Course) -> Pieces:
-    days = [START] + sorted({when for when, kind, _ in c.changes if kind in ("Slots", "Slot")})
+    days = [START, *sorted({when for when, kind, _ in c.changes if kind in ("Slots", "Slot")})]
     return [(d, c.slots_on(d)) for d in days]
 
 
@@ -257,7 +259,7 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
                 set_slots(entry, new[0][1])
                 had = of_course(c.was, ("Slots", "Slot"))
                 changes = [x for x in changes if x not in had]
-                for (_, before), (d, slots) in zip(new, new[1:]):
+                for (_, before), (d, slots) in itertools.pairwise(new):
                     if slots != before:
                         placed(
                             changes, {"date": str(d), "course": c.was, "kind": "Slots", "slots": list(map(str, slots))}
@@ -446,7 +448,7 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
             continue
         try:
             name = resolve.read(other / "Term.yaml")["name"]
-        except Exception:  # noqa: BLE001  (its own page says what is wrong)
+        except Exception:  # its own page says what is wrong
             name = other.name
         if str(number) == want["number"]:
             raise Refused(f"{name} already has this number.", "number")
@@ -572,10 +574,8 @@ def clear(folder: Path) -> None:
     """Remove a course's folder that holds nothing but what write() made in it."""
     (folder / "Class Notes" / "Transcribed" / ".gitkeep").unlink(missing_ok=True)
     for path in (*sorted(folder.glob("**/"), reverse=True), folder):
-        try:
+        with contextlib.suppress(OSError):  # it holds something, or is gone already
             path.rmdir()
-        except OSError:  # it holds something, or is gone already
-            pass
 
 
 def resource(path: Path, old: str, new: str) -> None:

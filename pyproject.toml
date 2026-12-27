@@ -53,3 +53,11 @@ dev = ["ruff"]
 
 [tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "A", "C4", "SIM", "PTH", "RUF"]
+# The formatter can't split long text and comments (E501), and typographic characters such as ’ are used on purpose.
+ignore = ["E501", "RUF001", "RUF002"]
+
+[tool.ruff.lint.flake8-builtins]
+ignorelist = ["credits"]  # a course's credits; Python has this name only in its prompt

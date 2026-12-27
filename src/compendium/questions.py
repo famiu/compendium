@@ -96,7 +96,7 @@ def read(tokens: list) -> tuple[list[Question], list[str]]:
             s = sets.pop()
             if s["problems"] < 2:
                 at(s["line"], "a <set> holds what its problems share, then two problems or more")
-        elif q and (kind == "choices" and t.nesting == 1 or fence_name(t) == "numeric"):
+        elif q and ((kind == "choices" and t.nesting == 1) or fence_name(t) == "numeric"):
             q.answers.append((kind or "numeric", line))
         elif q and kind == "solution" and t.nesting == 1:
             q.solution = t.map[1]
@@ -258,7 +258,7 @@ def arrange(tokens: list, text: str) -> list:
                 items.append([])
             (
                 items[-1]
-                if items and x.type != "bullet_list_close" or items and x.level > t.level + 1
+                if (items and x.type != "bullet_list_close") or (items and x.level > t.level + 1)
                 else after
                 if items
                 else before

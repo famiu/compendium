@@ -15,7 +15,6 @@ listing never writes anything.
 import contextlib
 import hashlib
 import io
-import os
 import shutil
 import subprocess
 import sys
@@ -197,8 +196,8 @@ class Listing(Data):
         target = self.write("Other/real.pdf", b"linked")
         originals = self.data / TERM / CHM / "Materials" / "Originals"
         originals.mkdir(parents=True)
-        os.symlink(target, originals / "link.pdf")
-        os.symlink(self.tmp / "nowhere.pdf", originals / "broken.pdf")
+        (originals / "link.pdf").symlink_to(target)
+        (originals / "broken.pdf").symlink_to(self.tmp / "nowhere.pdf")
         self.assertEqual(
             self.listing("--course", "CHM1101"),
             [

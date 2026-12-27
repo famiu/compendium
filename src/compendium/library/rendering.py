@@ -10,7 +10,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 
 from compendium import PACKAGE, bank, dates, diagrams, document, pdf
@@ -275,7 +275,7 @@ class Renderer:
             part.write_bytes(data)
             # Newer than the source as it was read, so a change during rendering makes the entry stale.
             os.utime(part, ns=(stamp + 1, stamp + 1))
-            os.replace(part, entry)
+            part.replace(entry)
         except OSError:
             pass  # the cache folder was deleted under the running server: serve uncached
 
@@ -319,7 +319,7 @@ class Warmer:
                 self.renderer.content(rel, background=True)
             except (document.BuildError, OSError):
                 pass  # shown when its page is opened
-            except Exception:  # noqa: BLE001  (the warmer keeps going)
+            except Exception:  # the warmer keeps going
                 traceback.print_exc()
 
 
@@ -368,8 +368,6 @@ def cache_key(data: Path) -> str:
     ):
         h.update(f.relative_to(PACKAGE).as_posix().encode() + b"\0" + f.read_bytes())
     for name in RENDERING_PACKAGES:
-        try:
+        with suppress(PackageNotFoundError):
             h.update(f"{name}=={package_version(name)}".encode())
-        except PackageNotFoundError:
-            pass
     return f"{hashlib.sha256(str(data).encode()).hexdigest()[:16]}-{h.hexdigest()[:16]}"

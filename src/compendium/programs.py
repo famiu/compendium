@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from pathlib import Path
 
 ENVIRONMENT = "Environment"  # the registry key of the user's own variables
 SYSTEM_ENVIRONMENT = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
@@ -38,7 +39,7 @@ def look_again() -> None:
         if began < due:
             return
         now = os.environ.get("PATH", os.defpath).split(os.pathsep)
-        new = [d for d in dict.fromkeys(terminal_path().split(os.pathsep)) if os.path.isabs(d) and d not in now]
+        new = [d for d in dict.fromkeys(terminal_path().split(os.pathsep)) if Path(d).is_absolute() and d not in now]
         if new:
             os.environ["PATH"] = os.pathsep.join(now + new)
         ended = time.monotonic()

@@ -39,12 +39,13 @@ neither. status checks first and stops on errors; neither command writes anythin
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import re
 import sys
 from dataclasses import dataclass, field
-from functools import cache
 from decimal import ROUND_HALF_UP, Decimal
+from functools import cache
 from pathlib import Path
 
 from compendium import config, folders, records, resolve
@@ -138,10 +139,8 @@ def read(data_dir: Path, shown: bool = False) -> tuple[Data | None, list[str]]:
             continue
         term = None
         if not records.read_checked(term_path, "term.schema.json")[1]:
-            try:
+            with contextlib.suppress(ValueError, KeyError):
                 term = resolve.load(term_dir)
-            except (ValueError, KeyError):
-                pass
         if term:
             terms.append(term)
         else:
@@ -310,7 +309,7 @@ def options(d: Data) -> list[Option]:
         notes = blocked or unknown
         waits = list(dict.fromkeys(ifs)) if not blocked else []
         if waits:
-            notes = [f"if you pass {', '.join(waits)}"] + notes
+            notes = [f"if you pass {', '.join(waits)}", *notes]
         out.append(Option(code, "blocked" if blocked else "unknown" if unknown else "take", notes, waits))
     return out
 
@@ -330,7 +329,7 @@ def chain(d: Data) -> list[str]:
     @cache
     def longest(code: str) -> tuple[str, ...]:
         before = [longest(r) for r in sorted(required(d.courses[code]) & left)]
-        return max(before, key=len, default=()) + (code,)
+        return (*max(before, key=len, default=()), code)
 
     return list(max((longest(c) for c in sorted(left) if d.courses[c].get("core")), key=len, default=()))
 

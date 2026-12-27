@@ -18,6 +18,7 @@ text can be pointed at; browsers that support those scroll to it and highlight i
 
 from __future__ import annotations
 
+import contextlib
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -48,8 +49,7 @@ IN_PASSAGE, IN_HEADING, IN_ALIAS, IN_TITLE = 8, 6, 4, 2
 PHRASE, EXPLANATION, NAME = 12, 2, 24
 # Words that say nothing about what is looked for, unless the query has no others.
 SMALL = frozenset(
-    "a an and are as at be by does for from how in is it of on or that the this to was what when where which "
-    "why with".split()
+    "a an and are as at be by does for from how in is it of on or that the this to was what when where which why with".split()  # noqa: SIM905  (easier to read than a list)
 )
 
 
@@ -108,7 +108,7 @@ def matcher(word: str, part: bool) -> tuple[re.Pattern, str, str]:
     if word.isalpha():
         root = "" if part else stem(word)
         start = word if part else root[:-1] if len(root) > 3 else root
-        rest = r"[^\W\d_]*" if part or word.isascii() and len(word) > 2 else ""
+        rest = r"[^\W\d_]*" if part or (word.isascii() and len(word) > 2) else ""
         if not rest:
             return re.compile(before + re.escape(word) + after), word, ""
         return re.compile(before + re.escape(start) + rest + after), start, root
@@ -132,7 +132,7 @@ def terms(query: str) -> list[str]:
     for word in fold(library_passages.clean(query)).split():
         word = re.sub(r"'s$", "", word.strip("\"'`$,;?!").rstrip(".:"))
         while word and (
-            word[0] in "([{#" or word[-1] in ")]}" and word.count(word[-1]) > word.count("([{"[")]}".index(word[-1])])
+            word[0] in "([{#" or (word[-1] in ")]}" and word.count(word[-1]) > word.count("([{"[")]}".index(word[-1])]))
         ):
             word = word[1:] if word[0] in "([{#" else word[:-1]
         # A hyphen joins words that may also stand apart: 85-node, z-transform.
@@ -185,10 +185,8 @@ def names(lib):
     for term in reversed(lib.addresses.terms):
         record = None
         if (term.folder / "Term.yaml").is_file():
-            try:
+            with contextlib.suppress(Exception):  # the term's pages report it
                 record = resolve.load(term.folder)
-            except Exception:  # noqa: BLE001  (the term's pages report it)
-                pass
         by_folder: dict[str, list] = {}
         for c in record.courses.values() if record else ():
             by_folder.setdefault(c.folder, []).append(c)
@@ -225,7 +223,7 @@ def find(lib, query: str, here: str = "", course: str = "", kind: str = "") -> l
     listed = [
         n
         for n in names(lib)
-        if (not course or n[0].course_href(n[1]) == course) and (not kind or kind == "material" and n[2] == "file")
+        if (not course or n[0].course_href(n[1]) == course) and (not kind or (kind == "material" and n[2] == "file"))
     ]
     other = related.aliases(lib, found)
     best = scan(lib, found, listed, other, every, counted)
@@ -241,7 +239,10 @@ def find(lib, query: str, here: str = "", course: str = "", kind: str = "") -> l
     def ranked(matches: list[Match], taken=frozenset()) -> list[Match]:
         # One for each section, and what can be shown before what a disclosure holds.
         chosen: dict[tuple, Match] = {}
-        rank = lambda x: (not (x.passage and x.passage.inside), x.score, -x.order)  # noqa: E731
+
+        def rank(x):
+            return (not (x.passage and x.passage.inside), x.score, -x.order)
+
         for m in matches:
             key = place(m)
             if key not in taken and (key not in chosen or rank(m) > rank(chosen[key])):
@@ -318,7 +319,7 @@ def scan(
             heads, others = around[p.section]
             mine = [t.within(p.folded) for t in counted]
             for i, present in enumerate(mine):
-                if present or heads[i] or others and others[i]:
+                if present or heads[i] or (others and others[i]):
                     covered[i] = True
             if not any(mine) and not any(others):
                 continue
@@ -375,7 +376,7 @@ def scan(
 
 def named(title: str, query: list[Term]) -> bool:
     """Whether a query is a whole title."""
-    return [w for w in terms(title)] == [t.word for t in query]
+    return terms(title) == [t.word for t in query]
 
 
 def fragment(text: str) -> str:
@@ -395,9 +396,7 @@ def target(m: Match, document: list[Passage] = ()) -> str:
         p.inside
         or p.role not in ("text", "caption", "row")
         or not m.at
-        or m.kind == "practice"
-        and not m.section.anchor
-        and m.section.title
+        or (m.kind == "practice" and not m.section.anchor and m.section.title)
     ):
         return m.href + anchor
     start, end = m.at[0]
@@ -515,12 +514,13 @@ def suggestions(lib, query: str, here: str = "") -> dict:
 
 def filters(lib, course: str, kind: str) -> str:
     """The menus of the search form: a course, the latest term's first, and a kind of source."""
-    option = lambda value, name, chosen: (
-        f'<option value="{esc(value)}"{" selected" if value == chosen else ""}>{esc(name)}</option>'
-    )  # noqa: E731
+
+    def option(value, name, chosen):
+        return f'<option value="{esc(value)}"{" selected" if value == chosen else ""}>{esc(name)}</option>'
+
     groups: dict[str, list[str]] = {}
     seen = set()
-    for term, folder, what, name, href in names(lib):
+    for term, _, what, name, href in names(lib):
         if what == "course" and href not in seen:
             seen.add(href)
             groups.setdefault(term.name, []).append(option(href, name, course))
@@ -567,7 +567,10 @@ def search_page(lib, query: str, course: str = "", kind: str = "") -> str:
     matches = find(lib, query, course=course, kind=kind)
     results = ""
     full = [m for m in matches if not m.partial]
-    rows = lambda some: f'<ol class="hits">{"".join(map(passage_row, described(lib, some)))}</ol>'  # noqa: E731
+
+    def rows(some):
+        return f'<ol class="hits">{"".join(map(passage_row, described(lib, some)))}</ol>'
+
     if full:
         count = plural(len(full), "passage") + (f", the first {MAX_PASSAGES} shown" if len(full) > MAX_PASSAGES else "")
         results = f'<h2 class="label">Passages</h2><p class="search-count">{esc(count)} for “{esc(query)}”</p>{rows(full[:MAX_PASSAGES])}'

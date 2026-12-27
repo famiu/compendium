@@ -110,8 +110,7 @@ def asked(readings: Readings, sent: dict) -> Asked:
             not KEY.fullmatch(key)
             or not isinstance(text, str)
             or len(text) > 50_000
-            or not text.strip()
-            and not names
+            or (not text.strip() and not names)
             or not agents.valid(agent, model, effort)
         ):
             raise ValueError

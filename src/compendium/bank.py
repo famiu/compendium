@@ -36,11 +36,11 @@ A page at another path starts with no progress.
 import base64
 import html
 import json
-import os
 import re
 import sys
 from functools import cache
 from pathlib import Path
+from typing import ClassVar
 
 import jsonschema
 import yaml
@@ -99,8 +99,8 @@ UNRENDERED_EMPHASIS = re.compile(
 class CoreLoader(yaml.SafeLoader):
     """PyYAML loader for YAML 1.2 with the core schema."""
 
-    yaml_implicit_resolvers: dict = {}
-    yaml_constructors = {
+    yaml_implicit_resolvers: ClassVar[dict] = {}
+    yaml_constructors: ClassVar[dict] = {
         tag: yaml.SafeLoader.yaml_constructors[tag]
         for tag in [
             "tag:yaml.org,2002:null",
@@ -234,7 +234,7 @@ def check_bank(bank) -> list[str]:
             wrong = [option_text(o) for o in q["wrong"]]
             if answer in wrong:
                 problems.append(f"{where}: answer {answer!r} also appears under wrong")
-            opts = [answer] + wrong
+            opts = [answer, *wrong]
         if len(set(opts)) != len(opts):
             problems.append(f"{where}: options are not all different")
         if "id" in q:
@@ -380,7 +380,7 @@ def build(path: Path, out: Path) -> list[str]:
     out.parent.mkdir(parents=True, exist_ok=True)
     partial = out.with_name(f".{out.name}.partial")
     partial.write_text(text, encoding="utf-8")
-    os.replace(partial, out)
+    partial.replace(out)
     return []
 
 

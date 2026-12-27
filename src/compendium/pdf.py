@@ -338,7 +338,7 @@ def joined(filed: Path, pieces: list[bytes]) -> tuple[bytes, list[str]]:
         if (
             len(made) != len(wanted)
             or not all(map(same, made, wanted))
-            or not all(same(m, h) or adds_to(m, h) for m, h in zip(made, held))
+            or not all(same(m, h) or adds_to(m, h) for m, h in zip(made, held, strict=False))
         ):
             raise Unreadable(f"{filed}: its pages do not come out the same when others are added")
         return whole, said

@@ -21,7 +21,7 @@ PLAIN = ("studies", "term", "calendar")  # without an agent
 
 
 def under_way(lib) -> bool:
-    return (lib.data / STATE).is_file() or not (lib.data / "Degree.yaml").is_file() and not lib.addresses.terms
+    return (lib.data / STATE).is_file() or (not (lib.data / "Degree.yaml").is_file() and not lib.addresses.terms)
 
 
 def state(lib) -> dict:

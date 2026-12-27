@@ -15,9 +15,9 @@ from unittest.mock import patch
 
 from py_mini_racer import MiniRacer
 
-from tests.test_degree import CURRICULUM, DEGREE, Data
 from compendium import degree, resolve
 from compendium.library import degree_pages, server
+from tests.test_degree import CURRICULUM, DEGREE, Data
 
 RULES = degree_pages.fill("degree-rules.js", {})
 # localStorage as the rules use it, over an object of texts.

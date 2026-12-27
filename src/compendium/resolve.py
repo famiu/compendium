@@ -169,7 +169,7 @@ class Slot:
         """Whether the slot has a class on d."""
         if d.weekday() != self.day:
             return False
-        return self.since is None or d >= self.since and (d - self.since).days % (7 * self.every) == 0
+        return self.since is None or (d >= self.since and (d - self.since).days % (7 * self.every) == 0)
 
     def __str__(self) -> str:
         weeks = f" every {self.every} weeks from {self.since}" if self.since else ""
@@ -269,7 +269,7 @@ class Class:
 
     @property
     def notes_expected(self) -> bool:
-        return not (self.missed or self.exception and self.exception.kind in NO_NOTES)
+        return not (self.missed or (self.exception and self.exception.kind in NO_NOTES))
 
     def is_at(self, at: str | None) -> bool:
         """Whether an exception that gives the time at (or none) may mean this class: the time
@@ -321,7 +321,7 @@ class Term:
                 continue
             excs = [x for x in self.exceptions if x.course == p.code]
 
-            def exception(d: dt.date, kind: str, s: Slot) -> Exception_ | None:
+            def exception(d: dt.date, kind: str, s: Slot, excs=excs) -> Exception_ | None:
                 return next((x for x in excs if (x.date, x.kind) == (d, kind) and x.at in (None, s.start)), None)
 
             d = start
@@ -353,7 +353,7 @@ class Term:
         several = {k for k, n in Counter((c.course.code, c.date) for c in out).items() if n > 1}
         for c in out:
             of = [x for x in self.exceptions if (x.course, x.date) == (c.course.code, c.date) and c.is_at(x.at)]
-            c.exception = next((x for kind in ("Admin only",) + NO_NOTES for x in of if x.kind == kind), None)
+            c.exception = next((x for kind in ("Admin only", *NO_NOTES) for x in of if x.kind == kind), None)
             c.missed = any(x.kind == "Missed" for x in of)
             c.assessments = [
                 e
@@ -444,10 +444,10 @@ def load(term_dir: Path, raw: dict | None = None, whole: bool = False) -> Term:
             p.dropped = when
         else:
             value = {
-                "Slots": lambda: [slot(x) for x in c["slots"]],
-                "Slot": lambda: slot(c["slot"]),
-                "Teacher": lambda: c["teacher"],
-            }[kind]()
+                "Slots": lambda c: [slot(x) for x in c["slots"]],
+                "Slot": lambda c: slot(c["slot"]),
+                "Teacher": lambda c: c["teacher"],
+            }[kind](c)
             p.changes.append((when, kind, value))
     for p in courses.values():
         p.changes.sort(key=lambda t: t[0])
@@ -555,7 +555,7 @@ def load_all(data: Path) -> tuple[list[Term], dict[Path, str]]:
         if path.is_file():
             try:
                 loaded.append(load(folder))
-            except Exception as e:  # noqa: BLE001  (any fault in the record is reported, not raised)
+            except Exception as e:  # any fault in the record is reported, not raised
                 unread[path] = f"{type(e).__name__}: {e}"
     return loaded, unread
 

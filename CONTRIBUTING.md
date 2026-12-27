@@ -40,6 +40,13 @@ uv run python -m unittest discover tests
 
 If you fix a bug, add a test that fails without your fix.
 
+Lint and format Python code with:
+
+```sh
+uv run ruff check --fix
+uv run ruff format
+```
+
 You're welcome to write your change with an AI agent. Much of Compendium was written that
 way. Try the change yourself before you open the pull request.
 

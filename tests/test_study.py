@@ -1,8 +1,8 @@
 """Tests of How you study: the list in AGENTS.md, its page, and what an agent makes of what the student says."""
 
-from html import unescape
 import json
 import re
+from html import unescape
 from unittest import mock
 
 from compendium import agents, edits, habits

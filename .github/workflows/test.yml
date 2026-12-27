@@ -5,6 +5,17 @@ on:
   pull_request:
   workflow_call:
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv run --only-dev ruff check --output-format github
+      - if: ${{ !cancelled() }}
+        run: uv run --only-dev ruff format --check --output-format github
   test:
     strategy:
       fail-fast: false

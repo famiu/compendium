@@ -858,7 +858,7 @@ def in_sections(tokens: list, answers: bool) -> list:
             if tokens[i].type in ("container_problem_open", "container_part_open") and (at := answer_place(tokens, i)):
                 tokens.insert(at, new_token('<div class="answer-place" hidden></div>\n'))
     out, open_sec, open_unit, in_lead = [], False, False, False
-    for i, t in enumerate(tokens):
+    for t in tokens:
         if t.level == 0 and t.type == "heading_open" and t.tag in ("h2", "h3"):
             if open_unit:
                 out.append(new_token("</section>\n"))
@@ -1136,8 +1136,8 @@ def render_body(
         check_ = numeric.read_check(tok.content)[0]
         if answer:  # what it asks for, as text
             return (
-                check_ and "<ul>" + "".join(f"<li>{esc(label)}</li>" for label, _, _ in check_.fields) + "</ul>\n" or ""
-            )
+                check_ and "<ul>" + "".join(f"<li>{esc(label)}</li>" for label, _, _ in check_.fields) + "</ul>\n"
+            ) or ""
         info["checks"] += 1
         return numeric.check_html(check_, fence_title(tok), info["checks"])
 

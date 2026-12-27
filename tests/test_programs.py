@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 from compendium import agents, ical, programs
@@ -23,7 +24,7 @@ class Installed(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
         self.bin = self.home / "new folder" / "bin"
-        system = os.environ.get("SystemRoot", "") + r"\System32" if WINDOWS else "/nowhere"
+        system = os.environ.get("SYSTEMROOT", "") + r"\System32" if WINDOWS else "/nowhere"
         for patch in (mock.patch.dict(os.environ, {"PATH": system}), mock.patch.object(programs, "due", 0.0)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -89,7 +90,7 @@ class Find(Installed):
 
 @unittest.skipIf(WINDOWS, "the shells of Linux and macOS")
 class Shell(Installed):
-    STARTUP = {"bash": ".bash_profile", "zsh": ".zshrc", "fish": ".config/fish/config.fish"}
+    STARTUP: ClassVar[dict] = {"bash": ".bash_profile", "zsh": ".zshrc", "fish": ".config/fish/config.fish"}
 
     def setUp(self):
         self.shells = {name: found for name in self.STARTUP if (found := shutil.which(name))}

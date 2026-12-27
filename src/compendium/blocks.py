@@ -90,7 +90,8 @@ def choices(state, first: int, line: int, problem) -> None:
     items, i = [], first
     if (
         any(
-            t.level == level and t.nesting == 1 and t.type != "bullet_list_open" or t.level == level and not t.nesting
+            (t.level == level and t.nesting == 1 and t.type != "bullet_list_open")
+            or (t.level == level and not t.nesting)
             for t in tokens[first:]
         )
         or sum(t.level == level and t.type == "bullet_list_open" for t in tokens[first:]) != 1

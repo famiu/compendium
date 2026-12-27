@@ -135,7 +135,7 @@ class Addresses:
             if (folder / "Term.yaml").is_file():
                 try:
                     raw = resolve.read(folder / "Term.yaml") or {}
-                except Exception:  # noqa: BLE001  (a record that does not read is reported by its pages)
+                except Exception:  # a record that does not read is reported by its pages
                     raw = {}
             if not isinstance(raw, dict):
                 raw = {}
@@ -186,7 +186,7 @@ class Addresses:
         for folder, raw in self._records.items():
             try:
                 records.append(resolve.load(folder, raw))
-            except Exception:  # noqa: BLE001  (the term page reports record errors)
+            except Exception:  # the term page reports record errors
                 self.unreadable.add(folder)
         selected = resolve.select(records, self.today or self.now.date())
         return [self.by_folder[s.dir.name] for s in selected.terms] or self.terms[-1:]

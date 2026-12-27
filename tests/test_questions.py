@@ -18,7 +18,7 @@ class Questions(unittest.TestCase):
         return document.render_text(HEAD + text)
 
     def order(self, body):
-        return [m for m in re.findall(r'<li class="mcq-choice"[^>]*>.*?data-tex="([^"]*)"', body, re.S)]
+        return list(re.findall(r'<li class="mcq-choice"[^>]*>.*?data-tex="([^"]*)"', body, re.S))
 
     def test_choices_are_shuffled_the_same_way_every_time(self):
         orders = set()

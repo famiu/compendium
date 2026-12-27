@@ -79,7 +79,7 @@ class Context(unittest.TestCase):
         (self.course / "Long.md").write_text(text, encoding="utf-8")
         found = document.render_text(text)["outline"]
         self.assertEqual(len(found), len(heads) + 1)
-        for n, (head, on_page) in enumerate(zip(heads, found)):
+        for n, (head, on_page) in enumerate(zip(heads, found, strict=False)):
             with self.subTest(head=head):
                 section = self.given("Long.md", on_page["id"]).split("<section")[1]
                 self.assertIn(f"\n{head}\n\nbody {n}.", section)

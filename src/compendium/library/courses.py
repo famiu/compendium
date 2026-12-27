@@ -270,7 +270,7 @@ def read_term(lib, term: TermAddress) -> Term:
     if (folder / "Term.yaml").is_file():
         try:
             record = resolve.load(folder)
-        except Exception as e:  # noqa: BLE001  (any fault in the record is shown, not raised)
+        except Exception as e:  # any fault in the record is shown, not raised
             error = f"{type(e).__name__}: {e}"
     by_folder: dict[str, resolve.Course] = {}
     for c in record.courses.values() if record else ():
@@ -298,7 +298,7 @@ def course_name(lib, term: TermAddress, folder: str) -> str:
     if (term.folder / "Term.yaml").is_file():
         try:
             rec = resolve.load(term.folder)
-        except Exception:  # noqa: BLE001  (the term's pages report it)
+        except Exception:  # the term's pages report it
             return folder
         return next((c.name for c in rec.courses.values() if c.folder == folder), folder)
     return folder

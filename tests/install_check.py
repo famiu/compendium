@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import ClassVar
 
 CLONE = Path(__file__).resolve().parents[1]
 NEXT = "999.0"
@@ -66,7 +67,7 @@ def next_release(release: bytes) -> bytes:
 class Releases(http.server.BaseHTTPRequestHandler):
     """GitHub's links to a release's file: a redirect to the latest release's, which has an ETag."""
 
-    files: list[bytes] = []
+    files: ClassVar[list[bytes]] = []
 
     def do_GET(self):
         if self.path == "/releases/latest/download/compendium.tar.gz":

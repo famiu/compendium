@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from functools import cached_property, lru_cache
+from functools import cache, cached_property
 from html.parser import HTMLParser
 from pathlib import Path
 from weakref import WeakKeyDictionary
@@ -64,7 +64,7 @@ def clean(text: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
-@lru_cache(maxsize=None)
+@cache
 def fold_char(c: str) -> str:
     if c in MINUS:
         return "-"
@@ -109,16 +109,14 @@ class Pieces:
                 self.add(t.content)
             elif t.type in ("softbreak", "hardbreak"):
                 self.add(" ")
-            elif t.type.startswith("math_inline"):
-                self.add(t.content, apart=True)
-            elif t.type == "image":
+            elif t.type.startswith("math_inline") or t.type == "image":
                 self.add(t.content, apart=True)
 
 
 class Shown(HTMLParser):
     """The text a piece of HTML shows: without scripts, styles, templates and what it hides."""
 
-    VOID = {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+    VOID = frozenset({"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"})
 
     def __init__(self):
         super().__init__(convert_charrefs=True)

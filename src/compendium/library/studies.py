@@ -13,7 +13,11 @@ from compendium.library.views import esc, part
 TITLE = "Your studies"
 WORDS = ("semester", "term", "trimester", "quarter")
 LOOKS = dict(
-    zip(dates.FORMATS, ("Wed 10 Feb, 14:00", "Wed 10 Feb, 2:00 PM", "Wed, Feb 10, 14:00", "Wed, Feb 10, 2:00 PM"))
+    zip(
+        dates.FORMATS,
+        ("Wed 10 Feb, 14:00", "Wed 10 Feb, 2:00 PM", "Wed, Feb 10, 14:00", "Wed, Feb 10, 2:00 PM"),
+        strict=True,
+    )
 )
 AREAS = (
     "Africa/",
@@ -31,7 +35,7 @@ AREAS = (
 
 @cache
 def zones() -> list[str]:
-    return sorted(z for z in available_timezones() if z.startswith(AREAS)) + ["UTC"]
+    return [*sorted(z for z in available_timezones() if z.startswith(AREAS)), "UTC"]
 
 
 def summary(lib) -> str:

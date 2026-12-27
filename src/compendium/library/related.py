@@ -96,9 +96,7 @@ class Course:
             t
             for stem, t in self.classes.items()
             if stem == name
-            or resolve.note_date(stem)
-            and "_" not in name
-            and stem[:10] == name
+            or (resolve.note_date(stem) and "_" not in name and stem[:10] == name)
             or any(r.rsplit("/", 1)[1] == name for r in t.originals)
         ]:
             return found

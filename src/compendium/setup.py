@@ -91,7 +91,7 @@ def ours(place: Path) -> bool:
     """Whether place is a link to a Compendium skill, this one or an earlier install's, or
     a copy of it that setup made."""
     if place.is_symlink():
-        return Path(os.readlink(place)).parts[-2:] == ("compendium", "skill")
+        return place.readlink().parts[-2:] == ("compendium", "skill")
     return (place / COPIED).is_file()
 
 
@@ -363,7 +363,7 @@ def editable() -> bool:
             .get("dir_info", {})
             .get("editable", False)
         )
-    except Exception:  # noqa: BLE001  (no record of how it was installed)
+    except Exception:  # no record of how it was installed
         return False
 
 

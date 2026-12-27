@@ -131,8 +131,8 @@ class TakingAnExam(unittest.TestCase):
     def test_quitting_has_nothing_marked_and_keeps_the_answers_for_practice(self):
         self.do("press.start()")
         self.assertEqual(self.do("type('Because.')")["stage"], "on")
-        quit = self.do("press.quit()")
-        self.assertEqual((quit["stage"], quit["sent"], quit["asked"]), ("wait", [], ["Quit this exam?"]))
+        ended = self.do("press.quit()")
+        self.assertEqual((ended["stage"], ended["sent"], ended["asked"]), ("wait", [], ["Quit this exam?"]))
         practice = self.do("press.practice()")
         self.assertEqual((practice["stage"], practice["text"], practice["sent"]), ("practice", "Because.", []))
         again = self.do("press.start()")

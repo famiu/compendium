@@ -7,7 +7,7 @@ import hashlib
 import subprocess
 import sys
 import tempfile
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -43,13 +43,13 @@ def fold(line: str) -> str:
     while len(line) > 75:
         out.append(line[:75])
         line = " " + line[75:]
-    return "\r\n".join(out + [line])
+    return "\r\n".join([*out, line])
 
 
 def utc(d: dt.date, hhmm: str, tz: ZoneInfo) -> str:
     """Local date and time as an iCalendar UTC timestamp."""
     local = dt.datetime.combine(d, dt.time.fromisoformat(hhmm), tz)
-    return f"{local.astimezone(dt.timezone.utc):%Y%m%dT%H%M%S}Z"
+    return f"{local.astimezone(dt.UTC):%Y%m%dT%H%M%S}Z"
 
 
 def vevent(
@@ -69,7 +69,7 @@ def vevent(
         when = [f"DTSTART:{utc(d, start, tz)}", f"DTEND:{utc(end_date, end or start, tz)}"]
     else:
         when = [f"DTSTART;VALUE=DATE:{d:%Y%m%d}", f"DTEND;VALUE=DATE:{end_date + dt.timedelta(days=1):%Y%m%d}"]
-    body = when + [f"SUMMARY:{esc(summary)}"]
+    body = [*when, f"SUMMARY:{esc(summary)}"]
     if location:
         body.append(f"LOCATION:{esc(location)}")
     if description:
@@ -84,7 +84,7 @@ def vevent(
             "END:VALARM",
         ]
     uid = hashlib.sha1("\n".join(body).encode()).hexdigest()[:24]
-    return ["BEGIN:VEVENT", f"UID:{uid}@compendium"] + body + ["END:VEVENT"]
+    return ["BEGIN:VEVENT", f"UID:{uid}@compendium", *body, "END:VEVENT"]
 
 
 def class_entry(tz: ZoneInfo, c: Class) -> list[str]:
@@ -198,7 +198,7 @@ def calendar_text(data_dir: Path) -> str:
         "X-PUBLISHED-TTL:PT1H",
     ]
     for ev in entries:
-        lines += ev[:2] + [f"DTSTAMP:{chosen[0].first_class:%Y%m%d}T000000Z"] + ev[2:]
+        lines += [*ev[:2], f"DTSTAMP:{chosen[0].first_class:%Y%m%d}T000000Z", *ev[2:]]
     lines.append("END:VCALENDAR")
     return "".join(fold(line) + "\r\n" for line in lines)
 
@@ -294,7 +294,7 @@ def upload(text: str, *args: str) -> str:
         return gh(*args, str(f))
 
 
-def turn_on(data_dir: Path, writing=nullcontext()) -> str:
+def turn_on(data_dir: Path, writing: AbstractContextManager | None = None) -> str:
     """Publish the calendar to a new secret gist and set calendar.gist to it, which is returned. The
     config is written within writing. Raises CalendarError, and leaves no gist behind."""
     if gist := calendar_gist(data_dir):
@@ -302,7 +302,7 @@ def turn_on(data_dir: Path, writing=nullcontext()) -> str:
     url = upload(calendar_text(data_dir), "gist", "create", "--desc", "University calendar").strip().splitlines()[-1]
     gist = url.rstrip("/").rsplit("/", 1)[-1]
     try:
-        with writing:
+        with writing or nullcontext():
             config.change(data_dir, calendar={"gist": gist})
     except (OSError, ValueError) as e:
         try:
@@ -341,13 +341,13 @@ def delete(gist: str) -> None:
         raise GitHubError("the calendar belongs to another GitHub account than the one gh is signed in to") from None
 
 
-def turn_off(data_dir: Path, writing=nullcontext()) -> None:
+def turn_off(data_dir: Path, writing: AbstractContextManager | None = None) -> None:
     """Delete the gist, whose address then stops working, and take calendar.gist out of the config,
     within writing. Raises CalendarError."""
     if gist := calendar_gist(data_dir):
         delete(gist)
         try:
-            with writing:
+            with writing or nullcontext():
                 config.change(data_dir, calendar={"gist": None})
         except (OSError, ValueError) as e:
             raise CalendarError(str(e)) from None
