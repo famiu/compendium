@@ -1,13 +1,9 @@
 # Contributing
 
-[Open an issue](https://github.com/famiu/compendium/issues/new/choose) to report a
-problem. Include your agent and operating system.
-
-[Start a discussion](https://github.com/famiu/compendium/discussions) to suggest an idea or
-ask a question. An idea becomes an issue once it's agreed on. For changes larger than a small
-fix, wait for that before starting work.
-
-Leave out private details, including your name, ID, grades and course files.
+For changes larger than a small fix, start from an
+[open issue](https://github.com/famiu/compendium/issues). If there isn't one,
+[start a discussion](https://github.com/famiu/compendium/discussions) first. An idea becomes
+an issue once it's agreed on.
 
 1. Clone the repository and run `uv sync`. [`AGENTS.md`](AGENTS.md) describes the layout and
    the rules, for people and agents alike.
