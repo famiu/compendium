@@ -859,7 +859,7 @@ class Ask(unittest.TestCase):
     def test_an_answer_offers_conversations(self):
         course = "Terms/01. Fall 2030/Chemistry, Part 1 [A]"
         (self.data / course).mkdir(parents=True)
-        fence = f'Two.\n\n```chats\n- course: {course}\n  title: Theory guide\n  prompt: |\n    Say "why", id=1 & <b>.\n- course: ../Away\n  title: Other\n  prompt: Go\n```\n\nAfter'
+        fence = f'Two.\n\n```chats\n- course: {course}\n  title: Theory guide\n  prompt: |\n    Say "why", id=1 & <b>.\n- course: ../Away\n  title: On\n  prompt: 2030-01-02\n```\n\nAfter'
         out = ask.render(self.lib.renderer, fence)
         items = json.loads(html.unescape(re.search('<div class="ask-chats" data-chats="(.*?)"></div>', out)[1]))
         self.assertEqual(
@@ -871,7 +871,7 @@ class Ask(unittest.TestCase):
                     "title": "Theory guide",
                     "prompt": 'Say "why", id=1 & <b>.',
                 },
-                {"path": "", "course": "Away", "title": "Other", "prompt": "Go"},
+                {"path": "", "course": "Away", "title": "On", "prompt": "2030-01-02"},
             ],
         )
         self.assertTrue("Two." in out and "After" in out and "compendium-chats" not in out, out)

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from compendium import bank
 from compendium.engine import v8
+from compendium.library import passages, teaching
 
 BANK = """version: 2
 title: " Pointers "
@@ -167,6 +168,29 @@ class Rules(Bank):
             )[0],
         )
         self.assertEqual(self.problems('      - {question: Q, options: ["x ", y], answer: x}\n'), [])
+
+
+class Titles(Bank):
+    def test_the_card_the_search_and_the_page_read_a_title_the_same(self):
+        for title in ("On", "no", "2030-01-02", "1:30", "Heat"):
+            with self.subTest(title=title):
+                text = (
+                    f"version: 2\ntitle: {title}\nsubtitle: {title}\nsections:\n"
+                    f"  - {{title: {title}, questions: [{{question: Q, answer: x, wrong: [y]}}]}}\n"
+                )
+                path = written(text, self.folder)
+                self.assertEqual(teaching.bank(path, path.stat().st_mtime_ns), (title, title, 1))
+                found = passages.read(path.name, "practice", text)
+                self.assertEqual((found.title, found.sections[-1].title), (title, title))
+                self.assertIn(f"<title>{title}</title>", self.built(text))
+
+    def test_a_title_that_is_no_text_reads_the_same_too(self):
+        """The bank does not fit its schema, but it still has a card and is still found."""
+        text = "version: 2\ntitle: true\nsections: [{title: 010, questions: [{question: Q}]}]\n"
+        path = written(text, self.folder)
+        self.assertEqual(teaching.bank(path, path.stat().st_mtime_ns), ("true", "", 1))
+        found = passages.read(path.name, "practice", text)
+        self.assertEqual((found.title, found.sections[-1].title), ("true", "10"))
 
 
 class Page(Bank):

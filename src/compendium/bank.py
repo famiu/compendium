@@ -137,6 +137,20 @@ for tag, pattern, first in [
     CoreLoader.add_implicit_resolver(f"tag:yaml.org,2002:{tag}", re.compile(f"^(?:{pattern})$"), list(first))
 
 
+def mapping(source: str | bytes) -> dict:
+    """What a bank holds, whether or not it fits the schema; {} when it does not read."""
+    try:
+        bank = yaml.load(source, Loader=CoreLoader)
+    except (yaml.YAMLError, RecursionError):
+        return {}
+    return bank if isinstance(bank, dict) else {}
+
+
+def title(part: dict, key: str = "title") -> str:
+    """The title of a bank or of a part of it, or another line about it; "" without one."""
+    return "" if part.get(key) is None else js_str(part[key])
+
+
 def js_str(v) -> str:
     """The value as the text the app reads it as."""
     if isinstance(v, bool):

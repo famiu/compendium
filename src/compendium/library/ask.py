@@ -214,7 +214,7 @@ def chats(data: Path, source: str) -> str:
     """The conversations an answer offers to start, for the panel to show (ask.js), or "" when the source is not a list of them."""
     out = []
     try:
-        for item in loaders.typed(source):
+        for item in yaml.load(source, Loader=loaders.Plain):
             path = Path(str(item.get("course") or ""))
             known = (
                 path.name

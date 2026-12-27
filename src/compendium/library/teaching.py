@@ -17,8 +17,7 @@ from functools import cache
 from html.parser import HTMLParser
 from pathlib import Path
 
-import yaml
-
+from compendium.bank import mapping, title
 from compendium.document import BuildError
 
 MAX_SHORTCUTS = 3  # links picked for a document that does not name its own
@@ -167,10 +166,8 @@ def bank(path: Path, mtime: int) -> tuple[str, str, int]:
     """An MCQ bank's title and subtitle, and how many questions it has, a set's each
     counted; "", "" and 0 when it does not read."""
     try:
-        data = yaml.safe_load(path.read_bytes())
-    except (OSError, yaml.YAMLError):
-        return "", "", 0
-    if not isinstance(data, dict):
+        data = mapping(path.read_bytes())
+    except OSError:
         return "", "", 0
     sections = data.get("sections")
     if not isinstance(sections, list):
@@ -183,7 +180,7 @@ def bank(path: Path, mtime: int) -> tuple[str, str, int]:
         if isinstance(e, dict)
     ]
     count = sum(len(e["questions"]) if isinstance(e.get("questions"), list) else 1 for e in entries)
-    return str(data.get("title") or ""), str(data.get("subtitle") or ""), count
+    return title(data), title(data, "subtitle"), count
 
 
 def describe(lib, rel: str, label: str, kind: str) -> Teaching:
