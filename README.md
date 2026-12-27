@@ -8,11 +8,11 @@
 Compendium turns your AI agent into a study partner that knows your university courses:
 what each class covered, what your teacher expects and what's due next.
 
+https://github.com/user-attachments/assets/ecc036da-9671-4f09-a3e0-048998c53fbe
+
 > [!IMPORTANT]
 > Compendium is in alpha. A new version may store your files differently, and the ones
 > you have may not work with it. Keep a backup of your coursework.
-
-https://github.com/user-attachments/assets/ecc036da-9671-4f09-a3e0-048998c53fbe
 
 ## What you get
 
