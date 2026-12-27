@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from compendium import REFERENCES
+from compendium import REFERENCES, loaders
 
 CONFIG_SCHEMA = REFERENCES / "config.schema.json"
 TERM_FIELDS = ("name", "number")
@@ -24,7 +24,7 @@ def folder_templates(data: Path) -> dict[str, str]:
     cfg = data / ".compendium" / "config.yaml"
     if cfg.is_file():
         with cfg.open("rb") as f:
-            out.update((yaml.safe_load(f) or {}).get("folders") or {})
+            out.update((yaml.load(f, Loader=loaders.Typed) or {}).get("folders") or {})
     return out
 
 

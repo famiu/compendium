@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from compendium import config, edits, records, resolve
+from compendium import edits, loaders, records, resolve
 from compendium.library.views import esc, page, part, trail
 
 COPY = (
@@ -131,4 +131,4 @@ def changed_degree(lib, values: dict) -> tuple:
     except (edits.Unchanged, UnicodeDecodeError) as e:
         raise Refused(str(e)) from None
     except resolve.yaml.YAMLError as e:
-        raise Refused(f"Degree.yaml has a problem to fix first: {config.yaml_problem(e)}.") from None
+        raise Refused(f"Degree.yaml has a problem to fix first: {loaders.problem(e)}.") from None

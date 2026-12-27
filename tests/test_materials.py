@@ -187,7 +187,8 @@ class Listing(Data):
             [
                 "CHM1101 | a.md | bad front matter: no front matter between --- lines",
                 "CHM1101 | b.md | bad front matter: no front matter between --- lines",
-                "CHM1101 | c.md | bad front matter: front matter is not valid YAML",
+                "CHM1101 | c.md | bad front matter: front matter is not valid YAML: line 3: expected ',' or ']', "
+                "but got '<stream end>' (while parsing a flow sequence that starts on line 2)",
                 "CHM1101 | d.md | bad front matter: no source",
             ],
         )

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from compendium import REFERENCES, edits, folders
+from compendium import REFERENCES, edits, folders, loaders
 
 SCHEMA = REFERENCES / "config.schema.json"
 CONFIG = Path(".compendium") / "config.yaml"  # in the compendium folder
@@ -68,9 +68,9 @@ def read(data: Path) -> tuple[dict, list[str]]:
     if not path.is_file():
         return {}, []
     try:
-        raw = yaml.safe_load(path.read_bytes())
+        raw = loaders.typed(path.read_bytes())
     except yaml.YAMLError as e:
-        return {}, [f"{path}: {yaml_problem(e)}"]
+        return {}, [f"{path}: {loaders.problem(e)}"]
     raw = {} if raw is None else raw
     problems = [f"{path}: {p}" for p in problems_in(raw)]
     return ({} if problems else raw), problems
@@ -86,16 +86,6 @@ def problems_in(raw) -> list[str]:
     return [f"{'.'.join(map(str, e.absolute_path)) or 'top level'}: {e.message}" for e in errors] or [
         f"folders.{p}" for p in folder_problems(raw.get("folders") or {})
     ]
-
-
-def yaml_problem(e: yaml.YAMLError) -> str:
-    """What is wrong in a file that is not valid YAML, as 'line <n>: <message>'."""
-    if not isinstance(e, yaml.MarkedYAMLError) or not e.problem_mark:
-        return " ".join(str(e).split())
-    message = f"line {e.problem_mark.line + 1}: {e.problem}"
-    if e.context and e.context_mark:
-        message += f" ({e.context} that starts on line {e.context_mark.line + 1})"
-    return message
 
 
 def folder_problems(given: dict) -> list[str]:
@@ -173,7 +163,7 @@ def changed(data: Path, **parts: dict) -> tuple[Path, bytes, bytes]:
     if errors := problems_in(want):
         raise ValueError("\n".join(errors))
     try:
-        return path, raw, edits.edited(raw.decode("utf-8"), want, yaml.safe_load, CONFIG.as_posix()).encode("utf-8")
+        return path, raw, edits.edited(raw.decode("utf-8"), want, loaders.typed, CONFIG.as_posix()).encode("utf-8")
     except edits.Unchanged:
         if path.is_file() and path.read_bytes() != raw:
             raise edits.Changed(f"{path.name} changed just now, so nothing was saved. Try again.") from None

@@ -45,7 +45,7 @@ from typing import ClassVar
 import jsonschema
 import yaml
 
-from compendium import ASSETS, REFERENCES
+from compendium import ASSETS, REFERENCES, loaders
 from compendium.document import BuildError, render_fragment
 from compendium.engine import engine
 from compendium.fonts import fonts_css
@@ -96,7 +96,7 @@ UNRENDERED_EMPHASIS = re.compile(
 )
 
 
-class CoreLoader(yaml.SafeLoader):
+class CoreLoader(loaders.Unique, yaml.SafeLoader):
     """PyYAML loader for YAML 1.2 with the core schema."""
 
     yaml_implicit_resolvers: ClassVar[dict] = {}
@@ -112,19 +112,6 @@ class CoreLoader(yaml.SafeLoader):
             None,
         ]
     }
-
-    def construct_mapping(self, node, deep=False):
-        seen = set()
-        for key_node, _ in node.value:
-            key = self.construct_object(key_node, deep=True)
-            try:
-                duplicate = key in seen
-            except TypeError:
-                continue
-            if duplicate:
-                raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
-            seen.add(key)
-        return super().construct_mapping(node, deep)
 
     def construct_core_int(self, node):
         value = self.construct_scalar(node)
@@ -250,7 +237,7 @@ def read(path: Path) -> tuple[dict | None, list[str]]:
     try:
         bank = yaml.load(path.read_bytes(), Loader=CoreLoader)
     except yaml.YAMLError as e:
-        return None, [f"YAML error: {e}"]
+        return None, [f"YAML error: {loaders.problem(e)}"]
     problems = check_bank(bank)
     return (None if problems else bank), problems
 

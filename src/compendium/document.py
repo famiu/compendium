@@ -141,14 +141,17 @@ def front_matter(md: str, require: list[str]) -> tuple[dict, str, list[str]]:
     numbers), and problems with it."""
     import yaml
 
+    from compendium import loaders
+
     m = FRONT.match(md)
     if not m:
         return {}, md, ["1: file must start with YAML front matter between '---' lines"]
     body = re.sub(r"[^\n]", " ", m.group(0)) + md[m.end() :]
     try:
-        meta = yaml.load(m.group(1), Loader=yaml.BaseLoader)  # every value as it is written
+        meta = yaml.load("\n" + m.group(1), Loader=loaders.Plain)  # after an empty line in place of the ---
     except yaml.YAMLError as e:
-        return {}, body, [f"1: front matter is not valid YAML: {e}"]
+        line, wrong = loaders.placed(e)
+        return {}, body, [f"{line or 1}: front matter is not valid YAML: {wrong}"]
     if not isinstance(meta, dict):
         return {}, body, ["1: front matter must be a mapping of keys to values"]
     problems = [f"1: front matter needs '{key}'" for key in ["title", *require] if not meta.get(key)]
