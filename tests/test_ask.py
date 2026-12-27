@@ -337,6 +337,14 @@ class Replies(unittest.TestCase):
         self.assertEqual(self.reply(0), ({"lines": ["kept"]}, [["image", "text"]]))
         self.assertEqual(self.reply(2), ({"lines": ["kept"]}, [["image", "text"], ["text"], ["text"]]))
 
+    def test_a_part_of_a_reply_is_not_the_reply(self):
+        for said, found in (('Here [1] {you} are: {"lines": ["a"]} Done.', {"lines": ["a"]}), ('{"lines": ["a"]}{"lines": []}', {"lines": []}),
+                            ('[{"lines": ["a"]}, {"lines": ["b"]}]', [{"lines": ["a"]}, {"lines": ["b"]}]),
+                            ('{"draft": {"lines": ["a"]}', None), ('[{"lines": ["a"]}, {"li', None), ("No.", None)):
+            turn = agents.Turn("opencode", Path(), "", None, "", None, schema={"type": "object"})
+            with self.subTest(said=said), mock.patch.object(turn, "run", lambda: turn.on({"text": said})):
+                self.assertEqual(agents.reply(turn), found)
+
     def test_one_that_never_stops_trying_fails(self):
         said, prompts = self.reply(9)
         self.assertIn("kept trying what was not allowed", said)
