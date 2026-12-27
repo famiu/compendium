@@ -5,8 +5,9 @@
   </picture>
 </h1>
 
-Give your AI agent your timetable, notes and slides. In Compendium, you can ask
-what's due this week or take a practice quiz on what you covered in class.
+Give your AI agent your timetable, your class notes and your teacher's slides. Compendium
+keeps them in order for each course, so you can ask what's due this week or take a practice
+quiz on what you covered in class.
 
 > [!IMPORTANT]
 > Compendium is in alpha. A new version may store your files differently, and the ones
@@ -18,10 +19,10 @@ https://github.com/user-attachments/assets/ecc036da-9671-4f09-a3e0-048998c53fbe
 
 Add photos of your handwritten notes or upload typed notes. Your agent works out
 which class they belong to, files them and transcribes them. Add slides and handouts
-the same way. Your agent files them with the course materials.
+the same way, and your agent files them with the course materials.
 
 Ask for a study guide, practice problems, a mock exam, a cheatsheet or a multiple-choice
-quiz. Your agent works from your notes and your teacher's slides. It tells you when it
+quiz. Your agent works from your notes and your teacher's slides, and tells you when it
 uses something from outside your course.
 
 Tell your agent "the quiz moved to Thursday." Later, ask "What's coming up?" or
@@ -40,15 +41,18 @@ and GPA, how many credits you have left and what you can take next.
 
 ## What you need
 
-You need a coding agent, which is an AI app that can work with the files on your computer.
-You talk to it in plain language and won't write any code.
+You need a computer with Linux, macOS or Windows, and a coding agent, which is an AI app that
+can work with the files on your computer. You talk to it in plain language and won't write any
+code.
 
-If you don't have one, install [Claude Code](https://claude.com/product/claude-code),
+If you don't have an agent, install [Claude Code](https://claude.com/product/claude-code),
 [Codex](https://openai.com/codex/), [OpenCode](https://opencode.ai) or
 [Antigravity](https://antigravity.google) and sign in. The guide helps you
 [choose one](docs/guide.md#choosing-an-agent) and covers a free option.
 
-Compendium works on Linux, macOS and Windows.
+Compendium keeps your files on your computer and has no accounts or tracking of its own.
+If you use a cloud model, its provider, such as Anthropic or OpenAI, receives what your
+agent reads. Check your university's rules on AI and sharing course files too.
 
 ## Set it up
 
@@ -57,14 +61,14 @@ Open your agent and send it this message.
 > Hey, I want this: https://github.com/famiu/compendium
 
 Your agent installs Compendium. If you need uv, the program that installs and updates
-Compendium, your agent asks before installing it. Compendium opens in your browser and
-asks about your university, courses and how you like to study. Have your timetable
-ready. A screenshot is fine.
+Compendium, your agent asks before installing it. Compendium then opens in your browser
+and asks about your university, your courses and how you like to study. Have your
+timetable ready. A screenshot is fine.
 
 ## Your first week
 
 Open **Inbox**, add photos of this week's notes and any slides your teacher gave you,
-then press **Sort and transcribe**. Press **Ask** and try these messages in order.
+then press **Sort and transcribe**. Next, press **Ask** and try these two messages in order.
 
 1. "I have a chemistry quiz on Thursday about reaction rates."
 2. "Make me a study guide for it, then 15 multiple-choice questions."
@@ -72,12 +76,11 @@ then press **Sort and transcribe**. Press **Ask** and try these messages in orde
 The answer links to what your agent made. Ask for changes in the same conversation.
 Try "shorter", "explain step 3 again" or "more questions like number 7".
 
-Prefer working in your agent's app? Open it in *your compendium*, the folder setup
-created for your coursework. You can do the same things there. See the [guide](docs/guide.md).
+Agents make mistakes, so check important dates and anything that looks off.
 
-Compendium stores your files on your computer. If you use a cloud model, its provider,
-such as Anthropic or OpenAI, receives what your agent reads. Agents make mistakes,
-so check important dates and anything that looks off.
+Prefer working in your agent's app? Open it in *your compendium*, the folder setup
+created for your coursework. You can do the same things there. See the
+[guide](docs/guide.md) for more.
 
 ## Instructions for AI agents
 
@@ -117,14 +120,24 @@ compendium skill-path
 
 </details>
 
-## Contributing
+## Help and ideas
 
 If something isn't working, ask your agent to check Compendium. If that doesn't fix it,
 [open an issue](https://github.com/famiu/compendium/issues/new/choose).
 
 Have an idea or a question? [Start a discussion](https://github.com/famiu/compendium/discussions).
 
-To work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Want to change the code yourself? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## From the author
+
+I built Compendium mainly for my own coursework, and I use it daily. I try to support a wide
+range of students and setups, but I don't have the time to test them all.
+
+Much of this project is written using AI coding tools. While I supervise the overall design
+and critical decisions, I don't check every implementation detail. As a result, it may contain
+bugs or not suit your workflow. Use it at your own risk, double-check important dates and
+grades, and please report any issues you find.
 
 ## License
 
@@ -132,6 +145,3 @@ Compendium uses the [GNU Affero General Public License, version 3 or later](LICE
 The [additional permissions](LICENSE-EXCEPTIONS.md) let you use, share and license the
 study pages you export as you like. Compendium also includes
 [work by others](src/compendium/assets/THIRD-PARTY.md) under their own licenses.
-
-> [!NOTE]
-> I built Compendium mainly for my own coursework, and I use it daily. I try to support a wide range of students and setups, but I don't have the time to test them all. Much of this project is written using AI coding tools. While I supervise the overall design and critical decisions, I don't check every implementation detail. As a result, it may contain bugs or not suit your workflow. Use it at your own risk, double-check important dates and grades, and please report any issues you find.
