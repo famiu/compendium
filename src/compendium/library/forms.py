@@ -124,6 +124,8 @@ def changed_degree(lib, values: dict) -> tuple:
     text = raw.decode("utf-8") or "# Format: compendium skill, references/degree.schema.json\n"
     try:
         had = resolve.loads(text) or {}
+        if not isinstance(had, dict):
+            raise Refused("Degree.yaml has a problem to fix first: it must hold names with their values.")
         want = {k: v for k, v in (had | values).items() if v is not None}
         if errors := records.schema_errors(want, "degree.schema.json"):
             raise Refused(f"Degree.yaml has a problem to fix first: {errors[0]}.")
