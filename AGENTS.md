@@ -18,6 +18,7 @@ settings (`.compendium/config.yaml`) and their own `AGENTS.md`.
   - `setup.py`: `setup`, `upgrade`, `uninstall`, `skill-path` and `skill-export`.
   - `doctor.py`: the health check.
   - `config.py`: reads a compendium folder's config for every other part.
+  - `loaders.py`: how YAML files that people write are read, with a repeated key as an error. Read each such file through it.
   - `records.py` and `resolve.py`: the term record, its classes, schedules
     and events, and the notes' state. `materials.py`: the materials' state. `ical.py`: the calendar and
     its publishing. `folders.py`: how the folders of terms and courses are named. `inbox.py`: what the

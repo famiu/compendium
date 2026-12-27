@@ -19,7 +19,7 @@ from urllib.request import url2pathname
 
 import yaml
 
-from compendium import SKILL, agents, context, dates, diagrams, document, inbox, resolve
+from compendium import SKILL, agents, context, dates, diagrams, document, inbox, loaders, resolve
 from compendium.library import attachments, photos, service
 from compendium.library.addresses import PRACTICE, Addresses, inside
 
@@ -214,7 +214,7 @@ def chats(data: Path, source: str) -> str:
     """The conversations an answer offers to start, for the panel to show (ask.js), or "" when the source is not a list of them."""
     out = []
     try:
-        for item in yaml.safe_load(source):
+        for item in loaders.typed(source):
             path = Path(str(item.get("course") or ""))
             known = (
                 path.name

@@ -47,7 +47,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from compendium import REFERENCES, config, folders, ical, resolve
+from compendium import REFERENCES, config, folders, ical, loaders, resolve
 from compendium.grades import Scale
 from compendium.resolve import DAYS, NO_NOTES, Course, Term
 
@@ -94,7 +94,7 @@ def read_checked(path: Path, schema: str) -> tuple[dict | None, list[str]]:
     try:
         raw = resolve.read(path)
     except yaml.YAMLError as e:
-        return None, [f"{path}: {e}"]
+        return None, [f"{path}: {loaders.problem(e)}"]
     errors = [f"{path}: {e}" for e in schema_errors(raw, schema)]
     return (None if errors else raw), errors
 

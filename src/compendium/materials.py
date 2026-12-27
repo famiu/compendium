@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from compendium import office, resolve
+from compendium import loaders, office, resolve
 from compendium.resolve import Course, Term
 
 PHOTOS = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp")
@@ -111,9 +111,9 @@ def text_version(path: Path) -> tuple[dict | None, str | None]:
     if not m:
         return None, "no front matter between --- lines"
     try:
-        meta = yaml.load(m[1] or "", Loader=resolve.Loader)
-    except yaml.YAMLError:
-        return None, "front matter is not valid YAML"
+        meta = resolve.loads("\n" + (m[1] or ""))  # after an empty line in place of the ---
+    except yaml.YAMLError as e:
+        return None, f"front matter is not valid YAML: {loaders.problem(e)}"
     if not isinstance(meta, dict):
         return None, "front matter is empty or not a mapping"
     return meta, None

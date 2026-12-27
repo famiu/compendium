@@ -45,7 +45,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from compendium import folders
+from compendium import folders, loaders
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]  # index = date.weekday()
 NO_NOTES = ("No notes", "No new material")  # the class ran; no notes are expected
@@ -102,7 +102,7 @@ def main_file(files: list[Path]) -> Path:
     return next((f for f in files if f.suffix.lower() == ".pdf"), files[0])
 
 
-class Loader(yaml.SafeLoader):
+class Loader(loaders.Unique, yaml.SafeLoader):
     """Reads every plain value as a string, except true and false."""
 
 
