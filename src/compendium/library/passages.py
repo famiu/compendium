@@ -23,7 +23,7 @@ from weakref import WeakKeyDictionary
 
 import yaml
 
-from compendium import blocks, citations, document, materials, resolve
+from compendium import bank, blocks, citations, document, materials, resolve
 from compendium.library.addresses import PRACTICE, inside
 
 
@@ -326,12 +326,7 @@ def check_texts(text: str) -> list[str]:
 
 def read_bank(text: str, sections: list[Section], passages: list[Passage]) -> dict:
     """Add a bank's sections and prompts; returns its mapping, or {} when it does not read."""
-    try:
-        bank = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
-    except (yaml.YAMLError, RecursionError):
-        return {}
-    if not isinstance(bank, dict):
-        return {}
+    data = bank.mapping(text)
     md = document.make_md(False, True)
 
     def prompts(questions) -> None:
@@ -351,21 +346,21 @@ def read_bank(text: str, sections: list[Section], passages: list[Passage]) -> di
                     )
             prompts(q.get("questions"))
 
-    for s in bank.get("sections") if isinstance(bank.get("sections"), list) else ():
+    for s in data.get("sections") if isinstance(data.get("sections"), list) else ():
         if isinstance(s, dict):
-            name = clean(str(s.get("title") or "")).strip()
+            name = clean(bank.title(s)).strip()
             sections.append(Section(title=name, path=(name,) if name else (), level=2))
             if name:
                 passages.append(Passage("heading", name, len(sections) - 1))
             prompts(s.get("questions"))
-    return bank
+    return data
 
 
 def read(rel: str, kind: str, text: str) -> Source:
     sections, passages = [Section()], []
     if rel.endswith(".yaml"):
         kind, meta = "bank", {}
-        title = read_bank(text, sections, passages).get("title")
+        title = bank.title(read_bank(text, sections, passages))
     else:
         meta, body, _ = document.front_matter(text, [])
         tokens = document.make_md(kind == "transcript").parse(body)
