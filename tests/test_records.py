@@ -357,10 +357,17 @@ class GitHubCommand(unittest.TestCase):
                 ran.side_effect = fault
                 ical.gh("auth", "token")
 
+    def test_one_too_old_says_so_where_it_says_everything(self):
+        said = ical.subprocess.CompletedProcess([], 1, stdout='unknown command "token" for "gh auth"\n', stderr="")  # as gh 2.4.0 does
+        with mock.patch.object(ical.programs, "find", return_value="/bin/gh"), mock.patch.object(ical.subprocess, "run", return_value=said):
+            self.assertEqual(ical.gh_state(), "old")
+
     def test_whether_it_can_be_used(self):
-        for found, fails, state in ((None, False, "missing"), ("/bin/gh", True, "signed out"), ("/bin/gh", False, "ready")):
-            with mock.patch.object(ical.shutil, "which", return_value=found), \
-                    mock.patch.object(ical, "gh", side_effect=ical.GitHubError("no") if fails else None):
+        for found, fails, state in ((None, "", "missing"), ("/bin/gh", "no", "signed out"), ("/bin/gh", "", "ready"),
+                                    ("/bin/gh", "GitHub's command, gh, did not run: Exec format error", "missing"),
+                                    ("/bin/gh", 'gh auth token failed: unknown command "token" for "gh auth"', "old")):
+            with mock.patch.object(ical.programs, "find", return_value=found), \
+                    mock.patch.object(ical, "gh", side_effect=ical.GitHubError(fails) if fails else None):
                 self.assertEqual(ical.gh_state(), state)
 
 

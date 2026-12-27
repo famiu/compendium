@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +10,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from compendium import config, records, resolve
+from compendium import config, programs, records, resolve
 from compendium.config import CONFIG
 from compendium.resolve import Class, Event, Term
 
@@ -184,7 +183,7 @@ def calendar(data_dir: Path) -> str:
 def gh(*args: str) -> str:
     """What GitHub's command prints; raises GitHubError."""
     try:
-        r = subprocess.run(["gh", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=GH_SECONDS,
+        r = subprocess.run([programs.find("gh") or "gh", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=GH_SECONDS,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except FileNotFoundError:
         raise GitHubError("GitHub's command, gh, is not installed") from None
@@ -193,18 +192,21 @@ def gh(*args: str) -> str:
     except OSError as e:
         raise GitHubError(f"GitHub's command, gh, did not run: {e}") from None
     if r.returncode:
-        raise GitHubError(f"gh {' '.join(args[:2])} failed: {r.stderr.strip()}")
+        raise GitHubError(f"gh {' '.join(args[:2])} failed: {r.stderr.strip() or r.stdout.strip()}")
     return r.stdout
 
 
 def gh_state() -> str:
-    """Whether GitHub's command can be used: "missing", "signed out" or "ready"."""
-    if not shutil.which("gh"):
+    """Whether GitHub's command can be used: "missing", "old", "signed out" or "ready"."""
+    if not programs.find("gh"):
         return "missing"
     try:
         gh("auth", "token")
-    except GitHubError:
-        return "signed out"
+    except GitHubError as e:  # gh has this command since 2.17, and some systems still install an older one
+        said = str(e)
+        if "not installed" in said or "did not run" in said:
+            return "missing"
+        return "old" if "unknown command" in said else "signed out"
     return "ready"
 
 

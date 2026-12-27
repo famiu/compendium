@@ -16,7 +16,6 @@ not set up). Exits 1 when any check fails.
 from __future__ import annotations
 
 import platform
-import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -65,9 +64,11 @@ def check_gh(cfg: dict) -> bool:
     """Whether the calendar can be published: it has a gist, which gh can reach."""
     if not cfg["calendar"].get("gist"):
         report("off", "calendar: calendar.gist is not set, so the calendar is not published")
-    elif setup.missing("gh"):
+    elif (state := ical.gh_state()) == "missing":
         report("FAIL", "calendar: missing gh (GitHub CLI), so the calendar is not published", "install the GitHub CLI")
-    elif subprocess.run(["gh", "auth", "token"], capture_output=True).returncode:
+    elif state == "old":
+        report("FAIL", "calendar: gh is too old, so the calendar is not published", "update the GitHub CLI")
+    elif state == "signed out":
         report("FAIL", "calendar: gh is not logged in, so the calendar is not published", "run gh auth login")
     else:
         report("ok", "calendar: gh is installed and logged in")

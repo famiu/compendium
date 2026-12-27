@@ -44,7 +44,7 @@ import zipfile
 from importlib.metadata import distribution
 from pathlib import Path
 
-from compendium import SKILL, cache_folder, config, office
+from compendium import SKILL, cache_folder, config, office, programs
 from compendium.library import service, status
 
 # An app shows a model many skills by name alone, so the folder itself sends agents to this one.
@@ -154,7 +154,7 @@ def unlink_skill() -> None:
 # ---------------------------------------------------------------- the compendium folder
 
 def missing(program: str) -> bool:
-    return not shutil.which(program)
+    return not programs.find(program)
 
 
 def uv() -> str | None:

@@ -5,7 +5,6 @@ import json
 import os
 import re
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
@@ -15,7 +14,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from compendium import SKILL, dates, version
+from compendium import SKILL, dates, programs, version
 from compendium.cli import COMMANDS
 
 # Name, program, how to sign in.
@@ -38,7 +37,7 @@ class Failed(Exception):
 
 def program(agent: str) -> list[str]:
     name, exe, _ = AGENTS[agent]
-    path = shutil.which(exe)
+    path = programs.find(exe)
     if not path:
         raise FileNotFoundError(f"Install {name} to use it here.")
     return [path]
@@ -299,6 +298,7 @@ class Turn:
 
     def start(self, talk):
         """Start the program and give what talk does with it."""
+        command = program(self.agent)  # before env, since finding it may add its folder to PATH
         env = opencode_env(not self.schema, self.web, self.reads) if self.agent == "opencode" else None
         if self.agent == "claude" and self.schema:
             args = claude_reply_args(self.instructions, self.schema, self.model, self.effort)
@@ -310,7 +310,7 @@ class Turn:
             args = ["app-server"]
         else:
             args = ["acp"]
-        with subprocess.Popen(program(self.agent) + args, cwd=self.folder, env=env, stdin=subprocess.PIPE,
+        with subprocess.Popen(command + args, cwd=self.folder, env=env, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
                               start_new_session=os.name != "nt", creationflags=NO_WINDOW) as p:
             self.process = p

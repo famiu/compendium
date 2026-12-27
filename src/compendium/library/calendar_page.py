@@ -35,23 +35,26 @@ def script() -> str:
 def form(lib, setup: bool = False) -> str:
     """In setup it is not said how to turn it off."""
     gist = config.read(lib.data)[0].get("calendar", {}).get("gist")
-    return f'<style>\n{part("calendar.css")}\n</style>\n<div data-calendar="{ADDRESS}">{on(lib, gist, setup) if gist else off()}</div>'
+    state = "on" if gist else ical.gh_state()
+    return (f'<style>\n{part("calendar.css")}\n</style>\n'
+            f'<div data-calendar="{ADDRESS}" data-state="{state}">{on(lib, gist, setup) if gist else off(state)}</div>')
 
 
 # ---------------------------------------------------------------- while it is off
 
-def off() -> str:
-    """How to turn it on, without the steps that are done."""
-    state = ical.gh_state()
-    steps = {"missing": '<p>1. Install it: <a class="act" href="https://cli.github.com" target="_blank" rel="noopener">cli.github.com</a></p><p>2. Open a terminal and sign in:</p>',
-             "signed out": "<p>Open a terminal and sign in:</p>"}.get(state, "")
+def off(state: str) -> str:
+    """How to turn it on, without the steps that are done. state is ical.gh_state()."""
+    site = '<a class="act" href="https://cli.github.com" target="_blank" rel="noopener">cli.github.com</a>'
+    steps, waits = {"missing": (f"<p>1. Install it: {site}</p><p>2. Open a terminal and sign in:</p>", "GitHub CLI not found"),
+                    "old": (f"<p>1. Update it: {site}</p><p>2. Open a terminal and sign in:</p>", "GitHub CLI out of date"),
+                    "signed out": ("<p>Open a terminal and sign in:</p>", "Not signed in yet")}.get(state, ("", ""))
     kept = "Compendium saves your calendar at a secret address in your GitHub account."
     button = '<button type="button" class="btn btn-primary" data-on{}>Turn on</button>'
     if not steps:
         return f'<div class="panel is-off cal-ready"><p>{kept}</p>{button.format("")}</div>'
-    needs = " You’ll need the GitHub CLI." if state == "missing" else ""
+    needs = {"missing": " You’ll need the GitHub CLI.", "old": " You’ll need a newer version of the GitHub CLI."}.get(state, "")
     return (f'<div class="panel cal-off"><p>{kept}{needs}</p>{steps}{copied("gh auth login")}'
-            f'<div class="cal-turn"><span role="status">Not signed in yet</span>{button.format(" disabled")}</div></div>')
+            f'<div class="cal-turn"><span role="status">{waits}</span>{button.format(" disabled")}</div></div>')
 
 
 # ---------------------------------------------------------------- while it is on
@@ -144,11 +147,12 @@ def plain(lib, e: ical.CalendarError) -> str:
 
 
 def save(lib, sent: dict) -> dict:
-    """What the page asks for, by "do", and what it is told: "check" for whether it can be turned on, "on",
-    "off", "remind" with a "kind" and its "value", or "last" with a "term" and its last "day". Raises Refused."""
+    """What the page asks for, by "do", and what it is told: "check" for what is still to do before it can be
+    turned on, "on", "off", "remind" with a "kind" and its "value", or "last" with a "term" and its last "day". Raises Refused."""
     do = sent.get("do")
     if do == "check":
-        return {"ready": ical.gh_state() == "ready"}
+        state = ical.gh_state()
+        return {"state": state, "panel": off(state)}
     with busy:
         try:
             if do == "on":
