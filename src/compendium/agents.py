@@ -477,7 +477,7 @@ def reply(turn: Turn) -> object:
     if turn.stopped or found and found[0] is not None:
         return found[0] if found else None
     text, last, at = "".join(said), None, 0
-    while start := re.compile(r'\{\s*["}]|\[\s*[\[{]').search(text, at):
+    while start := re.compile(r'\{\s*["}]|\[\s*[\[{"]').search(text, at):
         try:
             last, at = json.JSONDecoder().raw_decode(text, start.start())
         except ValueError:  # what is whole inside it is only a part of the reply
