@@ -16,6 +16,8 @@ jobs:
       - run: uv run --only-dev ruff check --output-format github
       - if: ${{ !cancelled() }}
         run: uv run --only-dev ruff format --check --output-format github
+      - if: ${{ !cancelled() }}
+        run: uv run ty check --output-format github
   test:
     strategy:
       fail-fast: false
