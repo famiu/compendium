@@ -123,7 +123,8 @@ You're welcome to contribute, whether you use Compendium or want to work on its 
 
 - **Report a problem:** ask your agent to check Compendium first. If that doesn't fix it,
   [open an issue](https://github.com/famiu/compendium/issues/new/choose).
-- **Suggest an idea:** see what's planned in the [roadmap](ROADMAP.md), then
+- **Suggest an idea:** check the [beta roadmap](https://github.com/famiu/compendium/issues/15)
+  and the [backlog](https://github.com/famiu/compendium/issues/17), then
   [open an issue](https://github.com/famiu/compendium/issues/new/choose).
 - **Change the code:** follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
