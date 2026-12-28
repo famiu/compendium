@@ -94,6 +94,8 @@ COPIES = (
 REMARK = 200  # characters: what is longer is an answer
 FIXES = 3  # how many times the agent is asked to fix what it made, before the student is told
 FIX = """Compendium cannot show what you made for the student, for the problems below. Fix them."""
+REDRAW = """These diagrams in your reply cannot be drawn. Reply with only the corrected diagrams, each a whole fenced block with
+its title, in this order. They take the place of the ones in your reply."""
 OFFER = "compendium-chats-{}"  # stands for a list of conversations while the answer is rendered
 PRACTICE_FORM = re.compile(r"^(kind|sections):", re.M)
 
@@ -243,6 +245,54 @@ def chats(data: Path, source: str) -> str:
 TAG_BEGUN = re.compile(r"(?:^[ \t]*</?[A-Za-z][^<>\n]*|</[\w-]*|<)\Z", re.M)
 
 
+UNDRAWN = "Compendium could not draw this diagram."
+
+
+def unclosed(tok) -> bool:
+    """Whether a token is a fence without its last line."""
+    return tok.type == "fence" and tok.map[1] - tok.map[0] < len(tok.content.splitlines()) + 2
+
+
+def drawings(answer: str) -> list:
+    """The tokens of the diagrams in an answer."""
+    tokens = document.make_md(False, answer=True).parse(answer)
+    return [t for t in tokens if document.is_diagram(t) and not unclosed(t)]
+
+
+def undrawn(renderer, answer: str) -> list[tuple[str, str]]:
+    """The diagrams in an answer that fail to draw, each as its lines in the answer and what is wrong."""
+    out, lines = [], answer.split("\n")
+    for t in drawings(answer):
+        try:
+            renderer.figure(document.fence_name(t), t.content)
+        except diagrams.DiagramError as e:
+            out.append(("\n".join(lines[slice(*t.map)]), str(e)))
+    return out
+
+
+def corrected(old: list[str], reply: str) -> list[list[str]]:
+    """The lines of each diagram with those that replace them, from the agent's reply to REDRAW, or [] unless it has
+    one for each."""
+    new = drawings(reply)
+    if len(new) != len(old):
+        return []
+    out = []
+    for block, t in zip(old, new, strict=True):
+        # In a list or a quote, each line keeps what puts it there.
+        first = re.split("[`~]", block, maxsplit=1)[0]
+        rest = re.sub(r"[^\s>]", " ", first)
+        fence = [t.markup + t.info, *t.content.splitlines(), t.markup]
+        out.append([block, first + "\n".join([fence[0], *(rest + line for line in fence[1:])])])
+    return out
+
+
+def redrawn(text: str, event: dict) -> str:
+    """The text of an answer after an event that may correct its diagrams."""
+    for old, new in event.get("redrawn", ()):
+        text = text.replace(old, new, 1)
+    return text
+
+
 def render(renderer, answer: str, writing: bool = False) -> str:
     """Render the answer so far, with the Library's diagram cache and document lock. While the agent is writing,
     a tag shows once it is whole, and the choices of a question once the question is."""
@@ -255,9 +305,7 @@ def render(renderer, answer: str, writing: bool = False) -> str:
         drawn, activities, offers = {}, [], []
         for t in document.make_md(False, answer=True).parse(text):
             # Markdown accepts an unclosed fence. Wait for its last line before drawing.
-            if (t.type == "fence" and t.map[1] - t.map[0] < len(t.content.splitlines()) + 2) or (
-                t.type == "inline" and t.content.startswith("$$") and "$$" not in t.content[2:]
-            ):
+            if unclosed(t) or (t.type == "inline" and t.content.startswith("$$") and "$$" not in t.content[2:]):
                 text = "\n".join(text.split("\n")[: t.map[0]])
                 break
             if document.fence_name(t) == "chats" and not t.level and (offer := chats(renderer.data, t.content)):
@@ -271,8 +319,8 @@ def render(renderer, answer: str, writing: bool = False) -> str:
                 kind = document.fence_name(t)
                 try:
                     drawn[kind, t.content] = renderer.figure(kind, t.content)
-                except diagrams.DiagramError as e:
-                    drawn[kind, t.content] = {"svg": f'<p class="diagram-error">{html.escape(str(e))}</p>', "width": 0}
+                except diagrams.DiagramError:
+                    drawn[kind, t.content] = {"svg": f'<p class="diagram-error">{UNDRAWN}</p>', "width": 0}
         lines = text.split("\n")
         for i, ((start, end), _) in reversed(list(enumerate(offers))):
             lines[start:end] = ["", OFFER.format(i), ""]
@@ -472,7 +520,7 @@ class Conversation:
         for e in self.events:
             if "ask" in e:
                 out.append("")
-            out[-1] += e.get("text", "")
+            out[-1] = redrawn(out[-1] + e.get("text", ""), e)
         return out
 
     def standing(self) -> dict[int, dict]:
@@ -537,7 +585,7 @@ def history(events: list[dict]) -> str:
         elif "answered" in event:
             out += [f"\n\nStudent\n{question(paired(event['answers']), event['about'])}", "\n\nYou\n"]
         else:
-            out.append(event.get("text", ""))
+            out = [redrawn("".join(out), event)] if "redrawn" in event else [*out, event.get("text", "")]
     return "The conversation so far" + "".join(out) + "\n\nThe student's next message\n" if out else ""
 
 
@@ -572,7 +620,7 @@ def closing(events: list[dict]) -> str:
     for event in first(events):
         if "step" in event or "ask" in event:
             said = ""
-        said, done = said + event.get("text", ""), event.get("end") == "done"
+        said, done = redrawn(said + event.get("text", ""), event), event.get("end") == "done"
     return said.strip() if done else ""
 
 
@@ -1088,24 +1136,27 @@ class Conversations:
 
     def answer(self, chat: Conversation, renderer) -> None:
         """Answer the question, then put the quizzes and guides the agent made in their place and have
-        it fix those the Library cannot show. Of a fix the student sees only that it is under way."""
+        it fix those the Library cannot show, and the diagrams in the answer that cannot be drawn. Of a fix the student sees only that it is under way."""
         asked = chat.last_ask
         exam = "attempt" in asked
         before, said, last, turn = {} if exam else made(self.data), "", {}, chat.turn
         assert turn  # begin() set it
         latest = turn  # or the last fix
+        mended = ""  # what the agent said in the last fix
         own = set()  # the files the agent wrote; what else is new or changed is the student's or another conversation's
 
         def on(event):
-            nonlocal said, last
+            nonlocal said, last, mended
             if "end" in event or "error" in event:
                 last = event
             elif turn is chat.turn or "session" in event or "limit" in event:
-                if exam and "step" in event and event.get("state") == "running":
-                    said = ""  # introductory words before a tool ran
+                if "step" in event and event.get("state") == "running":
+                    said = "" if exam else said + "\n\n"  # what came before are introductory words
                 said += event.get("text", "")
                 if not exam or "text" not in event:
                     self.record(chat, event)
+            else:
+                mended += event.get("text", "")
 
         turn.on = on
         turn.run()
@@ -1125,10 +1176,16 @@ class Conversations:
             files = [f if f in before else placed(self.data, f) for f in files]
             own.update((self.data / f).resolve() for f in files)
             broken = {f: found for f in files if (found := problems(renderer, f))}
-            if not broken or not left or last.get("end") != "done":
+            if last.get("end") != "done":
                 break
-            self.record(chat, {"fix": list(broken)})
-            text = "\n\n".join([FIX, *(f"{f}\n" + "\n".join(found) for f, found in broken.items())])
+            failed = undrawn(renderer, said)
+            if not left or not (broken or failed):
+                break
+            self.record(chat, {"fix": list(broken), "diagrams": len(failed)})
+            parts = [FIX, *(f"{f}\n" + "\n".join(found) for f, found in broken.items())] if broken else []
+            if failed:
+                parts += [REDRAW, *(f"{block}\n\n{wrong}" for block, wrong in failed)]
+            text, mended = "\n\n".join(parts), ""
             session = chat.session
             fix = self.ask(chat, text, turn.agent, session, turn.model, turn.effort)
             fix.on = on
@@ -1136,6 +1193,9 @@ class Conversations:
                 fix.stopped = latest.stopped
                 chat.turn = latest = fix
             fix.run()
+            if last.get("end") == "done" and (pairs := corrected([block for block, _ in failed], mended)):
+                self.record(chat, {"redrawn": pairs})
+                said = redrawn(said, {"redrawn": pairs})
         for f in files:
             if f not in broken and f not in unquote(said):
                 self.record(chat, {"text": f"\n\nSaved as [{Path(f).stem}]({quote(f)})."})

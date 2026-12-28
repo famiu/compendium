@@ -604,6 +604,9 @@ since the student or another conversation may have saved it. What is wrong goes 
 `FIXES` times (`ask.py`). The panel shows that a fix is under way, and at the end which files are
 still broken. A file the answer does not link gets its link.
 
+Diagrams in the answer that fail to draw go back in the same way. The agent replies with the corrected ones alone, and a
+`redrawn` event puts them in place of the old: `[old lines, new lines]` for each. One that still fails says so in the answer.
+
 For several large pieces of work the agent offers a conversation for each, in a `chats` fence
 (`INSTRUCTIONS` in `ask.py`). The panel lists them (`offer` in `ask.js`). A row opens a new
 conversation with its prompt in the box, about its course and with the agent, model and effort of the
@@ -731,8 +734,8 @@ responses. Times are Unix seconds.
 - POST `render` takes `{"text", "writing"}` and returns `{"html"}`. It renders the answer
   so far as a document body, waiting for a fence or display formula to close, and with `writing`, for a tag and a
   question with choices too.
-  It uses the document lock and diagram cache. A drawing that fails shows
-  its error in place. An activity gets the same sandboxed frame as in a
+  It uses the document lock and diagram cache. A drawing that fails says so
+  in place. An activity gets the same sandboxed frame as in a
   document. HTML other than a drawing or plain formatting shows as text, and a
   rendering failure gives the whole answer as text.
   Each answer gets its own ids. A link to a file by its URL-encoded path

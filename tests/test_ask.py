@@ -73,7 +73,21 @@ SAID = """
 You have [Theirs](Terms/01.%20Fall%202030/Chemistry/Theirs.md) too.
 
 [Shell](Terms/01.%20Fall%202030/Chemistry/Shell.md)"""
+def drawing(text):
+    """An answer with diagrams that cannot be drawn, and its corrections, right at the fix the student's text names."""
+    fixes = Path("fixes")
+    if text.startswith("Draw"):
+        fixes.write_text(text.split()[-1])
+        return ("Look:\n\n- ```dot Heap\n  bad one\n  ```\n\nand\n\n", "```dot\ndigraph { ok }\n```\n\n```dot\nbad two\n```\n\nDone.")
+    assert "bad one" in text and "bad two" in text and "digraph { ok }" not in text and "Error" in text
+    left = int(fixes.read_text()) - 1
+    fixes.write_text(str(left))
+    if left:
+        return ("Sorry, I cannot.",)
+    return ("Here:\n\n```dot Heap\ndigraph { one }\n```\n\n", "```dot\ndigraph { two }\n```")
 def parts(text):
+    if text.startswith(("Draw", "These diagrams")):
+        return drawing(text)
     return ("café", "!") + (SAID,) * text.startswith("Beside the student")
 
 def pause(text):
@@ -875,6 +889,30 @@ class Ask(unittest.TestCase):
             self.assertIn(f"Practice/{name}.yaml)", links)
         self.assertNotIn("broken", events[-1])
         self.assertFalse(any("fix" in e for e in self.wait(self.send("claude", "Explain this"))))
+
+    def test_a_diagram_that_cannot_be_drawn_goes_back_to_the_agent(self):
+        engine()
+        for needed, fixes in ((1, 1), (2, 2), (9, ask.FIXES)):
+            key = self.send("claude", f"Draw it right at fix {needed}")
+            events = self.wait(key)
+            self.assertEqual([e["diagrams"] for e in events if "fix" in e], [2] * fixes, events)
+            self.assertEqual(events[-1]["end"], "done")
+            self.assertNotIn("broken", events[-1])
+            self.assertNotIn("Here", "".join(e.get("text", "") for e in events))
+            answer = self.chats.chats[key].answers()[-1]
+            shown = self.post("render", text=answer)["html"]
+            if needed > fixes:
+                self.assertEqual(shown.count(ask.UNDRAWN), 2)
+                self.assertNotIn("Error", shown)
+                continue
+            right = (
+                "Look:\n\n- ```dot Heap\n  digraph { one }\n  ```\n\nand\n\n"
+                "```dot\ndigraph { ok }\n```\n\n```dot\ndigraph { two }\n```\n\nDone."
+            )
+            self.assertEqual(answer.strip(), right)
+            self.assertEqual(ask.closing(events), right)
+            self.assertIn(right, ask.history(events))
+            self.assertNotIn("diagram-error", shown)
 
     def test_a_file_of_the_student_is_left_where_it_is(self):
         """Files that appear or change during an answer are the agent's when it reports writing them or gives their
