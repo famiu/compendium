@@ -23,12 +23,18 @@ cd compendium
 uv sync
 ```
 
-[`AGENTS.md`](AGENTS.md) describes the layout and the rules. It's written for people and
-coding agents alike, so read it before you change anything, or point your agent at it.
+The code is in `src/compendium/` and its tests are in `tests/`. The site students open is in
+`src/compendium/library/`, and the instructions their agents follow are in
+`src/compendium/skill/`. If you're working on the site, [`docs/library.md`](docs/library.md)
+explains how it fits together.
 
 The rule that matters most is that Compendium works for any university. Keep university,
 country and setup details out of the code and the skill. A student's own facts and
 preferences belong in their compendium folder.
+
+Compendium runs on Linux, macOS and Windows, so a change has to work on all three. It also
+only reads the current format of its files. If you change a format, there's no need to support
+the old one.
 
 ## Making the change
 
@@ -48,7 +54,8 @@ uv run ruff format
 ```
 
 You're welcome to write your change with an AI agent. Much of Compendium was written that
-way. Try the change yourself before you open the pull request.
+way. Point your agent at [`AGENTS.md`](AGENTS.md), which has its instructions, and try the
+change yourself before you open the pull request.
 
 ## Opening the pull request
 
