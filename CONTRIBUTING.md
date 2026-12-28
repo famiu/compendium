@@ -13,11 +13,6 @@ For anything larger, please talk it over first so your time isn't spent on somet
 doesn't fit. Ideas go in [Discussions](https://github.com/famiu/compendium/discussions). Bugs
 go in an [issue](https://github.com/famiu/compendium/issues/new/choose).
 
-If your change requires changing the format of students' files, please open an
-[issue](https://github.com/famiu/compendium/issues/new/choose) or a
-[discussion](https://github.com/famiu/compendium/discussions) first to get a maintainer's
-approval, even if the change itself is small.
-
 ## Getting set up
 
 Clone the repository and run `uv sync`:
@@ -28,9 +23,17 @@ cd compendium
 uv sync
 ```
 
-Compendium is meant for students at any university, on Linux, macOS or Windows, so a change
-has to work for all of them. If you're working on the site students open, which the code calls
-the Library, [`docs/library.md`](docs/library.md) explains how it fits together.
+If you're working on the site, which the code calls the Library,
+[`docs/library.md`](docs/library.md) explains how it fits together.
+
+The rule that matters most is that Compendium works for any university.
+
+Compendium runs on Linux, macOS and Windows, so a change has to work on all three.
+
+If your change requires changing the format of students' files, please open an
+[issue](https://github.com/famiu/compendium/issues/new/choose) or a
+[discussion](https://github.com/famiu/compendium/discussions) first to get a maintainer's
+approval.
 
 ## Making the change
 
