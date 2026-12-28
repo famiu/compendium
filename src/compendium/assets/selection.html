@@ -14,19 +14,14 @@
   const site = readerSite;
   const tools = document.querySelector('.selection-tools');
   const status = document.querySelector('.selection-status');
-  const plain = tools.querySelector('button');
-  function add(name) {
-    const button = Object.assign(document.createElement('button'), { type: 'button', className: plain.className, textContent: name });
-    tools.append(button);
-    return button;
-  }
-  const extra = site?.reference && add('Copy with context');
-  const ask = site?.reference && window.libraryAsk && add('Ask');
-  if (ask) ask.title = 'Ask about this  ?';
+  const copy = tools.querySelector('button');
+  const ask = site?.reference && window.libraryAsk &&
+    Object.assign(document.createElement('button'), { type: 'button', className: copy.className, textContent: 'Ask', title: 'Ask about this  ?' });
+  if (ask) tools.prepend(ask);
 
   // Walk the original nodes so even a selection inside a single math or code
   // token keeps the enclosing formula or code block.
-  function excerpt(range, withContext = false) {
+  function excerpt(range) {
     let snippet, fenced;
     function ticks(value, minimum) {
       const runs = value.match(/`+/g) || [];
@@ -101,16 +96,7 @@
     }
     const text = [read(title), read(article)].filter(Boolean).join('\n\n').trim();
     // A snippet copied straight into an editor needs no Markdown fence.
-    return !withContext && text === fenced ? snippet : text;
-  }
-
-  function context(range) {
-    const start = range.startContainer;
-    const first = start.childNodes[range.startOffset] || start;
-    const heading = [...article.querySelectorAll('h2[id], h3[id]')].reverse().find(h =>
-      h.contains(first) || range.comparePoint(h, 0) < 0 && h.closest('section.problem')?.contains(first) !== false);
-    const source = heading?.querySelector('.section-ref')?.dataset.reference || site.reference;
-    return [site.course, document.title].filter(Boolean).join(' · ') + '\n' + source;
+    return text === fenced ? snippet : text;
   }
 
   const inDocument = (node, index) => article.contains(node) || title?.contains(node) || node.childNodes[index] === title;
@@ -159,8 +145,7 @@
   tools.addEventListener('mousedown', e => e.preventDefault());
   tools.addEventListener('click', async e => {
     if (!current || !e.target.matches('button')) return;
-    const more = e.target === extra, text = excerpt(current, more);
-    const value = more ? context(current) + '\n\n' + text : text;
+    const text = excerpt(current);
     dismiss();
     if (!text) return;
     if (e.target === ask) {
@@ -170,12 +155,12 @@
       return;
     }
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(text);
       clearTimeout(notice);
-      status.textContent = more ? 'Copied with context' : 'Copied';
+      status.textContent = 'Copied';
       notice = setTimeout(() => { status.textContent = ''; }, 1600);
     } catch {
-      window.prompt(e.target.textContent, value);
+      window.prompt('Copy', text);
     }
   });
   document.addEventListener('selectionchange', () => {
@@ -187,7 +172,7 @@
     if (e.key === '?' && ask && !tools.hidden && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ask.click(); }
     if (!tools.hidden && e.key === 'Tab' && !e.shiftKey && !tools.contains(document.activeElement)) {
       e.preventDefault();
-      plain.focus({preventScroll: true});
+      tools.querySelector('button').focus({preventScroll: true});
     }
   });
   tools.addEventListener('focusout', e => { if (!tools.contains(e.relatedTarget)) dismiss(); });

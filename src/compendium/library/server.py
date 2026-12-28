@@ -844,7 +844,6 @@ class Library:
             + reader_data(reader)
             + tools
             + fill("search-dialog.html", {})
-            + views.part("reference.html")
             + views.ask_panel(self, {"path": rel, "title": courses.title(rel)})
         )
         if place.kind == "practice":

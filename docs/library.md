@@ -101,10 +101,6 @@ part of a wrapped equation copies the whole equation. A code block copied
 alone keeps its indentation and has no Markdown fences. Closed solutions
 stay out of the excerpt.
 
-In the Library, **Copy with context** adds the course, document title and
-path relative to the compendium folder. If the selection starts in a section
-with a reference, it includes the heading too.
-
 A material page is the document page or MCQ Practice page as `compendium document`
 and `compendium bank build` write it, with the bar and the trail above the content and an
 export link in the trail. A text version's trail also has a link to

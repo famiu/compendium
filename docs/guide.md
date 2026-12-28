@@ -439,8 +439,7 @@ it. Press `Ctrl` + `/` (`⌘` + `/` on a Mac) to see every shortcut of the page 
 The first page offers to take you back to where you left off reading.
 
 When you copy a passage, you keep its formatting as Markdown and its equations as
-LaTeX. **Copy with context** adds the course, document, section and
-source path, for pasting into an agent elsewhere.
+LaTeX.
 
 **Export** saves a document or quiz as an HTML file you can open offline, with its interactive figures.
 You can also ask your agent for a copy, which it saves in your Downloads folder unless you
