@@ -173,5 +173,4 @@ so every release has a version of its own. With the user's approval for each ste
 
 A pull request that changes the interface includes screenshots that show the change well
 enough to review it. Add a video when the change is important and screenshots don't do it
-justice. Use made-up coursework only, as pull requests are public. Upload the files with
-`--attach` of `gh pr create` or `gh pr edit`.
+justice. Use made-up coursework only, as pull requests are public.
