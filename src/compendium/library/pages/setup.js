@@ -4,7 +4,7 @@
   // ----- what is not saved yet -----
   // It is kept in the browser until its step is saved, so that going back or closing the page loses nothing. A form and
   // the box of a job give with draft() what is not in a field of its own, and take it with restore().
-  const KEYS = `compendium.setup:v1:${document.body.dataset.dataset}:`, KEY = KEYS + step, form = document.querySelector('form[data-post]'), holder = form || document.querySelector('.give[data-give]');
+  const KEYS = `compendium.setup:v2:${document.body.dataset.dataset}:`, KEY = KEYS + step, form = document.querySelector('form[data-post]'), holder = form || document.querySelector('.give[data-give]');
   const version = form?.elements.version?.value ?? form?.gather?.({}).version ?? '';  // of the files the page was made from
   const read = () => JSON.stringify({ version, fields: form ? [...new FormData(form)].filter(([, v]) => typeof v === 'string') : [], more: holder.draft?.() });
   let blank = null, saved = false;

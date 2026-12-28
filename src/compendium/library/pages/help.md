@@ -39,9 +39,9 @@ You can write two kinds of request in your class notes. Your agent follows them 
 
 {{EXAMPLE}}
 
-### Tell your agent how you like to study
+### Tell your agents how you take notes and study
 
-[Choose how you study](/settings/study)
+[Answer a few questions about how you study](/settings/study)
 
 ### Get your dates on your phone
 

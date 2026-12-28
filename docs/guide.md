@@ -61,8 +61,9 @@ To make changes later, open **Settings** in the top right menu.
 - **Your studies** covers your university, program, time zone and date format. Set the
   word your university uses for a term, such as quarter or trimester. Compendium uses
   that word in its menus.
-- **How you study** lists your preferences for explanations and practice. Edit the
-  list here or tell your agent what to change.
+- **How you study** asks how you take notes, like things explained and prepare for exams,
+  and what your agents should always or never do. Your agent turns your answers into
+  instructions that all your agents follow. Edit them here, or tell your agent what to change.
 - **Agents** shows which agents are ready and how to set up the others.
 
 ### Where your coursework goes

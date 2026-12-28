@@ -1,5 +1,6 @@
-"""The list of how the student studies, which every agent follows. It is kept in the compendium folder's AGENTS.md,
-under HEADING. Only its lines are written: every other byte of the file stays, and so does each line that is not changed."""
+"""How the student studies: instructions that every agent follows. They are kept in the compendium folder's AGENTS.md,
+under HEADING, each below the heading of its group. Only those lines and the headings of the groups are written: every
+other byte of the file stays, and so does each line that is not changed."""
 
 from __future__ import annotations
 
@@ -11,6 +12,13 @@ from difflib import SequenceMatcher
 from compendium import edits
 
 FILE, HEADING = "AGENTS.md", "## How I study"
+GROUPS = {
+    "notes": "### Notes",
+    "explanations": "### Explanations",
+    "exams": "### Practice and exams",
+    "rules": "### Always and never",
+}
+OTHER = "other"  # the group of the lines under none of these headings
 HEAD = re.compile(r" {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*")
 ITEM = re.compile(r"([ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)(\S.*)")
 RULE = re.compile(r"[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*")
@@ -28,13 +36,32 @@ class Item:
 
 
 @dataclass
-class Section:
-    """Where the section is in the text of the file, and its lines."""
+class Part:
+    """A heading in the section and what is under it, or what comes before the first."""
 
+    group: str
     start: int
     end: int  # after its last line that is not empty
     items: list[Item]
     bare: bool  # whether nothing but the heading and the lines is in it
+
+
+@dataclass
+class Section:
+    """Where the section is in the text of the file, and its parts."""
+
+    start: int
+    parts: list[Part]
+
+    @property
+    def end(self) -> int:
+        return self.parts[-1].end
+
+    def items(self, group: str) -> list[Item]:
+        return [i for p in self.parts if p.group == group for i in p.items]
+
+    def lines(self) -> dict[str, list[str]]:
+        return {group: [i.text for i in self.items(group)] for group in (*GROUPS, OTHER)}
 
 
 def one_line(text: str) -> str:
@@ -44,9 +71,9 @@ def one_line(text: str) -> str:
 def section(text: str) -> Section | None:
     """The first section of HEADING, up to the next heading of its level or above. What is in a block of code or
     a comment is neither a heading nor a line of the list."""
-    found = None
+    found = part = None
     inside = ""  # what ends the block of code or comment it is in
-    above = None  # before a line of text: where the section ended, and whether it was bare
+    above = None  # before a line of text: where its part ended, and whether that was bare
     goes_on = held = False  # whether an indented line goes on with the last item, or at least belongs to it
     at = 0
     for raw in re.findall(r"[^\n]*\n|[^\n]+", text):
@@ -72,10 +99,11 @@ def section(text: str) -> Section | None:
         elif head := HEAD.fullmatch(line):
             level = len(head[1])
             if not found and level == 2 and (head[2] or "").casefold() == HEADING[3:].casefold():
-                found = Section(start, at, [], True)
+                part = Part(OTHER, start, at, [], True)
+                found = Section(start, [part])
                 continue
-        elif found and above and UNDER.fullmatch(line):  # the line above is the heading
-            found.end, found.bare = above
+        elif part and above and UNDER.fullmatch(line):  # the line above is the heading
+            part.end, part.bare = above
             break
         elif not RULE.fullmatch(line):
             m = ITEM.fullmatch(line)
@@ -83,51 +111,91 @@ def section(text: str) -> Section | None:
             continue
         if 0 < level <= 2:
             break
-        was, found.end = (found.end, found.bare), at
+        if level == 3:
+            name = (head[2] or "").casefold()
+            part = Part(next((g for g, h in GROUPS.items() if h[4:].casefold() == name), OTHER), start, at, [], True)
+            found.parts.append(part)
+            above, goes_on, held = None, False, False
+            continue
+        was, part.end = (part.end, part.bare), at
         is_text = not (in_block or inside or level or RULE.fullmatch(line))
         above = None
         if m:
-            found.items.append(Item(m[1], one_line(m[2]), start, at, at))
+            part.items.append(Item(m[1], one_line(m[2]), start, at, at))
             goes_on = held = True
         elif is_text and goes_on and line[0] in " \t":
-            item = found.items[-1]
+            item = part.items[-1]
             item.text, item.end, item.tail = f"{item.text} {one_line(line)}", at, at
         else:
             held = held and (in_block or line[:1] in (" ", "\t"))
             if held:
-                found.items[-1].tail = at
-            goes_on, found.bare = False, False
+                part.items[-1].tail = at
+            goes_on, part.bare = False, False
             above = was if is_text else None
     return found
 
 
-def changed(text: str, lines: list[str]) -> str:
-    """The text of the file with lines as the list. Raises edits.Unchanged when it cannot be written so."""
-    lines = [line for line in map(one_line, lines) if line]
+def grouped(text: str) -> dict[str, list[str]]:
+    """The lines of each group, whether it has any or not."""
     now = section(text)
-    items = now.items if now else []
-    if [i.text for i in items] == lines:
-        return text
-    eol = "\r\n" if "\r\n" in text else "\n"
-    if now and items and (lines or not now.bare):
-        new = rewritten(text, items, lines, eol)
-    elif now and not lines:  # the empty lines up to the next heading go too
-        new = text[: now.start] + re.sub(r"\A(?:[ \t]*\r?\n)*", "", text[now.end :])
-    else:
-        listed = eol.join(f"- {line}" for line in lines)
-        put = now.end if now else len(text)
-        head, rest = text[:put], text[put:]
-        if head and not head.endswith("\n"):
-            head += eol
-        if head.removeprefix("\ufeff") and not re.search(r"\n[ \t]*\r?\n\Z", head):
-            head += eol
-        if rest and not re.match(r"[ \t]*\r?\n", rest):
-            rest = eol + rest
-        new = head + ("" if now else HEADING + eol * 2) + listed + eol + rest
-    made = section(new)
-    if [i.text for i in made.items] != lines if made else lines:
+    return now.lines() if now else {group: [] for group in (*GROUPS, OTHER)}
+
+
+def changed(text: str, groups: dict[str, list[str]]) -> str:
+    """The text of the file with groups as the lines of each. Raises edits.Unchanged when it cannot be written so."""
+    groups = {group: [line for line in map(one_line, lines) if line] for group, lines in groups.items()}
+    new, eol = text, "\r\n" if "\r\n" in text else "\n"
+    for group, lines in groups.items():
+        if grouped(new)[group] != lines:
+            new = regrouped(new, group, lines, eol)
+    if grouped(new) != grouped(text) | groups:
         raise edits.Unchanged(f"Compendium could not edit {FILE} as it is written. Ask your agent to make this change.")
     return new
+
+
+def regrouped(text: str, group: str, lines: list[str], eol: str) -> str:
+    """text with lines as those of a group, which are others now. A heading that this leaves with nothing under it goes."""
+    now = section(text)
+    if now and (items := now.items(group)):
+        had = [p.start for p in now.parts if p.group == group and p.items]
+        text = rewritten(text, items, lines, eol)
+        if lines:
+            return text
+        emptied = [p for p in section(text).parts if p.start in had and p.group != OTHER and p.bare and not p.items]
+        for part in reversed(emptied):
+            text = without(text, part.start, part.end)
+        now = section(text)
+        if len(now.parts) == 1 and now.parts[0].bare and not now.parts[0].items:
+            text = without(text, now.start, now.end)
+        return text
+    listed = eol.join(f"- {line}" for line in lines)
+    if not now:
+        return inserted(
+            text, len(text), HEADING + eol * 2 + (GROUPS[group] + eol * 2 if group in GROUPS else "") + listed, eol
+        )
+    if under := next((p for p in now.parts if p.group == group), None):
+        return inserted(text, under.end, listed, eol)
+    order = list(GROUPS)
+    later = order[order.index(group) + 1 :]
+    at = next((p.start for p in now.parts if p.group in later), now.end)
+    return inserted(text, at, GROUPS[group] + eol * 2 + listed, eol)
+
+
+def without(text: str, start: int, end: int) -> str:
+    """text without what is from start to end, nor the empty lines after it."""
+    return text[:start] + text[end + re.match(r"(?:[ \t]*\r?\n)*", text[end:]).end() :]
+
+
+def inserted(text: str, at: int, new: str, eol: str) -> str:
+    """text with new at a place between two lines, and an empty line on either side of it."""
+    head, rest = text[:at], text[at:]
+    if head and not head.endswith("\n"):
+        head += eol
+    if head.removeprefix("\ufeff") and not re.search(r"\n[ \t]*\r?\n\Z", head):
+        head += eol
+    if rest and not re.match(r"[ \t]*\r?\n", rest):
+        rest = eol + rest
+    return head + new + eol + rest
 
 
 def rewritten(text: str, items: list[Item], lines: list[str], eol: str) -> str:
