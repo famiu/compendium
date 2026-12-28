@@ -30,9 +30,12 @@ The rule that matters most is that Compendium works for any university. Keep uni
 country and setup details out of the code and the skill. A student's own facts and
 preferences belong in their compendium folder.
 
-Compendium runs on Linux, macOS and Windows, so a change has to work on all three. It also
-only reads the current format of its files. If you change a format, there's no need to support
-the old one.
+Compendium runs on Linux, macOS and Windows, so a change has to work on all three.
+
+If your change requires changing the format of students' files, please open an
+[issue](https://github.com/famiu/compendium/issues/new/choose) or a
+[discussion](https://github.com/famiu/compendium/discussions) first to get a maintainer's
+approval. The files students already have may stop working.
 
 ## Making the change
 
