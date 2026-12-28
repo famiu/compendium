@@ -605,7 +605,8 @@ since the student or another conversation may have saved it. What is wrong goes 
 still broken. A file the answer does not link gets its link.
 
 Diagrams in the answer that fail to draw go back in the same way. The agent replies with the corrected ones alone, and a
-`redrawn` event puts them in place of the old: `[old lines, new lines]` for each. One that still fails says so in the answer.
+`redrawn` event puts them in place of the old, wherever the answer has them: `[old lines, new lines]` for each. In a fix
+the agent cannot ask questions, and only one of a file can ask to be allowed something. A diagram that still fails says so in the answer.
 
 For several large pieces of work the agent offers a conversation for each, in a `chats` fence
 (`INSTRUCTIONS` in `ask.py`). The panel lists them (`offer` in `ask.js`). A row opens a new
