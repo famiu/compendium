@@ -7,7 +7,7 @@
 // (from the compendium folder), title, selection, mark (the line of the review mark it quotes), heading (its id, when the selection is a heading's name), problem (the {number, id} of the one it is
 // about, which problem() gives for a part of the page)}, and follows(files, fill) goes on in the
 // conversation there when it is about them already; show(c) opens it on a conversation; send(text, files, c, agent, {aside}) asks without opening it, and with aside ('answer' or one of the jobs of ask.py) keeps out of the list of conversations,
-// and gives the conversation, which stop() stops and forget() marks as seen; chooser() gives another part of the page the list of models; attach() keeps a file for a question, and detach() removes it; unsent() tells whether a message is being written; permission() fills in what an agent asks to be allowed; moment() gives when something is, in words; into() shows what
+// and gives the conversation, which stop() stops and forget() marks as seen; chooser() gives another part of the page the list of models; attach() keeps a file for a question, and detach() removes it; permission() fills in what an agent asks to be allowed; moment() gives when something is, in words; into() shows what
 // comes back in the page, and render() a text already there; close() closes the panel. Events on document: "ask-open" as it opens; "asked" gives the conversations as they
 // change; and "asked-changed", before the page reloads to show what an agent changed, lets it renew itself instead
 // (preventDefault).
@@ -1239,11 +1239,10 @@ window.libraryAsk = (() => {
   }
   addEventListener('pageshow', e => { if (e.persisted) begin(); });
   begin();
-  const unsent = () => !!(state.draft + box.value).trim();
   const showOne = c => { Object.assign(state, { c, refs: [] }); keep(); open(); };
   const problemOf = node => {
     const { number, id } = (node.closest ? node : node.parentElement).closest('section.problem')?.dataset || {};
     return id && { number: +number, id };
   };
-  return { page: pageRefs()[0], problem: problemOf, show: showOne, close: () => setOpen(false), into, render: (body, text) => render({ text, body }), about, follows, send, stop: c => call('stop', { c }), chooser, permission, moment, attach, detach, forget, say, unsent, conversations: () => conversations };
+  return { page: pageRefs()[0], problem: problemOf, show: showOne, close: () => setOpen(false), into, render: (body, text) => render({ text, body }), about, follows, send, stop: c => call('stop', { c }), chooser, permission, moment, attach, detach, forget, say, conversations: () => conversations };
 })();

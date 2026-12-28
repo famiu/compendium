@@ -491,7 +491,7 @@ under **Settings**, **Password** if others have accounts on the computer or can 
 another device. Each browser asks for it once a year, and changing it signs out all the others.
 
 To sign out of a browser, such as on a borrowed computer, open the menu and choose **Sign out**. Your agents finish
-what they're doing. Your quiz answers and degree plan are saved in the browser and stay there. To remove
+what they're doing. A message you haven't sent stays in its tab until you sign in again or close the tab. Your quiz answers and degree plan are saved in the browser and stay there. To remove
 those too, clear the browser's data for Compendium's address.
 
 The password protects Compendium's pages, not your files: anyone who can use your account on the computer can

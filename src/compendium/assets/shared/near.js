@@ -7,7 +7,7 @@
   if (window.askNear) return;
   const GAP = 6, EDGE = 12;
   let pressed = null;
-  const passed = e => e.target.closest?.('dialog.is-near, [role=menu], .site-menu');  // a menu closes, and its button stays
+  const passed = e => e.target.closest?.('dialog.is-near, [role=menu]');  // a menu closes, and its button stays
   addEventListener('click', e => { if (!passed(e)) pressed = e.target.closest?.('button, summary, a, label') || e.target; }, true);
   addEventListener('keydown', e => { if (!passed(e)) pressed = null; }, true);  // a button pressed with a key is clicked after it
 

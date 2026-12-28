@@ -76,11 +76,10 @@
     show();
   });
 
-  // Signing out (login.py) takes along what this tab keeps: the message in Ask and the conversation shown. A page
-  // that the browser brings back as it was, on going back, loads again when its session ended after it was opened.
+  // Signing out (login.py). A page that the browser brings back as it was, on going back, loads again when its
+  // session ended after it was opened.
   const OUT = 'compendium.signed-out', opened = Date.now();
   document.getElementById('sign-out')?.addEventListener('click', async () => {
-    if (window.libraryAsk?.unsent() && !await askNear({ title: 'Sign out without sending your message?', note: 'The message you’re writing in Ask will be lost.', action: 'Sign out', danger: true })) return;
     let reply;
     try { reply = await fetch('{{SIGN_OUT_ADDRESS}}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch {}
     if (!reply?.ok && reply?.status !== 401) {
@@ -88,7 +87,7 @@
       return;
     }
     root.hidden = true;
-    try { sessionStorage.clear(); localStorage.setItem(OUT, Date.now()); } catch {}
+    try { localStorage.setItem(OUT, Date.now()); } catch {}
     location.reload();
   });
   addEventListener('pageshow', e => {
