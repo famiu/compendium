@@ -679,8 +679,8 @@ window.libraryAsk = (() => {
     const { id, model } = answering(agent);
     named(using, agent, view);
     if (view.limit?.used >= 80) {
-      const m = view.limit.minutes, span = m >= 1440 ? Math.round(m / 1440) + ' days' : Math.round(m / 60) + ' hours';
-      who.append(make('small', { textContent: `You’ve used ${view.limit.used}% of your plan’s allowance ${m ? 'in ' + span : ''}` }));
+      const m = view.limit.minutes, span = !m ? '' : m === 10080 ? 'weekly ' : m >= 1440 ? `${Math.round(m / 1440)}-day ` : m >= 60 ? `${Math.round(m / 60)}-hour ` : `${m}-minute `;
+      who.append(make('small', { textContent: `You’ve used ${view.limit.used}% of your plan’s ${span}allowance` }));
     }
     if (agent.id === 'opencode' && id.startsWith('opencode/')) who.append(make('small', { textContent: 'OpenCode’s free models may train on what you send.' }));
   }
