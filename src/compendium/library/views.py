@@ -82,6 +82,7 @@ ICONS = {
     "help": '<circle cx="8" cy="8" r="5.75"/><path d="M6.4 6.4a1.6 1.6 0 1 1 2.4 1.4c-.5.3-.8.6-.8 1.2M8 11h.01"/>',
     "pencil": '<path d="m10.8 2.7 2.5 2.5-7.6 7.6-3.2.7.7-3.2z"/>',
     "plus": '<path d="M8 3v10M3 8h10"/>',
+    "sign-out": '<path d="M6.5 2.75H3v10.5h3.5M6.5 8h7M10.75 5.25 13.5 8l-2.75 2.75"/>',
     "clip": '<path d="m13.2 7.3-5.6 5.6a3.3 3.3 0 0 1-4.7-4.7l5.8-5.8a2.2 2.2 0 0 1 3.1 3.1l-5.7 5.7a1.1 1.1 0 0 1-1.6-1.6l5.2-5.1"/>',
     "export": '<path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10"/>',
 }
@@ -182,6 +183,8 @@ def bar(lib, at: str = "") -> str:
     """The Library's part of the bar on every page: the way Home, to the Inbox and the
     Degree page, to Search and Ask, and the menu. at names the one the page is in
     ("home", "inbox", "degree", "search", "reports", "settings" or "help")."""
+    from compendium.library import login  # its pages are made of this module's parts
+
     waiting = len(inbox.rows(lib.data))
     links = [("home", "/", "Home", 0), ("inbox", INBOX, "Inbox", waiting), ("degree", DEGREE, "Degree", 0)]
     site = config.site(lib.data)
@@ -208,6 +211,10 @@ def bar(lib, at: str = "") -> str:
                     "SETTINGS_ICON": icon("settings"),
                     "REPORTS_ICON": icon("report"),
                     "KEYS_ICON": icon("keys"),
+                    "SIGN_OUT_ADDRESS": login.SIGN_OUT,
+                    "SIGN_OUT": f'<hr>\n<button type="button" id="sign-out">{icon("sign-out")}Sign out</button>'
+                    if login.read(lib.data)
+                    else "",
                 },
             ),
         },

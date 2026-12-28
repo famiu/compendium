@@ -36,7 +36,9 @@ from compendium.library.views import FONT_PREFIX, esc, fill, fonts_css, part, st
 TITLE = "Password"
 ADDRESS = SETTINGS + "/password"
 SIGN_IN = "/_library/sign-in"
+SIGN_OUT = "/_library/sign-out"
 FILE = Path(agents.LOGIN) / "password.json"  # in the compendium folder
+ENDED = Path(agents.LOGIN) / "signed-out"  # an empty file for each session signed out of before its year is over
 FONTS = (
     "ibm-plex-sans-latin-wght-normal",
     "ibm-plex-sans-latin-ext-wght-normal",
@@ -195,37 +197,50 @@ def cookie_name(lib) -> str:
     return f"compendium-{lib.dataset}"  # browsers send a cookie to every port of a host
 
 
-def signature(lib, kept: Password, until: str) -> str:
-    return hmac.new(kept.key, f"{lib.dataset}.{until}".encode(), "sha256").hexdigest()
+def signature(lib, kept: Password, session: str) -> str:
+    return hmac.new(kept.key, f"{lib.dataset}.{session}".encode(), "sha256").hexdigest()
 
 
-def cookie(lib) -> dict[str, str]:
-    """The header that signs a browser in, or without a password takes its session away."""
-    kept, value, age = read(lib.data), "", 0
-    if kept:
-        until, age = str(int(time.time()) + AGE), AGE
-        value = f"{until}.{signature(lib, kept, until)}"
+def set_cookie(lib, value: str, age: int) -> dict[str, str]:
     return {
         "Set-Cookie": f"{cookie_name(lib)}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax"
         + "; Secure" * lib.address.startswith("https:")
     }
 
 
+def cookie(lib) -> dict[str, str]:
+    """The header that signs a browser in, or without a password takes its session away."""
+    kept = read(lib.data)
+    if kept is None:
+        return set_cookie(lib, "", 0)
+    session = f"{int(time.time()) + AGE}.{secrets.token_hex(8)}"  # when it ends, and what tells it from others
+    return set_cookie(lib, f"{session}.{signature(lib, kept, session)}", AGE)
+
+
+def lasts(session: str) -> bool:
+    return int(session.partition(".")[0]) > time.time()
+
+
+def sessions(lib, headers, kept: Password) -> set[str]:
+    """The sessions a request has."""
+    found = set()
+    for pair in (headers.get("Cookie") or "").split(";"):
+        name, _, value = pair.strip().partition("=")
+        session, _, signed = value.rpartition(".")
+        if (
+            name == cookie_name(lib)
+            and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, session).encode())
+            and lasts(session)
+            and not (lib.data / ENDED / session).exists()
+        ):
+            found.add(session)
+    return found
+
+
 def signed_in(lib, headers, kept: Password | None = None) -> bool:
     """Whether a request may see the site: it has a session, or there is no password."""
     kept = kept or read(lib.data)
-    if kept is None:
-        return True
-    for pair in (headers.get("Cookie") or "").split(";"):
-        name, _, value = pair.strip().partition("=")
-        until, _, signed = value.partition(".")
-        if (
-            name == cookie_name(lib)
-            and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, until).encode())
-            and int(until) > time.time()
-        ):
-            return True
-    return False
+    return kept is None or bool(sessions(lib, headers, kept))
 
 
 # ---------------------------------------------------------------- the requests
@@ -274,6 +289,21 @@ def sign_in(lib, headers, body: bytes, device: str) -> tuple[int, dict[str, str]
         return lib.reply(429 if isinstance(e, Busy) else 401, {"error": str(e)})
     status, about, reply = lib.reply(200, {})
     return status, about | signed, reply
+
+
+def sign_out(lib, headers) -> tuple[int, dict[str, str], bytes]:
+    """End the session of a request, also for a copy of its cookie. The browser forgets the cookie and the
+    images it has kept of the site."""
+    kept, folder = read(lib.data), lib.data / ENDED
+    if kept and (found := sessions(lib, headers, kept)):
+        folder.mkdir(exist_ok=True)
+        for session in found:
+            (folder / session).touch()
+        for past in folder.glob("[0-9]*.*"):
+            if not lasts(past.name):
+                past.unlink(missing_ok=True)
+    status, about, reply = lib.reply(200, {})
+    return status, about | set_cookie(lib, "", 0) | {"Clear-Site-Data": '"cache"'}, reply
 
 
 @cache

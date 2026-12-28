@@ -490,9 +490,13 @@ You don't need a password if you're the only one who uses your computer and you 
 under **Settings**, **Password** if others have accounts on the computer or can reach Compendium from
 another device. Each browser asks for it once a year, and changing it signs out all the others.
 
+To sign out of a browser, such as on a borrowed computer, open the menu and choose **Sign out**. Your agents finish
+what they're doing. A message you haven't sent stays in its tab until you sign in again or close the tab. Your quiz answers and degree plan are saved in the browser and stay there. To remove
+those too, clear the browser's data for Compendium's address.
+
 The password protects Compendium's pages, not your files: anyone who can use your account on the computer can
 open those. Your agents are told not to touch the password. If you forget it, run
-`compendium password --remove` in your compendium.
+`compendium password --remove` in your compendium folder.
 
 ## Studying
 

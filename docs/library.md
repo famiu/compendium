@@ -537,6 +537,9 @@ the site closed. `compendium password --remove` removes it.
 - **What is open without a session** (`login.gate`): the sign-in page, which stands at every address, its fonts, and `/_library/info` at `127.0.0.1`, which gives a hash of the
   folder's path instead of the path. A new address is closed without doing anything; `tests/test_password.py` lists them all.
 - **A session** is a cookie, `compendium-<hash of the folder>`, for a year. A new password or its removal ends all of them, streams under way and requests half sent included.
+- **Signing out** (`login.sign_out`, in the menu) ends the browser's session for its streams and for any copy of its cookie: an empty file in `.compendium/login/signed-out/`, named after the session, stands for it until its year is over. Other tabs are
+  told they are signed out at their next request, and a page the browser brings back from memory loads again (`menu.html`). Agents go on working. What pages keep in the browser stays there: a message being written in Ask until its
+  tab is closed (`sessionStorage`), and quiz answers and the plan (`localStorage`).
 - **Tries** are checked one at a time and a wrong one takes a second longer. `QUEUE` of them wait, `EACH` of them from one device; those who are signed in wait in a line of their own.
 - **Agents:** each is told to leave the file alone, `compendium password` is refused, no other `compendium` command takes a path in that folder, and the student is never asked to allow either. In Codex's
   sandbox the folder cannot be read, except on Windows. For the others this only stops them from opening it by its name: a program they run could still read it.
@@ -545,7 +548,7 @@ the site closed. `compendium password --remove` removes it.
 
 ## The menu
 
-The shared bar ends in a menu (`menu.html`): the compendium's name; the coursework's pages that are not in the bar (Reports); how Compendium looks and works (the theme, Settings); and Help with the keyboard shortcuts. A
+The shared bar ends in a menu (`menu.html`): the compendium's name with the coursework's pages that are not in the bar (Reports); how Compendium looks and works (the theme, Settings, Help and the keyboard shortcuts); and, with a password, Sign out. A
 page that has a text size, or more to do when the theme changes, gives the menu both as
 `window.reading`. A document or a quiz exported as a file has no menu, and buttons of its own for them.
 
