@@ -55,6 +55,8 @@ way. Try the change yourself before you open the pull request.
 Say what changes for students: what they'll see or be able to do, or what stops going wrong.
 That's what a reviewer needs first.
 
+If your change is one students can see, add screenshots of it, with made-up coursework only.
+
 ## License
 
 By contributing, you license your work under Compendium's [license](LICENSE), with its
