@@ -579,20 +579,21 @@ class Conversation:
 
 def history(events: list[dict]) -> str:
     """A conversation as text, for an agent that has no session with it."""
-    out = []
+    out: list[list[str]] = []
     replies = []  # where in out the agent's words since the last question are
     for event in events:
         if "ask" in event or "answered" in event:
             said = event["ask"] if "ask" in event else paired(event["answers"])
             replies = [] if "ask" in event else replies
-            out += [f"\n\nStudent\n{question(said, event['about'])}", "\n\nYou\n", ""]
+            out += [[f"\n\nStudent\n{question(said, event['about'])}\n\nYou\n"], []]
             replies.append(len(out) - 1)
         elif "text" in event:
-            out[-1] += event["text"]
+            out[-1].append(event["text"])
         elif "redrawn" in event:
             for n in replies:
-                out[n] = redrawn(out[n], event)
-    return "The conversation so far" + "".join(out) + "\n\nThe student's next message\n" if out else ""
+                out[n] = [redrawn("".join(out[n]), event)]
+    said = "".join(piece for part in out for piece in part)
+    return f"The conversation so far{said}\n\nThe student's next message\n" if out else ""
 
 
 def remarks(events: list[dict]) -> list[tuple[float, str]]:
