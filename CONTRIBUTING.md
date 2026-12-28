@@ -29,10 +29,12 @@ uv sync
 ```
 
 Compendium is meant for students at any university, on Linux, macOS or Windows, so a change
-has to work for all of them. If you're working on the site students open, which the code calls
-the Library, [`docs/library.md`](docs/library.md) explains how it fits together.
+has to work for all of them.
 
 ## Making the change
+
+If you're working on the site students open, which the code calls the Library,
+[`docs/library.md`](docs/library.md) explains how it fits together.
 
 Run the tests with:
 
