@@ -41,7 +41,7 @@ class Pages(Data):
     def js(self, code: str, **names):
         """What code, a JavaScript expression, gives with the names set."""
         given = "".join(f"const {k} = {json.dumps(v)};\n" for k, v in names.items())
-        return json.loads(MiniRacer().eval(f"{RULES}\n(() => {{\n{given}return JSON.stringify({code});\n}})()"))
+        return json.loads(str(MiniRacer().eval(f"{RULES}\n(() => {{\n{given}return JSON.stringify({code});\n}})()")))
 
 
 class Progress(Pages):

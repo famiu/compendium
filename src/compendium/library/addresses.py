@@ -104,8 +104,8 @@ class Place:
 
     kind: str  # term, course, transcript, notes, practice, bank, material, original, or clash
     term: TermAddress
-    course: str | None = None  # the course's folder name
-    rel: str | None = None  # the file's path in the compendium folder, '/'-separated
+    course: str = ""  # the course's folder name, "" for a term
+    rel: str = ""  # the file's path in the compendium folder, '/'-separated, "" for a term or a course
 
 
 class Addresses:
@@ -150,8 +150,8 @@ class Addresses:
                 s = f"{s}-{number}"
             used.add(s)
             term = TermAddress(number, folder, name, s)
-            courses = raw.get("courses") if isinstance(raw.get("courses"), list) else []
-            for c in courses:
+            courses = raw.get("courses")
+            for c in courses if isinstance(courses, list) else ():
                 if isinstance(c, dict) and "code" in c:
                     try:
                         f = folders.course_folder(templates["course"], c)

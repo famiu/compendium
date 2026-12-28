@@ -199,7 +199,9 @@ def add(md, names=tuple(TAGS)) -> None:
             state.line = end  # the block's own call of tokenize ends here
             return True
 
-        _, attrs, beside, wrong = opening(text)
+        if not (tag := opening(text)):
+            return False
+        _, attrs, beside, wrong = tag
         for message in wrong:
             problem(message)
         if kind not in names:
@@ -217,7 +219,8 @@ def add(md, names=tuple(TAGS)) -> None:
             )
 
         token = state.push(f"container_{kind}_open", "div", 1)
-        token.block, token.markup, token.info, token.meta = True, "<", attrs.get("title", "").strip(), {"attrs": attrs}
+        token.block, token.markup, token.info = True, "<", attrs.get("title", "").strip()
+        token.meta = {"attrs": attrs, "closed": False}
         if kind == "problem":
             for type_, nesting in ("heading_open", 1), ("inline", 0), ("heading_close", -1):
                 t = state.push(type_, "" if type_ == "inline" else "h3", nesting)

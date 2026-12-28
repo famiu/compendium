@@ -346,7 +346,8 @@ def read_bank(text: str, sections: list[Section], passages: list[Passage]) -> di
                     )
             prompts(q.get("questions"))
 
-    for s in data.get("sections") if isinstance(data.get("sections"), list) else ():
+    parts = data.get("sections")
+    for s in parts if isinstance(parts, list) else ():
         if isinstance(s, dict):
             name = clean(bank.title(s)).strip()
             sections.append(Section(title=name, path=(name,) if name else (), level=2))

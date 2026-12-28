@@ -113,8 +113,10 @@ def gpa(lib, term: Term) -> str:
     """A term's GPA or average with its name, or "" without one or while the degree's files fail their checks."""
     if not (lib.data / "Curriculum.yaml").is_file():
         return ""
-    d, errors = degree.read(lib.data, shown=True)
-    g = None if errors else degree.gpa(d, [a for a in d.attempts() if a.term.dir == term.dir])
+    d, _ = degree.read(lib.data, shown=True)
+    if d is None:
+        return ""
+    g = degree.gpa(d, [a for a in d.attempts() if a.term.dir == term.dir])
     return f'{d.grades.mean} <span class="grade">{g[0]}</span>' if g else ""
 
 
@@ -156,7 +158,7 @@ def home(lib, at: TermAddress | None = None) -> str:
     today = now.date()
     terms = [read_term(lib, s) for s in ([at] if at else lib.addresses.visible)]
     running = [s for s in terms if s.record and s.address in lib.addresses.visible]
-    weeks = [w for s in running if (w := week(s.record, today))]
+    weeks = [w for s in running if s.record and (w := week(s.record, today))]
     kicker = (
         f'<p class="kicker">{DASH.join([dates.long(today), *map(esc, weeks[:1])])}</p>' if running or not terms else ""
     )

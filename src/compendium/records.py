@@ -135,7 +135,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
     end = term.last_class or dt.date.max
 
     def in_term(d: dt.date) -> bool:
-        return term.first_class <= d <= end
+        return term.first_class is not None and term.first_class <= d <= end
 
     def regular(p: Course, d: dt.date) -> list[str]:
         """When the weekly classes of a date start."""
@@ -183,8 +183,8 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
         for code in e.scope or []:
             if code not in term.courses:
                 err(f"{label}: {code} is not a course taken this term")
-            elif not dropped(code, e.start):
-                classes = term.classes(e.start, e.start, [code]) if e.in_class else [None]
+            elif e.in_class and not dropped(code, e.start):
+                classes = term.classes(e.start, e.start, [code])
                 if not classes:
                     err(f"{label}: in_class, but {code} has no class on {e.start}")
                 elif len(classes) > 1 and sum(c.during(e.time) for c in classes) != 1:
@@ -192,7 +192,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
                         f"{label}: in_class, but {code} has several classes on {e.start}: give the time, within one of them"
                     )
         start, until = resolve.hours(e.time)
-        if until and start >= until:
+        if start and until and start >= until:
             err(f"{label}: time must end after it starts")
 
     # Exceptions.
@@ -217,7 +217,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
             err(f"{label}: {x.course} already has a conflicting exception on {x.date}")
         seen_x.add(key)
         start, until = resolve.hours(x.time)
-        if until and start >= until:
+        if start and until and start >= until:
             err(f"{label}: time must end after it starts")
         if x.kind != "Extra":
             classes = (
@@ -236,7 +236,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
         if x.kind == "Moved":
             if x.to == x.date:
                 err(f"{label}: 'to' must differ from 'date'")
-            elif not in_term(x.to) or term.closed(x.course, x.to):
+            elif x.to and (not in_term(x.to) or term.closed(x.course, x.to)):
                 err(f"{label}: {x.to} is outside the term or closed for {x.course}")
         if x.kind == "Extra":
             others = [
@@ -247,7 +247,7 @@ def entry_errors(term_dir: Path, raw: dict) -> list[str]:
                     f"{label}: {x.course} already has a class on {x.date}: use Changed for a different time, or give "
                     "the time of a second class"
                 )
-            elif x.time and any(c.start and c.start < until and start < c.end for c in others):
+            elif start and until and any(c.start and c.end and c.start < until and start < c.end for c in others):
                 err(f"{label}: {x.course} already has a class at that time on {x.date}")
             elif not in_term(x.date) or term.closed(x.course, x.date):
                 err(f"{label}: {x.date} is outside the term or closed for {x.course}")
@@ -261,7 +261,7 @@ def check(term_dir: Path) -> tuple[Term | None, list[str]]:
     _, config_errors = config.read(term_dir.parent.parent)
     raw, errors = read_checked(path, "term.schema.json")
     errors = degree_errors + config_errors + errors
-    if raw is None or errors:
+    if raw is None or deg is None or errors:
         return None, errors
     try:
         term = resolve.load(term_dir)
@@ -278,7 +278,7 @@ def check(term_dir: Path) -> tuple[Term | None, list[str]]:
             f"its folder is '{term_dir.name}', but name and number make it '{expected}' (folders.term in the config):"
             " rename the folder (with git mv in a git repository), or correct name or number"
         )
-    if term.last_class and term.last_class <= term.first_class:
+    if term.first_class and term.last_class and term.last_class <= term.first_class:
         err("last_class must be after first_class")
 
     # Courses and folders.

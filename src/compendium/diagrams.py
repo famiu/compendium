@@ -16,6 +16,7 @@ from pathlib import Path
 from compendium import ASSETS, cache_folder
 from compendium.artist import Failed, artists
 from compendium.engine import engine
+from compendium.fonts import characters
 
 # Diagram colours besides black and white; the template maps each to a light
 # and a dark theme variant. Keep in sync with document-format.md.
@@ -112,14 +113,14 @@ def make_static_font(sources: list[Path], weight: int, extra: Path, subfamily: s
             with TTFont(src) as font:
                 instantiateVariableFont(font, {"wght": weight}, inplace=True, static=True, updateFontNames=True)
                 font.flavor = None
-                have |= set(font.getBestCmap())
-                upem = font["head"].unitsPerEm
+                have |= characters(font)
+                upem = font["head"].unitsPerEm  # ty: ignore[missing-attribute]  # set as the file is read
                 pieces.append(piece(font))
         with TTFont(extra) as font:
             sub = subset.Subsetter(
                 subset.Options(hinting=False, layout_features=[], name_IDs=["*"], notdef_outline=True)
             )
-            sub.populate(unicodes=set(font.getBestCmap()) - have)
+            sub.populate(unicodes=characters(font) - have)
             sub.subset(font)
             scale_upem(font, upem)
             pieces.append(piece(font))
@@ -300,10 +301,10 @@ def run_schemdraw(code: str, png: bool, lint: bool) -> tuple[str, bytes | None, 
             d = drawings[0]
             image = io.BytesIO()
             if png:
-                d.save(image, dpi=110)
+                d.save(image, dpi=110)  # ty: ignore[invalid-argument-type]  # matplotlib takes a file too
             svg = d.get_imagedata("svg").decode()
             # Schemdraw places component labels automatically, often tight against wires.
-            found, marked = overlaps(d.fig.fig) if lint else ([], [])
+            found, marked = overlaps(d.fig.fig) if lint else ([], [])  # ty: ignore[missing-union-attribute]  # get_imagedata drew it
             if lint:
                 found += end_labels(d)
     finally:
@@ -424,7 +425,7 @@ def draw(kind: str, code: str, png: Path | None = None, lint: bool = True) -> di
             drawn = artists.draw(kind, code, bool(png), lint)
             raw, found, marked = drawn["svg"], drawn["overlaps"], drawn["overlap_ok"]
             image = drawn["png"] and base64.b64decode(drawn["png"])
-        if image:
+        if png and image:
             png.write_bytes(image)
         svg, width = prepare_svg(raw, kind)
         if active := active_markup(svg):

@@ -38,7 +38,9 @@ def fence_name(tok) -> str:
 
 def read(tokens: list) -> tuple[list[Question], list[str]]:
     """The problems, each with its parts, and what is wrong with them, as 'line: message'."""
-    out, wrong, opened, ids, sets, exams = [], [], [], {}, [], []
+    out: list[Question] = []
+    opened: list[Question] = []
+    wrong, ids, sets, exams = [], {}, [], []
 
     def at(line: int, message: str) -> None:
         wrong.append(f"{line}: {message}")
@@ -75,7 +77,7 @@ def read(tokens: list) -> tuple[list[Question], list[str]]:
                     at(line, f"another part of this problem has the id {attrs['id']!r}")
                 q.parts.append(this)
             opened.append(this)
-        elif kind in ("problem", "part") and opened:
+        elif kind in ("problem", "part") and q:
             q.end = i
             if q.parts and q.answers:
                 at(q.answers[0][1], "a problem with parts is answered in them: put this in a <part>")
@@ -110,10 +112,8 @@ def read(tokens: list) -> tuple[list[Question], list[str]]:
         ):
             at(line, "what the problems of a <set> share goes before the first of them")
     for q in [x for p in out for x in (p, *p.parts)]:
-        last = q.solution and next(
-            (t for t in tokens[q.start : q.end] if t.map and t.nesting >= 0 and t.map[0] >= q.solution), None
-        )
-        if last:
+        last = next((t for t in tokens[q.start : q.end] if t.map and t.nesting >= 0 and t.map[0] >= q.solution), None)
+        if q.solution and last:
             at(
                 last.map[0] + 1,
                 f"nothing follows a {q.kind}'s last solution, which closes on line {q.solution}; "
@@ -214,7 +214,7 @@ def letters(n: int) -> str:
 
 def total(parts: list[Question]) -> str:
     marks = [Decimal(p.attrs["marks"]) for p in parts if NUMBER.fullmatch(p.attrs.get("marks", ""))]
-    return f"{sum(marks).normalize():f}" if marks and len(marks) == len(parts) else ""
+    return f"{sum(marks, Decimal(0)).normalize():f}" if marks and len(marks) == len(parts) else ""
 
 
 def arrange(tokens: list, text: str) -> list:
@@ -233,7 +233,7 @@ def arrange(tokens: list, text: str) -> list:
         if kind == "set" and t.nesting == 1:
             inside = t
             t.meta["first"] = number + 1
-        elif kind == "set":
+        elif kind == "set" and inside:
             inside.meta["last"], inside = number, None
         elif kind == "problem" and t.nesting == 1:
             number += 1

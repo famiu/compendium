@@ -108,7 +108,8 @@ def spoken(slots: list[Slot]) -> str:
 
 
 def rhythm(s: Slot) -> str:
-    return f"Every {s.every} weeks from {short(s.since)}, {times(s.start, s.end)}" + (f", {s.room}" if s.room else "")
+    since = f" from {short(s.since)}" if s.since else ""
+    return f"Every {s.every} weeks{since}, {times(s.start, s.end)}" + (f", {s.room}" if s.room else "")
 
 
 def standing(term: resolve.Term, today: dt.date) -> dt.date:
@@ -208,7 +209,7 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
     first, last = filled.first, filled.last
     if last and not first:
         raise Refused("The first day of classes is missing.", "first")
-    if last and last <= first:
+    if first and last and last <= first:
         raise Refused("The last day of classes must be after the first.", "last")
     out = dated(raw, first, last) | {"name": filled.name, "number": str(filled.number)}
     entries, changes = {c["code"]: c for c in raw.get("courses", [])}, list(raw.get("changes", []))
@@ -237,7 +238,7 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
                 checked(t, c.name)
         if c.was:
             entry = entries.get(c.was)
-            if entry is None:
+            if entry is None or term is None:
                 raise edits.Changed("The courses changed just now, so nothing was saved. Reload the page.")
             course, at = term.courses[c.was], standing(term, today)
             entry, renamed[c.was] = entry | {"code": code, "name": c.name}, code
@@ -281,7 +282,7 @@ def changed(raw: dict, term: resolve.Term | None, filled: Filled, today: dt.date
             )
         kept.append(entry)
     for code in entries.keys() - renamed.keys():
-        if not unused(term, raw, code):
+        if term and not unused(term, raw, code):
             raise Refused(
                 f"{term.courses[code].name} has notes, files or dates of its own, so it cannot be deleted. Drop it instead."
             )
@@ -422,7 +423,7 @@ def misfit(raw: dict, error: str) -> str:
 
 def set_last_day(data: Path, term: resolve.Term, day: dt.date) -> None:
     """Record the last day of a term's classes. Raises Refused."""
-    if day <= term.first_class:
+    if term.first_class and day <= term.first_class:
         raise Refused("The last day of classes must be after the first.")
     raw = (term.dir / "Term.yaml").read_bytes()
     record = resolve.loads(raw.decode("utf-8"))
@@ -480,7 +481,7 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
                 f"name:{c['name']}",
             )
         names[same(name)] = c["name"]
-    before = set(records.entry_errors(folder, old)) if raw else set()
+    before = set(records.entry_errors(folder, old)) if folder and raw else set()
     if new := [e for e in records.entry_errors(target, want) if e not in before]:
         raise Refused(misfit(want, new[0]))
     text = edits.edited(raw.decode("utf-8") or HEAD, want, resolve.loads, "Term.yaml").encode("utf-8")
@@ -503,8 +504,8 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
         raise Refused(f"Terms already has a folder called {target.name}.")
     if folder and (folder / "Term.yaml").read_bytes() != raw:
         raise edits.Changed("Term.yaml changed just now, so nothing was saved. Try again.")
-    renames = [(folder / a, folder / b) for a, b in moves] + ([(folder, target)] if folder and target != folder else [])
     there = folder or target
+    renames = [(there / a, there / b) for a, b in moves] + ([(there, target)] if target != there else [])
     fresh, here = not there.exists(), {same(f.name): f for f in there.iterdir()} if there.is_dir() else {}
     for name in now.values():
         if same(name) in here and not here[same(name)].is_dir():
@@ -519,7 +520,7 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
                     note.read_bytes() if note.is_file() else b"",
                     json.dumps(
                         {
-                            "folder": folder.relative_to(data).as_posix(),
+                            "folder": there.relative_to(data).as_posix(),
                             "target": target.relative_to(data).as_posix(),
                             "moves": moves,
                             "made": made,
@@ -552,7 +553,7 @@ def write(data: Path, folder: Path | None, raw: bytes, want: dict, codes: dict[s
         if same(had[code]) not in names:
             clear(target / had[code])
     if renames:
-        follow(data, folder, target, moves)
+        follow(data, there, target, moves)
         note.unlink(missing_ok=True)
     return target
 
@@ -588,7 +589,7 @@ def resource(path: Path, old: str, new: str) -> None:
         source = line and yaml.safe_load(line[1])
     except yaml.YAMLError:
         return
-    if isinstance(source, str) and source.startswith(f"{old}/"):
+    if line and isinstance(source, str) and source.startswith(f"{old}/"):
         text = (
             text[: line.start(1)] + json.dumps(new + source.removeprefix(old), ensure_ascii=False) + text[line.end(1) :]
         )

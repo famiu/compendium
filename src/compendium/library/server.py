@@ -646,7 +646,7 @@ class Library:
                 item = listed.get(name)
                 paths = (
                     courses.files_of(course, item)
-                    if item
+                    if course and item
                     else [folder / "Practice" / name]
                     if req["from"] == "practice"
                     else []
@@ -785,7 +785,7 @@ class Library:
                 text, problems = self.renderer.page(content, None if download else self.around(place, content)), []
         except document.BuildError as e:
             text, problems = None, e.problems
-        if problems:
+        if text is None:
             title = courses.title(rel)
             return self.html(
                 422,
@@ -911,7 +911,7 @@ class Library:
             return 200, {"Content-Type": "image/jpeg", "Cache-Control": "private, max-age=300"}, image
         if is_pdf and "raw" not in flags and "download" not in flags:
             address, written = (
-                self.addresses.of(rel),
+                self.addresses.of(rel) or "",
                 Path(rel.replace("/Originals/", "/Transcribed/", 1)).with_suffix(".md").as_posix(),
             )
             text = (
@@ -964,7 +964,7 @@ class Library:
         """The address of the PDF a transcript was made from and its number of pages; "" and
         0 when the Library cannot show it."""
         notes, address = self.notes_of(rel), self.handed_in(rel)
-        pages = pdf.page_count(notes) if address and courses.is_pdf(notes.name) else 0
+        pages = pdf.page_count(notes) if notes and address and courses.is_pdf(notes.name) else 0
         return (address, pages) if pages else ("", 0)
 
     def scan_page(self, rel: str, page: str) -> tuple[int, dict[str, str], bytes]:
@@ -1003,7 +1003,7 @@ class Handler(BaseHTTPRequestHandler):
         lengths = set(self.headers.get_all("Content-Length") or ["0"])
         known = (
             len(lengths) == 1
-            and bool(re.fullmatch("[0-9]{1,18}", *lengths))
+            and all(re.fullmatch("[0-9]{1,18}", n) for n in lengths)
             and "Transfer-Encoding" not in self.headers
         )
         self.length = int(*lengths) if known else 0
@@ -1152,7 +1152,7 @@ class Server(ThreadingHTTPServer):
     def server_bind(self) -> None:
         """Without the lookup of this computer's name that HTTPServer adds, which can take half a minute on macOS."""
         socketserver.TCPServer.server_bind(self)
-        self.server_name, self.server_port = self.server_address[:2]
+        self.server_name, self.server_port = self.socket.getsockname()[:2]
 
 
 def listening_sockets() -> list[socket.socket]:

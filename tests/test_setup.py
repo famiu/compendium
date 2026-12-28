@@ -29,7 +29,7 @@ class Setup(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    def run_setup(self, *args: str) -> tuple[int, str]:
+    def run_setup(self, *args: str) -> tuple[int | str, str]:
         out = io.StringIO()
         with (
             contextlib.redirect_stdout(out),

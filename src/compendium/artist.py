@@ -124,6 +124,7 @@ class Artist:
         start = time.monotonic()
         try:
             print(json.dumps(ask | {"seconds": TIME_LIMIT}), file=self.process.stdin, flush=True)
+            assert self.process.stdout  # a pipe
             answer = json.loads(self.process.stdout.readline())
         except (OSError, ValueError):
             self.process.kill()

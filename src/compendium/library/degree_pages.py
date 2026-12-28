@@ -443,7 +443,7 @@ def degree_page(lib) -> tuple[int, str]:
             return 200, panel_page(lib, "Degree", f'<p><a class="act" href="{INBOX}">Setting up…</a></p>', at="degree")
         return 200, panel_page(lib, "Degree", form(), lead=LEAD, at="degree", script=part("give.js"))
     d, errors = degree.read(lib.data, shown=True)
-    if errors:
+    if d is None:
         return 422, problems_page(lib, "Degree", [e.replace(f"{lib.data}/", "") for e in errors])
     p = degree.progress(d)
     body = progress_section(d, p) + grades_section(lib, d, p) + next_section(d)
@@ -466,7 +466,7 @@ def plan_page(lib) -> tuple[int, str]:
     if not (lib.data / degree.CURRICULUM).is_file():
         return degree_page(lib)
     d, errors = degree.read(lib.data, shown=True)
-    if errors:
+    if d is None:
         return 422, problems_page(lib, "Degree", [e.replace(f"{lib.data}/", "") for e in errors])
     passed = d.passed()
     deps = degree.dependents(d.courses)

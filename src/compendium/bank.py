@@ -40,7 +40,6 @@ import re
 import sys
 from functools import cache
 from pathlib import Path
-from typing import ClassVar
 
 import jsonschema
 import yaml
@@ -99,20 +98,6 @@ UNRENDERED_EMPHASIS = re.compile(
 class CoreLoader(loaders.Unique, yaml.SafeLoader):
     """PyYAML loader for YAML 1.2 with the core schema."""
 
-    yaml_implicit_resolvers: ClassVar[dict] = {}
-    yaml_constructors: ClassVar[dict] = {
-        tag: yaml.SafeLoader.yaml_constructors[tag]
-        for tag in [
-            "tag:yaml.org,2002:null",
-            "tag:yaml.org,2002:bool",
-            "tag:yaml.org,2002:float",
-            "tag:yaml.org,2002:str",
-            "tag:yaml.org,2002:seq",
-            "tag:yaml.org,2002:map",
-            None,
-        ]
-    }
-
     def construct_core_int(self, node):
         value = self.construct_scalar(node)
         if value.startswith("0o"):
@@ -122,6 +107,19 @@ class CoreLoader(loaders.Unique, yaml.SafeLoader):
         return int(value)
 
 
+CoreLoader.yaml_implicit_resolvers = {}
+CoreLoader.yaml_constructors = {
+    tag: yaml.SafeLoader.yaml_constructors[tag]
+    for tag in [
+        "tag:yaml.org,2002:null",
+        "tag:yaml.org,2002:bool",
+        "tag:yaml.org,2002:float",
+        "tag:yaml.org,2002:str",
+        "tag:yaml.org,2002:seq",
+        "tag:yaml.org,2002:map",
+        None,
+    ]
+}
 CoreLoader.add_constructor("tag:yaml.org,2002:int", CoreLoader.construct_core_int)
 for tag, pattern, first in [
     ("bool", r"true|True|TRUE|false|False|FALSE", "tTfF"),
@@ -313,7 +311,7 @@ def read_template() -> str:
             f"{SHELL}: expected {{{{title}}}}, {{{{nav}}}}, {{{{bank-data}}}}, {{{{bank-html}}}} "
             "and {{{{bank-fonts}}}} once each"
         )
-    core = re.search(r'<script id="code-core">(.*?)</script>', template, re.DOTALL)[1]
+    core = re.findall(r'<script id="code-core">(.*?)</script>', template, re.DOTALL)[0]
     error = engine().eval(f"try {{ new Function({json.dumps(core)}); null }} catch (e) {{ String(e) }}")
     if error:
         sys.exit(f"{SHELL}: the app's scripts do not compile: {error}")
@@ -351,7 +349,7 @@ def page(path: Path, nav: str = "") -> tuple[str | None, list[str]]:
     """The MCQ Practice page of the bank at path, with nav (HTML) above the app,
     and no problems; or None and the bank's problems."""
     bank, problems = read(path)
-    if problems:
+    if bank is None:
         return None, problems
     try:
         data = json_for_script_tag(bank)
@@ -376,7 +374,7 @@ def build(path: Path, out: Path) -> list[str]:
     if out.exists() and PAGE_MARK not in out.read_text(encoding="utf-8", errors="replace"):
         return [f"{out} exists and is not an MCQ Practice page; choose another output path"]
     text, problems = page(path)
-    if problems:
+    if text is None:
         return problems
     out.parent.mkdir(parents=True, exist_ok=True)
     partial = out.with_name(f".{out.name}.partial")

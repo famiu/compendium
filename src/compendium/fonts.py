@@ -40,11 +40,16 @@ FONTS = [  # family, style, weights, files (one per Unicode block, in fallback o
 ]
 
 
+def characters(font) -> set[int]:
+    """The characters a font (fontTools' TTFont) has."""
+    return set(font.getBestCmap() or ())
+
+
 @cache
 def font_cmap(name: str) -> frozenset:
     from fontTools.ttLib import TTFont
 
-    return frozenset(TTFont(ASSETS / "fonts" / f"{name}.woff2").getBestCmap())
+    return frozenset(characters(TTFont(ASSETS / "fonts" / f"{name}.woff2")))
 
 
 def subset_font(name: str, codepoints: set[int]) -> bytes:
@@ -53,11 +58,7 @@ def subset_font(name: str, codepoints: set[int]) -> bytes:
 
     logging.getLogger("fontTools").setLevel(logging.ERROR)
     font = TTFont(ASSETS / "fonts" / f"{name}.woff2", recalcTimestamp=False)
-    opts = subset.Options()
-    opts.flavor = "woff2"
-    opts.layout_features = ["*"]
-    opts.name_IDs = ["*"]
-    opts.notdef_outline = True
+    opts = subset.Options(flavor="woff2", layout_features=["*"], name_IDs=["*"], notdef_outline=True)
     s = subset.Subsetter(opts)
     s.populate(unicodes=codepoints)
     s.subset(font)
@@ -67,15 +68,13 @@ def subset_font(name: str, codepoints: set[int]) -> bytes:
 
 
 def ranges(cps) -> str:
-    out, cps = [], sorted(cps)
-    start = prev = cps[0]
-    for c in [*cps[1:], None]:
-        if c is not None and c == prev + 1:
-            prev = c
-            continue
-        out.append(f"U+{start:X}" if start == prev else f"U+{start:X}-{prev:X}")
-        start = prev = c
-    return ",".join(out)
+    runs: list[list[int]] = []  # the first and last of each run of characters
+    for c in sorted(cps):
+        if runs and c == runs[-1][1] + 1:
+            runs[-1][1] = c
+        else:
+            runs.append([c, c])
+    return ",".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in runs)
 
 
 def fonts_css(page: str, loaded: tuple[str, ...] = ()) -> str:

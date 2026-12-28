@@ -103,7 +103,9 @@ def picture(photo: Photo) -> Image.Image:
     if photo.turn:
         im = im.rotate(-photo.turn, expand=True)
     if photo.crop != (0, 0, 100, 100):
-        im = im.crop(tuple(round(side * edge / 100) for side, edge in zip(im.size * 2, photo.crop, strict=True)))
+        left, top, right, bottom = photo.crop
+        w, h = im.size
+        im = im.crop((round(w * left / 100), round(h * top / 100), round(w * right / 100), round(h * bottom / 100)))
     return im
 
 

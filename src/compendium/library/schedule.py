@@ -170,6 +170,8 @@ def entries(terms: list[Term], now: dt.datetime, days: int = 366) -> list[Entry]
     out, seen = [], set()
     for term in terms:
         rec, label = term.record, [esc(term.name)] if len(terms) > 1 else []
+        if not rec:
+            continue
         classes = rec.classes(today, end)
         out += [class_entry(term, c, now, label) for c in classes]
         held = {id(e) for c in classes for e in c.assessments}

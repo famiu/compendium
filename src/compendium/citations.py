@@ -9,6 +9,7 @@ import html
 import json
 import re
 from pathlib import Path
+from typing import TypeGuard
 
 from compendium import resolve
 
@@ -67,7 +68,7 @@ def read_references(source: str, sources: list[str]) -> tuple[list[dict], list[t
 
 
 def reference_problems(value: dict, sources: list[str]) -> list[str]:
-    def positive(v) -> bool:
+    def positive(v) -> TypeGuard[int]:
         return isinstance(v, int) and not isinstance(v, bool) and v > 0
 
     def plain(v) -> bool:

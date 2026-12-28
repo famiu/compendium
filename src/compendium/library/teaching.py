@@ -72,20 +72,20 @@ class _Lead(HTMLParser):
             if tag == "p" and all(t in ("section", "div.lead") for t in self.stack):
                 self.parts = []
         elif tag == "math":
-            self.math = [self.get_starttag_text()]
+            self.math = [self.get_starttag_text() or ""]
         elif self.math is not None:
-            self.math.append(self.get_starttag_text())
+            self.math.append(self.get_starttag_text() or "")
         if tag not in self.VOID:
             self.stack.append("div.lead" if tag == "div" and "lead" in cls else tag)
 
     def handle_startendtag(self, tag, attrs):
         if self.math is not None:
-            self.math.append(self.get_starttag_text())
+            self.math.append(self.get_starttag_text() or "")
 
     def handle_endtag(self, tag):
         if self.math is not None:
             self.math.append(f"</{tag}>")
-            if tag == "math":
+            if tag == "math" and self.parts is not None:
                 self.parts.append("".join(self.math))
                 self.math = None
         while self.stack:

@@ -87,7 +87,7 @@ class Releases(http.server.BaseHTTPRequestHandler):
         if not same:
             self.wfile.write(data)
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):  # noqa: A002
         pass
 
 

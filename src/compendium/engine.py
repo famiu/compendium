@@ -13,7 +13,7 @@ from functools import cache, wraps
 from compendium import ASSETS
 
 
-class WrittenTo(asyncio.SelectorEventLoop):
+class WrittenTo(asyncio.SelectorEventLoop):  # ty: ignore[unsupported-base]  # another class on each system
     """An event loop that other threads wake with write instead of send, which an agent's
     sandbox may refuse; the loop would then sleep for ever."""
 

@@ -60,8 +60,9 @@ class Scale:
         """Those of a course's grades, the earliest first, that the mean of all grades counts."""
         if self.retakes == "all":
             return grades
-        if self.retakes == "best" and (with_points := [g for g in grades if self.points(g) is not None]):
-            return [(min if self.lower_is_better else max)(with_points, key=self.points)]
+        points = {g: p for g in grades if (p := self.points(g)) is not None}
+        if self.retakes == "best" and points:
+            return [(min if self.lower_is_better else max)(points, key=points.__getitem__)]
         return grades[-1:]
 
     def passed(self, grades: list[str]) -> bool:
@@ -71,8 +72,11 @@ class Scale:
     def passes(self, grade: str) -> bool:
         if grade in self.named:
             return self.named[grade].get("pass", True)
+        number = self.number(grade)
+        if not self.numeric or number is None:
+            raise ValueError(f"{grade!r} is not {self.described()}")
         need = Decimal(self.numeric["pass"])
-        return self.number(grade) <= need if self.lower_is_better else self.number(grade) >= need
+        return number <= need if self.lower_is_better else number >= need
 
     def described(self) -> str:
         """The grades a course can get, for an error message."""
