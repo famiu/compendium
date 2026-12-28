@@ -173,8 +173,8 @@ so every release has a version of its own. With the user's approval for each ste
 
 - A pull request that changes what students see has screenshots that show all of the change, on
   a computer and a phone, and in both themes where they differ. When something existing
-  changes, show it before and after. Add a video only when screenshots can't show the change,
-  such as a new animation.
+  changes, show it before and after. Add a video only for an important change that
+  screenshots can't show, such as a bug in a core flow, before and after the fix.
 - Show made-up coursework only: pull requests are public, and so is every uploaded file.
 - Upload the files with `--attach` of `gh pr create` or `gh pr edit` (`gh` 2.99 or later), and
   keep them out of the repository. It needs push access. Without that, give the user the files
