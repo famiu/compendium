@@ -169,3 +169,14 @@ so every release has a version of its own. With the user's approval for each ste
 - The subject is one sentence of at most 72 characters, and most commits are the
   subject alone. Add a body, kept short, only for a detail a reader needs and the
   subject cannot hold.
+
+## Pull requests
+
+- A pull request that changes what students see has screenshots that show all of the change, on
+  a computer and a phone, and in both themes where they differ. When something existing
+  changes, show it before and after. Add a short video when the change is in how something moves
+  or takes several steps.
+- Show made-up coursework only: pull requests are public, and so is every uploaded file.
+- Upload the files with `--attach` of `gh pr create` or `gh pr edit` (`gh` 2.99 or later), and
+  keep them out of the repository. It needs push access. Without that, give the user the files
+  to add to the description on GitHub's website.
