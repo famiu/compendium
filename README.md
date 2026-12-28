@@ -14,22 +14,7 @@ https://github.com/user-attachments/assets/ecc036da-9671-4f09-a3e0-048998c53fbe
 > Compendium is in alpha. A new version may store your files differently, and the ones
 > you have may not work with it. Keep a backup of your coursework.
 
-## Features
-
-Add photos of your handwritten notes or upload typed notes. Your agent works out
-which class they belong to, files them and transcribes them. Add slides and handouts
-the same way, and your agent files them with the course materials.
-
-Ask for a study guide, practice problems, a mock exam, a cheatsheet or a multiple-choice
-quiz. Your agent works from your notes and your teacher's slides, and tells you when it
-uses something from outside your course.
-
-Tell your agent "the quiz moved to Thursday." Later, ask "What's coming up?" or
-check your phone's calendar if you've subscribed.
-
-Compendium opens in your browser on your computer. Stuck on a line in a study guide
-or a quiz answer? Ask about it right there. On the degree page, check your grades
-and GPA, how many credits you have left and what you can take next.
+## How it works
 
 | | |
 |---|---|
@@ -37,6 +22,22 @@ and GPA, how many credits you have left and what you can take next.
 | A course | Your degree |
 
 <sub>The student, university and courses in the video and pictures are made up.</sub>
+
+Add photos of your handwritten notes or upload typed notes. Your agent works out
+which class they belong to, files them and transcribes them. Add slides and handouts
+the same way, and your agent files them with the course materials.
+
+Ask for a study guide, practice problems, a mock exam, a cheatsheet or a multiple-choice
+quiz. Your agent works from your notes and your teacher's slides, and tells you when it
+uses something from outside your course. When you've tried a problem, type your answer or
+add a photo of your work, and your agent tells you where you went wrong.
+
+Tell your agent "the quiz moved to Thursday." Later, ask "What's coming up?" or
+check your phone's calendar if you've subscribed.
+
+Compendium opens in your browser on your computer. Stuck on a line in a study guide
+or a quiz answer? Ask about it right there. On the degree page, check your grades
+and GPA, how many credits you have left and what you can take next.
 
 ## Getting started
 
