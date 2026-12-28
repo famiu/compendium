@@ -328,18 +328,20 @@ class Sessions(Site):
     def test_a_tampered_cookie(self):
         self.set_password()
         name, _, value = self.cookie.partition("=")
-        until, signed = value.split(".")
+        until, other, signed = value.split(".")
         self.assertTrue(self.is_open(f"theme=x; {name}={value}; other=1"))
         self.assertTrue(self.is_open(f"{name}=old; {name}={value}"))
         for bad in (
-            f"{int(until) + 1}.{signed}",
-            f"{until}.{signed[:-1]}{'0' if signed[-1] != '0' else '1'}",
-            f"{until}.",
+            f"{int(until) + 1}.{other}.{signed}",
+            f"{until}.x{other}.{signed}",
+            f"{until}.{other}.{signed[:-1]}{'0' if signed[-1] != '0' else '1'}",
+            f"{until}.{other}.",
+            f"{until}.{signed}",
             f".{signed}",
             until,
             "",
             "é.é",
-            f"{until}.{signed}.x",
+            f"{until}.{other}.{signed}.x",
         ):
             self.assertFalse(self.is_open(f"{name}={bad}".encode().decode("latin-1")), bad)
         self.assertFalse(self.is_open(f"x{name}={value}"))
@@ -389,6 +391,81 @@ class Sessions(Site):
             self.lib.ask.chats[chat.path.stem] = chat
             self.lib.ask.news.notify_all()
         self.assertEqual(r.read(), b"")
+
+
+class SigningOut(Site):
+    def sign_out(self, **headers):
+        status, back, body = self.ask(login.SIGN_OUT, "POST", {}, **headers)
+        self.taken(back)
+        return status, json.loads(body)
+
+    def test_it_ends_this_session_alone_and_copies_of_it(self):
+        self.set_password()
+        other = self.cookie
+        self.sign_in()
+        copied = self.cookie
+        self.assertNotEqual(other, copied)
+        self.assertEqual(self.sign_out(), (200, {}))
+        self.assertIn("Max-Age=0", self.set_cookie)
+        self.assertEqual(self.cookie, login.cookie_name(self.lib) + "=")
+        self.assertFalse(self.is_open())
+        self.assertFalse(self.is_open(copied))
+        self.assertTrue(self.is_open(other))
+        self.assertEqual(self.sign_out()[0], 401)
+        self.assertEqual(self.sign_in(), (200, {}))
+        self.assertTrue(self.is_open())
+
+    def test_sessions_that_are_over_are_not_kept(self):
+        self.set_password()
+        with mock.patch.object(login.time, "time", return_value=time.time() - login.AGE + 1):
+            self.sign_in()
+            self.assertEqual(self.sign_out()[0], 200)
+        self.assertEqual(len(login.read(self.data).ended), 1)
+        with mock.patch.object(login.time, "time", return_value=time.time() + 5):
+            self.sign_in()
+            session = self.cookie.partition("=")[2].rpartition(".")[0]
+            self.assertEqual(self.sign_out()[0], 200)
+        self.assertEqual(login.read(self.data).ended, {session})
+
+    def test_only_its_own_pages_can(self):
+        self.set_password()
+        for headers in (
+            {"Origin": "http://example.org"},
+            {"Origin": f"http://localhost:{self.port + 1}"},
+            {"Content_Type": "text/plain"},
+        ):
+            self.assertEqual(self.sign_out(**headers)[0], 403)
+        self.assertNotEqual(self.ask(login.SIGN_OUT)[0], 200)
+        self.assertTrue(self.is_open())
+
+    def test_an_open_stream_ends(self):
+        self.set_password()
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        self.addCleanup(c.close)
+        c.request("GET", ask.PREFIX + "events", headers={"Host": f"localhost:{self.port}", "Cookie": self.cookie})
+        r = c.getresponse()
+        self.assertTrue(r.readline().startswith(b"id: "))
+        r.readline(), r.readline()
+        self.assertEqual(self.sign_out()[0], 200)
+        chat = self.lib.ask.new()
+        chat.add({"ask": "ZEBRA", "agent": "claude", "model": "", "effort": "", "about": []})
+        with self.lib.ask.news:
+            self.lib.ask.chats[chat.path.stem] = chat
+            self.lib.ask.news.notify_all()
+        self.assertEqual(r.read(), b"")
+
+    def test_the_menu_has_it_only_with_a_password(self):
+        self.assertNotIn('id="sign-out"', self.ask("/settings")[2].decode())
+        self.assertEqual(self.sign_out()[0], 200)
+        self.assertIsNone(login.read(self.data))
+        self.set_password()
+        self.assertIn('id="sign-out"', self.ask("/settings")[2].decode())
+
+    def test_also_while_the_config_has_a_problem(self):
+        self.set_password()
+        (self.data / config.CONFIG).write_text("site: [", encoding="utf-8")
+        self.assertEqual(self.sign_out()[0], 200)
+        self.assertFalse(self.is_open())
 
 
 class Tries(Site):

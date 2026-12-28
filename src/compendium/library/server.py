@@ -442,6 +442,8 @@ class Library:
             return reply(403, {"error": "Only Compendium's own pages can change your compendium."})
         if path.startswith(ask.PREFIX):
             return reply(*self.ask.post(path.removeprefix(ask.PREFIX), body, self.renderer))
+        if path == login.SIGN_OUT:
+            return login.sign_out(self, headers)
         self.addresses = Addresses(self.data)
         if self.addresses.config_problems:
             return reply(

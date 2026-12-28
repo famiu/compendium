@@ -25,7 +25,7 @@ An MCQ bank's copy keeps its progress apart from the site's page of the same ban
 
 ## Its password
 
-The user can set a password on the site. They keep it to themselves: never ask for it, and leave `.compendium/login/` alone. When they have forgotten it, they run `compendium password --remove` in the compendium folder themselves; the site then opens without one. What commands print about the site stays the same.
+The user can set a password on the site. They keep it to themselves: never ask for it, and leave `.compendium/login/` alone. When they have forgotten it, they run `compendium password --remove` in the compendium folder themselves; the site then opens without one. With a password, the menu’s **Sign out** signs out the browser they are using. What commands print about the site stays the same.
 
 ## When it does not answer
 

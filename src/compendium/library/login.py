@@ -36,6 +36,7 @@ from compendium.library.views import FONT_PREFIX, esc, fill, fonts_css, part, st
 TITLE = "Password"
 ADDRESS = SETTINGS + "/password"
 SIGN_IN = "/_library/sign-in"
+SIGN_OUT = "/_library/sign-out"
 FILE = Path(agents.LOGIN) / "password.json"  # in the compendium folder
 FONTS = (
     "ibm-plex-sans-latin-wght-normal",
@@ -66,9 +67,11 @@ class Password(NamedTuple):
     salt: bytes
     hash: bytes
     key: bytes  # signs the sessions
+    ended: frozenset[str] = frozenset()  # the sessions signed out of before their year was over
 
 
 one_at_a_time = threading.Lock()  # Windows neither replaces nor removes a file while it is open
+changes = threading.RLock()  # held from reading what is kept until it is changed
 
 
 def patiently(change):
@@ -90,9 +93,9 @@ def read(data: Path) -> Password | None:
         with one_at_a_time:
             raw = (data / FILE).read_bytes()
         kept = json.loads(raw)
-        found = Password(*(base64.b64decode(kept[k], validate=True) for k in Password._fields))
+        found = [base64.b64decode(kept[k], validate=True) for k in ("salt", "hash", "key")]
         if all(found):
-            return found
+            return Password(*found, frozenset(kept.get("ended", ())))
     except (FileNotFoundError, NotADirectoryError):
         return None
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
@@ -117,12 +120,17 @@ def write(data: Path, password: str) -> None:
     ):  # private, in a compendium folder kept with git, and where an agent searches it
         (path.parent / name).write_text("*\n", encoding="utf-8")
     salt = secrets.token_bytes(16)
-    kept = Password(salt, hashed(password, salt), secrets.token_bytes(32))
+    keep(path, Password(salt, hashed(password, salt), secrets.token_bytes(32)))
+
+
+def keep(path: Path, kept: Password) -> None:
     fd, new = tempfile.mkstemp(".part", ".", path.parent)  # only its owner can read it
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({k: base64.b64encode(v).decode() for k, v in kept._asdict().items()}, f)
-        patiently(lambda: Path(new).replace(path))
+            text = {k: base64.b64encode(getattr(kept, k)).decode() for k in ("salt", "hash", "key")}
+            json.dump(text | ({"ended": sorted(kept.ended)} if kept.ended else {}), f)
+        with changes:
+            patiently(lambda: Path(new).replace(path))
     except BaseException:
         Path(new).unlink(missing_ok=True)
         raise
@@ -131,7 +139,8 @@ def write(data: Path, password: str) -> None:
 def remove(data: Path) -> bool:
     """Whether there was a password to remove."""
     try:
-        patiently((data / FILE).unlink)
+        with changes:
+            patiently((data / FILE).unlink)
     except (FileNotFoundError, NotADirectoryError):
         return False
     return True
@@ -195,37 +204,50 @@ def cookie_name(lib) -> str:
     return f"compendium-{lib.dataset}"  # browsers send a cookie to every port of a host
 
 
-def signature(lib, kept: Password, until: str) -> str:
-    return hmac.new(kept.key, f"{lib.dataset}.{until}".encode(), "sha256").hexdigest()
+def signature(lib, kept: Password, session: str) -> str:
+    return hmac.new(kept.key, f"{lib.dataset}.{session}".encode(), "sha256").hexdigest()
 
 
-def cookie(lib) -> dict[str, str]:
-    """The header that signs a browser in, or without a password takes its session away."""
-    kept, value, age = read(lib.data), "", 0
-    if kept:
-        until, age = str(int(time.time()) + AGE), AGE
-        value = f"{until}.{signature(lib, kept, until)}"
+def set_cookie(lib, value: str, age: int) -> dict[str, str]:
     return {
         "Set-Cookie": f"{cookie_name(lib)}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax"
         + "; Secure" * lib.address.startswith("https:")
     }
 
 
+def cookie(lib) -> dict[str, str]:
+    """The header that signs a browser in, or without a password takes its session away."""
+    kept = read(lib.data)
+    if kept is None:
+        return set_cookie(lib, "", 0)
+    session = f"{int(time.time()) + AGE}.{secrets.token_hex(8)}"  # when it ends, and what tells it from others
+    return set_cookie(lib, f"{session}.{signature(lib, kept, session)}", AGE)
+
+
+def lasts(session: str) -> bool:
+    return int(session.partition(".")[0]) > time.time()
+
+
+def sessions(lib, headers, kept: Password) -> set[str]:
+    """The sessions a request has."""
+    found = set()
+    for pair in (headers.get("Cookie") or "").split(";"):
+        name, _, value = pair.strip().partition("=")
+        session, _, signed = value.rpartition(".")
+        if (
+            name == cookie_name(lib)
+            and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, session).encode())
+            and session not in kept.ended
+            and lasts(session)
+        ):
+            found.add(session)
+    return found
+
+
 def signed_in(lib, headers, kept: Password | None = None) -> bool:
     """Whether a request may see the site: it has a session, or there is no password."""
     kept = kept or read(lib.data)
-    if kept is None:
-        return True
-    for pair in (headers.get("Cookie") or "").split(";"):
-        name, _, value = pair.strip().partition("=")
-        until, _, signed = value.partition(".")
-        if (
-            name == cookie_name(lib)
-            and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, until).encode())
-            and int(until) > time.time()
-        ):
-            return True
-    return False
+    return kept is None or bool(sessions(lib, headers, kept))
 
 
 # ---------------------------------------------------------------- the requests
@@ -274,6 +296,17 @@ def sign_in(lib, headers, body: bytes, device: str) -> tuple[int, dict[str, str]
         return lib.reply(429 if isinstance(e, Busy) else 401, {"error": str(e)})
     status, about, reply = lib.reply(200, {})
     return status, about | signed, reply
+
+
+def sign_out(lib, headers) -> tuple[int, dict[str, str], bytes]:
+    """End the session of a request, also for a copy of its cookie. The browser forgets the cookie and the
+    images it has kept of the site."""
+    with changes:
+        kept = read(lib.data)
+        if kept and (ended := sessions(lib, headers, kept)):
+            keep(lib.data / FILE, kept._replace(ended=ended | {s for s in kept.ended if lasts(s)}))
+    status, about, reply = lib.reply(200, {})
+    return status, about | set_cookie(lib, "", 0) | {"Clear-Site-Data": '"cache"'}, reply
 
 
 @cache
