@@ -28,7 +28,7 @@
     // clash is whether a new instruction contradicts it, which is why it is crossed out.
     row.cross = (gone, clash = false) => {
       row.querySelector('.why')?.remove();
-      if (clash) field.after(make('p', { className: 'why', textContent: 'Crossed out because it contradicts a new instruction.' }));
+      if (clash) field.after(make('p', { className: 'why', textContent: 'Contradicts a new instruction' }));
       row.classList.toggle('is-gone', gone);
       words.disabled = gone;
       cross.innerHTML = draw(gone ? UNDO : CROSS);
