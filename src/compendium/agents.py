@@ -15,6 +15,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 from compendium import SKILL, dates, programs, version
 from compendium.cli import COMMANDS
@@ -258,7 +259,7 @@ def claude_reply_args(instructions: str, schema: dict, model: str, effort: str) 
     # fmt: on
 
 
-def offer(key: str, name: str, about: str = "", group: str = "", efforts=(), effort: str = "") -> dict:
+def offer(key: str, name: str, about: str = "", group: str = "", efforts=(), effort: str | None = "") -> dict:
     efforts = [e for e in EFFORTS if e in efforts]
     return {
         "id": key,
@@ -345,7 +346,7 @@ class Turn:
         self.asked = None  # what it asks for or about now, until answered
         self.answer_given = None
         self.answered = threading.Condition()
-        self.process = None
+        self.process: subprocess.Popen[str] | None = None
         self.stopped = False
         self.steps = {}
         self.edits = {}  # the files each use of a tool that writes is given
@@ -456,6 +457,7 @@ class Turn:
             start_new_session=os.name != "nt",
             creationflags=NO_WINDOW,
         ) as p:
+            assert p.stdin  # a pipe
             self.process = p
             try:
                 with subprocess.Popen(
@@ -463,6 +465,7 @@ class Turn:
                     stdin=subprocess.PIPE,
                     creationflags=NO_WINDOW,
                 ) as guard:
+                    assert guard.stdin  # a pipe
                     try:
                         return None if self.stopped else talk()
                     finally:
@@ -475,15 +478,17 @@ class Turn:
                     kill_tree(p.pid)
 
     def send(self, message: dict) -> None:
+        assert self.process  # only what start() runs sends and reads
         print(json.dumps(message), file=self.process.stdin, flush=True)
 
     def read(self) -> dict:
+        assert self.process and self.process.stdout
         for line in self.process.stdout:
             if line.lstrip().startswith("{"):
                 return json.loads(line)
         raise Failed(f"{AGENTS[self.agent][0]} ended unexpectedly. Try asking again.")
 
-    def say(self, text: str, new: bool = False) -> None:
+    def say(self, text: str | None, new: bool = False) -> None:
         if text:
             self.on({"text": ("\n\n" if self.said and new else "") + text})
             self.said = True
@@ -680,7 +685,7 @@ def encoded(path: Path) -> str:
     return base64.b64encode(path.read_bytes()).decode()
 
 
-def reply(turn: Turn) -> object:
+def reply(turn: Turn) -> Any:
     """What the agent replies to a turn with a schema, or None when that is not JSON. It may use no tools, so it
     only knows what the question holds. It may write before and after it tries one, and the last JSON counts.
     Raises Failed when it does not get to answer, and gives None when stopped."""
@@ -733,7 +738,7 @@ def command_of(args: dict) -> str:
     return args.get("command") or args.get("CommandLine") or ""
 
 
-def title(kind: str, args: dict, path: str = "") -> str:
+def title(kind: str | None, args: dict, path: str | None = "") -> str:
     """A step in words a student follows: names of files, and a command without its options."""
     file = Path(path or path_of(args))
     if kind in ("read", "edit", "write", "delete", "move"):
@@ -798,6 +803,14 @@ class RPC:
                         raise Failed(sign_in(self.turn.agent))
                     self.turn.failed(m["error"]["message"])
                 return m["result"]
+
+    def request(self, method: str, p: dict) -> dict | None:
+        """The result of what the agent asks for, or None when this is not supported."""
+        raise NotImplementedError
+
+    def update(self, method: str, p: dict) -> None:
+        """Take what the agent tells."""
+        raise NotImplementedError
 
     def receive(self, m: dict) -> None:
         method, params = m["method"], m.get("params") or {}

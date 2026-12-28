@@ -134,10 +134,10 @@ def words(days: tuple[int, ...]) -> str:
 def note(lib) -> str:
     """That a term's classes are not in the calendar yet, with the way to add its last day."""
     waiting = ical.without_last_day(lib.data)
-    if not waiting:
+    if not waiting or not waiting[0].first_class:
         return ""
     term = waiting[0]
-    first = term.first_class + resolve.dt.timedelta(days=1)
+    first = waiting[0].first_class + resolve.dt.timedelta(days=1)
     near = max([first, resolve.today_in(lib.data), *(e.end for e in term.events)])
     return (
         '<p class="cal-note">Your calendar includes exams and deadlines. To include classes, enter the last day of classes. '

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+from collections.abc import Callable
 from pathlib import Path
 
 from compendium import dates, inbox, resolve
@@ -219,7 +220,12 @@ def reported(lib) -> list:
             did = bool(what)
         if end.get("end") == "stopped" and not did:
             continue
-        make = {"inbox": files_report, "notes": notes_report, "coursework": coursework_report}.get(kind)
+        makers: dict[str, Callable[..., str]] = {
+            "inbox": files_report,
+            "notes": notes_report,
+            "coursework": coursework_report,
+        }
+        make = makers.get(kind)
         if make and (did or end.get("end") == "done"):
             out.append((at, functools.partial(make, lib, chat, at, what)))
         else:

@@ -68,6 +68,11 @@ COMMANDS = {
 }
 
 
+def doc(module) -> str:
+    """How a module's commands are used."""
+    return (module.__doc__ or "").strip()
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     for stream in (sys.stdout, sys.stderr):  # Windows writes to a pipe in an older encoding
@@ -88,7 +93,7 @@ def main(argv: list[str] | None = None) -> None:
             usage = f"Usage: compendium {name} {' | '.join(target)} ..."
             if rest and rest[0] in ("-h", "--help"):
                 modules = {module for module, _ in target.values()}
-                print(importlib.import_module(modules.pop()).__doc__.strip() if len(modules) == 1 else usage)
+                print(doc(importlib.import_module(modules.pop())) if len(modules) == 1 else usage)
                 return
             sys.exit(usage)
         target, rest = target[rest[0]], rest[1:]
@@ -98,7 +103,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("The folder .compendium/login is private: it holds the site's password.")
     module = importlib.import_module(target[0])
     if rest[:1] in (["-h"], ["--help"]):
-        print(module.__doc__.strip())
+        print(doc(module))
         return
     try:
         getattr(module, target[1])(rest)

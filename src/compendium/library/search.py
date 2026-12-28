@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from urllib.parse import quote, unquote
@@ -384,12 +385,13 @@ def fragment(text: str) -> str:
     return ":~:text=" + quote(text, safe="").replace("-", "%2D")
 
 
-def target(m: Match, document: list[Passage] = ()) -> str:
+def target(m: Match, document: Sequence[Passage] = ()) -> str:
     """The address of a match: its heading, then its text where the page shows that text
     as one run that is nowhere else in the document."""
-    if m.section is None:
+    p = m.passage
+    if m.section is None or p is None:
         return m.href
-    anchor, p = f"#{m.section.anchor}" if m.section.anchor else "", m.passage
+    anchor = f"#{m.section.anchor}" if m.section.anchor else ""
     if p.block and not p.inside:
         return f"{m.href}?passage={p.block}{anchor}"
     if (

@@ -77,7 +77,7 @@ def show(folder: Path) -> bool:
 def stop(port: int) -> None:
     data = installed().get(port)
     pid = running(data, port) if data else None
-    if pid is None:
+    if data is None or pid is None:
         return
     try:
         os.kill(pid, signal.SIGTERM)  # ends the process at once; its workers follow it
@@ -105,17 +105,22 @@ def apply(exe: Path, data: Path, port: int) -> None:
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, KEY) as key:
         winreg.SetValueEx(key, name(port), 0, winreg.REG_SZ, value)
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    quiet = {
-        "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-        "cwd": Path.home(),
-        "close_fds": True,
-    }
+
+    def start(flags: int) -> None:
+        subprocess.Popen(
+            args,
+            creationflags=flags,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            cwd=Path.home(),
+            close_fds=True,
+        )
+
     try:  # outside the job of an agent's shell, which ends all it started
-        subprocess.Popen(args, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **quiet)
+        start(flags | subprocess.CREATE_BREAKAWAY_FROM_JOB)
     except OSError:
-        subprocess.Popen(args, creationflags=flags, **quiet)
+        start(flags)
 
 
 def remove(port: int) -> None:

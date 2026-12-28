@@ -218,7 +218,7 @@ class Adding(Case):
             for n, text in enumerate(said):
                 note = pdf.raw.FPDFPage_CreateAnnot(doc[0], pdf.raw.FPDF_ANNOT_TEXT)
                 pdf.raw.FPDFAnnot_SetRect(note, pdf.raw.FS_RECTF(20, 60 + n * 30, 40, 40 + n * 30))
-                data = (text + "\0").encode("utf-16-le")
+                data = pdf.ctypes.create_string_buffer((text + "\0").encode("utf-16-le"))
                 pdf.raw.FPDFAnnot_SetStringValue(
                     note, b"Contents", pdf.ctypes.cast(data, pdf.ctypes.POINTER(pdf.raw.FPDF_WCHAR))
                 )
@@ -318,7 +318,7 @@ class Showing(Case):
         slide.shapes.add_picture(self.photo(), Inches(1), Inches(4))
         slide.shapes.add_shape(1, Inches(5), Inches(5), Inches(1), Inches(1))
         slide.notes_slide.notes_text_frame.text = "Ask about friction"
-        deck.save(self.dir / "deck.pptx")
+        deck.save(str(self.dir / "deck.pptx"))
         return self.dir / "deck.pptx"
 
     def photo(self) -> str:
@@ -347,7 +347,7 @@ class Showing(Case):
         table = doc.add_table(1, 2)
         table.cell(0, 0).text, table.cell(0, 1).text = "x", "f(x)"
         doc.add_picture(self.photo())
-        doc.save(self.dir / "notes.docx")
+        doc.save(str(self.dir / "notes.docx"))
         with mock.patch.object(office, "libreoffice", return_value=None):
             self.run_command("show", self.dir / "out", self.dir / "notes.docx")
         text = (self.dir / "out/notes.txt").read_text(encoding="utf-8")

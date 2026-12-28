@@ -230,7 +230,7 @@ def save(lib, step: str, sent: dict) -> dict | None:
         if sent.get("next") == "agent":
             keep(lib, state(lib) | {"plain": False})
             return {"go": f"{SETUP}/studies"}
-        return after(lib, sent.get("next"))
+        return after(lib, str(sent.get("next")))
     if step == "studies":
         studies.save(lib, sent)
     elif step == "term":

@@ -171,7 +171,7 @@ def space_functions(m: str) -> str:
     """MathML with the thin space TeX sets between a function name and what stands beside
     it, as in 2 ln x. An operator or bracket beside the name keeps its own spacing."""
     tag = MATH_TAG.match(m)
-    if APPLY not in m or not (kids := math_children(m[tag.end() : m.rindex("</")])):
+    if APPLY not in m or not tag or not (kids := math_children(m[tag.end() : m.rindex("</")])):
         return m
     kids = [space_functions(k) for k in kids]
     if tag[2] not in ROWS:  # each child has a place of its own, as in a fraction or a superscript
@@ -318,7 +318,7 @@ def flow_points(m: str) -> str:
     groups = [group(f) for f in formulas]
     if len(groups) == 1 and len(groups[0]) == 1:
         return m
-    wide = any(QUAD.match(kids[i])[1] == "2" for i in gaps)
+    wide = any(q[1] == "2" for k in kids if (q := QUAD.match(k)))
     cls = "katex math-flow" + (" mf-qq" if wide else " mf-q" if gaps else "")
     return (
         f'<span class="{cls}">'

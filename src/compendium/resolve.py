@@ -41,6 +41,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -123,7 +124,7 @@ def read(path: Path) -> dict:
     return pickle.loads(parsed(path.read_bytes(), str(path)))
 
 
-def loads(text: str) -> object:
+def loads(text: str) -> Any:
     """What a record that holds text reads as."""
     return yaml.load(text, Loader=Loader)
 
@@ -195,7 +196,7 @@ class Course:
     slots: list[Slot]  # none for a course without weekly classes
     grade: str | None = None
     section: str | None = None
-    changes: list[tuple[dt.date, str, object]] = field(default_factory=list)
+    changes: list[tuple[dt.date, str, Any]] = field(default_factory=list)
     added: dt.date | None = None
     dropped: dt.date | None = None
 
@@ -258,7 +259,7 @@ class Class:
     start: str | None  # None for an extra class with no time
     end: str | None
     room: str | None
-    teacher: str
+    teacher: str | None
     slot: Slot | None = None  # the weekly slot it is of; None for an extra class
     moved_from: dt.date | None = None
     changed: bool = False
@@ -278,7 +279,8 @@ class Class:
 
     def during(self, time: str | None) -> bool:
         """Whether a time is in the class."""
-        return bool(time and self.start and self.end) and self.start <= hours(time)[0] < self.end
+        begins = hours(time)[0]
+        return bool(begins and self.start and self.end) and self.start <= begins < self.end
 
     def ended(self, now: dt.datetime) -> bool:
         """Whether the class is over. One of today with no time counts as over."""
@@ -339,7 +341,7 @@ class Term:
                     out.append(c)
                 d += dt.timedelta(days=1)
             for x in excs:
-                if x.kind == "Moved" and start <= x.to <= end and p.active(x.to):
+                if x.kind == "Moved" and x.to and start <= x.to <= end and p.active(x.to):
                     s = next((s for s in p.slots_on(x.date) if s.on(x.date) and x.at in (None, s.start)), None)
                     a, b = (s.start, s.end) if s and not x.time else hours(x.time)
                     out.append(
@@ -527,17 +529,23 @@ def last_day(term: Term, terms: Iterable[Term]) -> dt.date | None:
     return max([end] + [e.end for e in term.events if e.kind in ASSESSED])
 
 
+def over(term: Term, terms: Iterable[Term], today: dt.date) -> bool:
+    """Whether a term's last_day is past, which it never is without first_class."""
+    last = last_day(term, terms)
+    return last is not None and last < today
+
+
 def select(terms: Iterable[Term], today: dt.date) -> Selection:
     """The terms to show on today. Active: those that have started and whose classes or dated
     assessments are not over. Without one, upcoming: the next to start. Without that,
     archive: the highest-numbered past term. A term without first_class is never
     active; where other terms have dates, it is past once it has a grade."""
     terms = list(terms)
-    dated = [s for s in terms if s.first_class]
-    active = [s for s in dated if s.first_class <= today <= last_day(s, dated)]
+    dated = [(s.first_class, s) for s in terms if s.first_class]
+    active = [s for first, s in dated if first <= today and not over(s, terms, today)]
     if active:
         return Selection("active", sorted(active, key=lambda s: (s.first_class, s.number), reverse=True))
-    ahead = [s for s in dated if s.first_class > today]
+    ahead = [s for first, s in dated if first > today]
     if ahead:
         return Selection("upcoming", [min(ahead, key=lambda s: (s.first_class, s.number))])
     past = [s for s in terms if s.first_class or not dated or any(c.grade for c in s.courses.values())]
@@ -592,11 +600,12 @@ def main(argv: list[str]) -> None:
     now = local_now(term_dir)
     today = now.date()
     named(term, a.course)
-    if a.command in ("classes", "schedule") and term.first_class is None:
+    if a.command == "events":
+        for e in term.events_between(a.start or today, a.end or dt.date.max, a.course):
+            print(describe(e))
+    elif term.first_class is None:
         print(NO_CLASSES)
-        return
-
-    if a.command == "classes":
+    elif a.command == "classes":
         for c in term.classes(a.start or term.first_class, a.end or today, a.course):
             time = f"{c.start}-{c.end}" if c.start else "time not set"
             status, writers = term.status(c, now), term.writers(c)
@@ -616,12 +625,9 @@ def main(argv: list[str]) -> None:
                 f"{c.date} {DAYS[c.date.weekday()]} | {c.course.code} | {time} @ {c.room or '?'} | "
                 f"{status}" + "".join(f" | {n}" for n in notes)
             )
-    elif a.command == "schedule":
+    else:
         d = a.date or today
         for p in term.courses.values():
             if p.active(d):
                 slots = "; ".join(str(s) for s in sorted(p.slots_on(d), key=lambda s: ((s.day + 1) % 7, s.start)))
                 print(f"{p.code} | {p.name} | {p.folder} | {p.teacher_on(d) or '?'} | {slots}")
-    else:
-        for e in term.events_between(a.start or today, a.end or dt.date.max, a.course):
-            print(describe(e))

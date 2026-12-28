@@ -13,6 +13,7 @@ import io
 import re
 import threading
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -243,7 +244,7 @@ class Look:
     comments: Counter = field(default_factory=Counter)
 
     @classmethod
-    def of(cls, im: Image.Image, comments: list[str] = ()) -> Look:
+    def of(cls, im: Image.Image, comments: Iterable[str] = ()) -> Look:
         grey = im.convert("L")
         return cls(
             *(
@@ -272,12 +273,17 @@ def difference(a: Image.Image, b: Image.Image) -> Image.Image:
     return ImageChops.difference(a, b.resize(a.size) if a.size != b.size else b)
 
 
+def brightest(im: Image.Image) -> int:
+    """The value of the brightest pixel of a grey image."""
+    return ImageStat.Stat(im).extrema[0][1]
+
+
 def same(a: Look, b: Look) -> bool:
     """Whether two pages show the same and have the same comments."""
     return (
         alike(a, b)
         and a.comments == b.comments
-        and all(difference(x, y).getextrema()[1] < DIFFERENT for x, y in ((a.small, b.small), (a.large, b.large)))
+        and all(brightest(difference(x, y)) < DIFFERENT for x, y in ((a.small, b.small), (a.large, b.large)))
     )
 
 
@@ -293,7 +299,7 @@ def adds_to(new: Look, old: Look) -> bool:
     for a, b in ((new.small, old.small), (new.large, old.large)):
         paper = Image.new("L", b.size, round(shade))
         ink, now = difference(b, paper), difference(paper, a)
-        if ImageChops.subtract(ink, now).getextrema()[1] >= DIFFERENT:
+        if brightest(ImageChops.subtract(ink, now)) >= DIFFERENT:
             return False
     paper = Image.new("L", old.small.size, round(shade))
     written, changed = (

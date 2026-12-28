@@ -265,7 +265,9 @@ def practice_row(lib, i: Item) -> str:
     about = teaching.describe(lib, i.rel, i.label, i.kind)
     count = "Has problems to fix" if about.broken else about.count
     questions = f' data-questions="{teaching.bank(path, path.stat().st_mtime_ns)[2]}"' if i.kind == "MCQ" else ""
-    context = DASH.join(x for x in (esc("Quiz" if i.kind == "MCQ" else i.kind), short(i.date), count) if x)
+    context = DASH.join(
+        x for x in (esc("Quiz" if i.kind == "MCQ" else i.kind), short(i.date) if i.date else "", count) if x
+    )
     return (
         f'<li class="made" data-path="{esc(i.rel.rsplit("/", 1)[1])}" data-version="{stamp([path])}" data-file="{esc(i.rel)}" data-title="{esc(i.label)}"{questions}>'
         f'<a href="{esc(i.href)}"><span class="context">{context}</span><b>{about.title}</b>'

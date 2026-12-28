@@ -147,6 +147,7 @@ class Bank(unittest.TestCase):
     def built(self, text: str) -> str:
         page, problems = bank.page(written(text, self.folder))
         self.assertEqual(problems, [])
+        assert page is not None
         return page
 
     def problems(self, questions: str) -> list[str]:

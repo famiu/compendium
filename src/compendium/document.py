@@ -46,6 +46,7 @@ import textwrap
 import xml.etree.ElementTree as ET
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from compendium import ASSETS, blocks, citations, diagrams, numeric, questions
 from compendium.blocks import CALLOUTS, FOLDS
@@ -419,8 +420,8 @@ def svg_problems(code: str) -> list[str]:
 
     def walk(el, fill):
         tag = el.tag.split("}")[-1]
-        style = dict(kv.split(":", 1) for kv in (el.get("style") or "").split(";") if ":" in kv)
-        style = {k.strip(): v.strip() for k, v in style.items()}
+        rules = [kv.split(":", 1) for kv in (el.get("style") or "").split(";") if ":" in kv]
+        style = {k.strip(): v.strip() for k, v in rules}
         own = style.get("fill", el.get("fill"))
         for prop in ("fill", "stroke", "color", "stop-color"):
             v = style.get(prop, el.get(prop))
@@ -944,7 +945,7 @@ def render_body(
     starts = sorted({t.map[0] for t in tokens if t.map and t.nesting >= 0})
     ends = sorted({end(t) for t in tokens if t.map and t.nesting >= 0})
     heads = [t.map[0] for t in tokens if t.type == "heading_open" and t.level == 0 and t.tag in ("h2", "h3")]
-    info = {
+    info: dict[str, Any] = {
         "outline": [],
         "marks": [],
         "problems": [],
@@ -978,7 +979,7 @@ def render_body(
     env = {}
     # chip > 0 inside a table, heading, callout or caption: marks stay inline. map: the
     # lines [start, end) of the block being rendered.
-    state = {"chip": 0, "line": 0, "map": (0, 0)}
+    state: dict[str, Any] = {"chip": 0, "line": 0, "map": (0, 0)}
 
     def add_mark(mid: str, kind: str, page: int, note: str, src: str, block_from: int | None = None) -> None:
         """Record a review mark with where it is in the source: src, its text; at, the
@@ -1145,10 +1146,10 @@ def render_body(
             failures.append(f"{tok.map[0] + 1}: a numeric check goes in a document, not here")
             return ""
         check_ = numeric.read_check(tok.content)[0]
+        if check_ is None:
+            return ""
         if answer:  # what it asks for, as text
-            return (
-                check_ and "<ul>" + "".join(f"<li>{esc(label)}</li>" for label, _, _ in check_.fields) + "</ul>\n"
-            ) or ""
+            return "<ul>" + "".join(f"<li>{esc(label)}</li>" for label, _, _ in check_.fields) + "</ul>\n"
         info["checks"] += 1
         return numeric.check_html(check_, fence_title(tok), info["checks"])
 
@@ -1659,12 +1660,12 @@ def toc_html(info: dict) -> str:
 # ---------------------------------------------------------------- build
 
 
-def role_at(path: Path) -> str | None:
-    """The role of a document by where it is in its course's folder, or None elsewhere."""
+def role_at(path: Path) -> str:
+    """The role of a document by where it is in its course's folder, or "" elsewhere."""
     for parent in path.parents:
         if parent.name == "Transcribed" and parent.parent.name in ("Class Notes", "Materials"):
             return "transcript" if parent.parent.name == "Class Notes" else "material"
-    return "practice" if path.parent.name == "Practice" else None
+    return "practice" if path.parent.name == "Practice" else ""
 
 
 def shortcut_links(headings: list[dict]) -> list[dict]:

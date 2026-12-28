@@ -122,7 +122,9 @@ def without_notes(lib) -> list[tuple[str, str]]:
     now, rows = lib.addresses.now, {False: [], True: []}
     for term in lib.addresses.visible:
         record = read_term(lib, term).record
-        for c in record.without_notes(now, now.date()) if record else []:
+        if not record:
+            continue
+        for c in record.without_notes(now, now.date()):
             at = c.start if len(record.classes(c.date, c.date, [c.course.code])) > 1 else ""
             which = "".join(
                 f' data-{k}="{esc(v or "")}"'

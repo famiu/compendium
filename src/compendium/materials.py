@@ -150,11 +150,11 @@ def course_materials(term: Term, course: Course) -> CourseMaterials:
             continue
         meta, problem = text_version(transcribed / t)
         want = f"{course.folder}/Materials/Originals/{mains[item]}"
-        if problem is None and "source" not in meta:
+        if meta is not None and "source" not in meta:
             problem = "no source"
-        elif problem is None and meta["source"] != want:
+        elif meta is not None and meta["source"] != want:
             problem = f"source is {meta['source']!r}, expected {want!r}"
-        if problem:
+        if meta is None or problem:
             out.items.append(Material(t, "bad front matter", problem))
         else:
             metas[item] = meta

@@ -787,7 +787,8 @@ class Ask(unittest.TestCase):
                 old.news.wait_for(lambda: not old.turns, 10)
 
     def test_a_used_up_limit_pauses_the_jobs(self):
-        resets, limit = int(time.time()) + 600, {"error": "Used up."}
+        resets = int(time.time()) + 600
+        limit: dict[str, str | int] = {"error": "Used up."}
         answer = self.chats.answer
 
         def used_up(chat, renderer):

@@ -76,7 +76,7 @@ def remove(data: Path, files: list[Path]) -> None:
 def arrived(path: Path) -> float:
     """When a file came to where it is: a copy may keep the date of what it was copied from."""
     s = path.stat()
-    return max(s.st_mtime, s.st_ctime)
+    return max(s.st_mtime, s.st_ctime)  # ty: ignore[deprecated]  # on Windows only, where it is when the file was made
 
 
 def unfinished(data: Path) -> tuple[list[str], list[str]]:

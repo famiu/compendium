@@ -90,7 +90,7 @@ class Roles(unittest.TestCase):
             ("Class Notes/Transcribed/2030-02-18.md", "transcript"),
             ("Materials/Transcribed/Practice/Sheet 1.md", "material"),
             ("Practice/2030-02-18_guide.md", "practice"),
-            ("Notes.md", None),
+            ("Notes.md", ""),
         ):
             with self.subTest(path=path):
                 self.assertEqual(document.role_at(Path("Autumn 2030/ABC101") / path), role)

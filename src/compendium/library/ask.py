@@ -391,7 +391,7 @@ class Conversation:
     def __init__(self, path: Path):
         self.path = path
         self.events = []
-        self.turn = None
+        self.turn: agents.Turn | None = None
         if path.is_file():
             with path.open("rb+") as f:
                 for line in f:
@@ -1092,6 +1092,8 @@ class Conversations:
         asked = chat.last_ask
         exam = "attempt" in asked
         before, said, last, turn = {} if exam else made(self.data), "", {}, chat.turn
+        assert turn  # begin() set it
+        latest = turn  # or the last fix
         own = set()  # the files the agent wrote; what else is new or changed is the student's or another conversation's
 
         def on(event):
@@ -1118,7 +1120,7 @@ class Conversations:
             return self.record(chat, last | {"score": score})
         end = last
         for left in reversed(range(FIXES + 1)):
-            own |= chat.turn.edited | given(self.data, said)
+            own |= latest.edited | given(self.data, said)
             files = [f for f, at in made(self.data).items() if before.get(f) != at and (self.data / f).resolve() in own]
             files = [f if f in before else placed(self.data, f) for f in files]
             own.update((self.data / f).resolve() for f in files)
@@ -1131,8 +1133,8 @@ class Conversations:
             fix = self.ask(chat, text, turn.agent, session, turn.model, turn.effort)
             fix.on = on
             with self.news:
-                fix.stopped = chat.turn.stopped
-                chat.turn = fix
+                fix.stopped = latest.stopped
+                chat.turn = latest = fix
             fix.run()
         for f in files:
             if f not in broken and f not in unquote(said):

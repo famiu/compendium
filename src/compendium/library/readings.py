@@ -8,6 +8,7 @@ import re
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from compendium import agents, records
 from compendium.library import photos
@@ -36,7 +37,7 @@ class Readings:
         schema: dict,
         pictures: tuple[Path, ...],
         problems,
-    ) -> object:
+    ) -> Any:
         """A reply of the schema in which problems() finds none, which gives what is wrong in words, or None
         when it is stopped or does not get there. Raises agents.Failed."""
         with self.lock:
@@ -89,7 +90,7 @@ class Asked:
     effort: str
     pictures: tuple[Path, ...]
 
-    def ask(self, instructions: str, text: str, schema: dict, problems) -> object:
+    def ask(self, instructions: str, text: str, schema: dict, problems) -> Any:
         return self.readings.ask(
             self.key, self.agent, self.model, self.effort, instructions, text, schema, self.pictures, problems
         )

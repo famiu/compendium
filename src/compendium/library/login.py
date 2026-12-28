@@ -408,7 +408,7 @@ def save(lib, sent: dict) -> dict:
         check(kept, sent.get("current"))
         if removes:
             remove(lib.data)
-        else:
+        elif isinstance(new, str):  # as checked above
             write(lib.data, new)
     return {"go": SETTINGS} if kept and not removes else {}
 

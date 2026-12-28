@@ -74,7 +74,7 @@ def section(text: str) -> Section | None:
             if not found and level == 2 and (head[2] or "").casefold() == HEADING[3:].casefold():
                 found = Section(start, at, [], True)
                 continue
-        elif above and UNDER.fullmatch(line):  # the line above is the heading
+        elif found and above and UNDER.fullmatch(line):  # the line above is the heading
             found.end, found.bare = above
             break
         elif not RULE.fullmatch(line):
@@ -109,11 +109,10 @@ def changed(text: str, lines: list[str]) -> str:
     if [i.text for i in items] == lines:
         return text
     eol = "\r\n" if "\r\n" in text else "\n"
-    if items and (lines or not now.bare):
+    if now and items and (lines or not now.bare):
         new = rewritten(text, items, lines, eol)
-    elif not lines:
-        after = re.match(r"(?:[ \t]*\r?\n)*", text[now.end :]).end()  # the empty lines up to the next heading
-        new = text[: now.start] + text[now.end + after :]
+    elif now and not lines:  # the empty lines up to the next heading go too
+        new = text[: now.start] + re.sub(r"\A(?:[ \t]*\r?\n)*", "", text[now.end :])
     else:
         listed = eol.join(f"- {line}" for line in lines)
         put = now.end if now else len(text)
@@ -135,7 +134,7 @@ def rewritten(text: str, items: list[Item], lines: list[str], eol: str) -> str:
     """text with lines in place of its items, of which there is one or more. Those with the same text stay as they are."""
 
     def ending(item: Item) -> str:
-        return re.search(r"(?:\r?\n)?\Z", text[item.start : item.end])[0]
+        return re.findall(r"(?:\r?\n)?\Z", text[item.start : item.end])[0]
 
     changes = []  # from, to and what stands there
     for what, a, b, c, d in SequenceMatcher(None, [i.text for i in items], lines, autojunk=False).get_opcodes():

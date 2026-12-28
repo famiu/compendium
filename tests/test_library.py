@@ -14,7 +14,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 from unittest import mock
 
 from PIL import Image
@@ -132,6 +132,7 @@ class Pages(unittest.TestCase):
         viewed, problems = self.renderer.bank(self.bank, self.around[0])
         self.assertEqual(problems, [])
         exported, _ = self.renderer.bank(self.bank, "")
+        assert viewed is not None and exported is not None
         out = Path(self.tmp.name) / "built-bank.html"
         self.assertEqual(bank.build(self.data / self.bank, out), [])
         self.assertIn('class="lib-nav', viewed)
@@ -416,7 +417,8 @@ class Lists(unittest.TestCase):
             "summary": html.escape(content["summary"]) or teaching.lead(content["BODY"]),
         }
 
-    def listed(self, rel: str) -> dict | list[str]:
+    def listed(self, rel: str) -> Any:
+        """What a list says of a document, or its problems."""
         try:
             return self.lib.renderer.listed(rel)
         except document.BuildError as e:
@@ -533,7 +535,7 @@ def address(href: str) -> str:
 
 def at(lib: server.Library, rel: str) -> str:
     """The address of a path in the compendium folder, as the server's route takes it."""
-    return address(server.Addresses(lib.data).of(rel))
+    return address(server.Addresses(lib.data).of(rel) or "")
 
 
 class Review(unittest.TestCase):
@@ -623,7 +625,7 @@ class Review(unittest.TestCase):
         self.assertEqual(self.post({"action": "resolve", "version": self.version(page), "marks": marks[:3]})[0], 200)
         page = self.page()
         self.assertEqual(
-            self.offer(page) | {"seconds": 0},
+            (self.offer(page) or {}) | {"seconds": 0},
             {"marks": 3, "edited": False, "at": -1, "seconds": 0, "of": server.UNDO_SECONDS},
         )
         self.assertGreater(self.offer(page)["seconds"], server.UNDO_SECONDS - 5)

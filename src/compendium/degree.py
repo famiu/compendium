@@ -504,7 +504,7 @@ def main(argv: list[str]) -> None:
     if a.command == "check":
         print("\n".join(errors) if errors else "ok", file=sys.stderr if errors else sys.stdout)
         sys.exit(1 if errors else 0)
-    if errors:
+    if d is None:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
     print("\n".join(status(d)))

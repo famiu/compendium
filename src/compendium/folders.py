@@ -62,19 +62,20 @@ def render(template: str, fields: tuple[str, ...], values: dict[str, object]) ->
     """The folder name a template gives. An optional part with an empty field is left out;
     a required field that is empty raises ValueError."""
 
-    def value(f: tuple[str, int]) -> str | None:
+    def value(f: tuple[str, int]) -> str:
+        """What stands for a field, "" for one that is empty."""
         v = values.get(f[0])
-        return None if v in (None, "") else str(v).zfill(f[1])
+        return "" if v in (None, "") else str(v).zfill(f[1])
 
     out = []
     for x in template_parts(template, fields):
         if isinstance(x, str):
             out.append(x)
         elif isinstance(x, tuple):
-            if (v := value(x)) is None:
+            if not (v := value(x)):
                 raise ValueError(f"'{template}' needs {x[0]}, which is empty")
             out.append(v)
-        elif all(isinstance(y, str) or value(y) is not None for y in x):
+        elif all(isinstance(y, str) or value(y) for y in x):
             out += [y if isinstance(y, str) else value(y) for y in x]
     return "".join(out)
 

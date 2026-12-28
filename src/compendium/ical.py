@@ -113,7 +113,7 @@ def class_entry(tz: ZoneInfo, term: Term, c: Class, seen: Counter) -> list[str]:
         desc.append("Extra class")
     if c.changed:
         desc.append("Time or room changed for this class")
-    if c.extra:
+    if c.slot is None:  # an extra class
         identity = numbered(seen, term.number, "Extra class", c.course.code, c.date)
     else:
         day = c.moved_from or c.date
@@ -203,7 +203,7 @@ def calendar_terms(terms: list[Term], today: dt.date) -> list[Term]:
 def without_last_day(data_dir: Path) -> list[Term]:
     """The terms in the calendar that are not over and whose last day of classes is not known, the first to start first."""
     terms, today = resolve.load_all(data_dir)[0], resolve.today_in(data_dir)
-    return [s for s in calendar_terms(terms, today) if not s.last_class and resolve.last_day(s, terms) >= today]
+    return [s for s in calendar_terms(terms, today) if not s.last_class and not resolve.over(s, terms, today)]
 
 
 def calendar_text(data_dir: Path) -> str:
@@ -211,7 +211,7 @@ def calendar_text(data_dir: Path) -> str:
     its weekly classes, whose end is unknown. Raises CalendarError for a record with an error."""
     deg, errors = records.read_degree(data_dir)
     cfg, config_errors = config.read(data_dir)
-    if errors or config_errors:
+    if deg is None or config_errors:
         raise CalendarError("\n".join(errors + config_errors))
     terms, unread = resolve.load_all(data_dir)
     if unread:
@@ -224,7 +224,7 @@ def calendar_text(data_dir: Path) -> str:
         term, errors = records.check(s.dir)
         if errors or term is None:
             raise CalendarError("\n".join(errors))
-        if term.last_class:
+        if term.first_class and term.last_class:
             entries += [class_entry(tz, term, c, seen) for c in term.classes(term.first_class, term.last_class)]
         for e in term.events:
             if e.in_class:

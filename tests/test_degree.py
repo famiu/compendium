@@ -113,6 +113,7 @@ class Data(unittest.TestCase):
     def read(self) -> degree.Data:
         d, errors = degree.read(self.data)
         self.assertEqual(errors, [])
+        assert d is not None
         return d
 
     def errors(self) -> list[str]:
