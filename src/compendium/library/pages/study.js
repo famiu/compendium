@@ -7,7 +7,7 @@
   const form = root.closest('form'), data = JSON.parse(root.dataset.study), save = form.querySelector('[data-save]');
   const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const draw = d => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-  const CROSS = 'm4 4 8 8m0-8-8 8', UNDO = 'M5.5 3 2.5 6l3 3M2.5 6h7a3.75 3.75 0 0 1 0 7.5H6', USING = 'Choose what writes your instructions';
+  const CROSS = 'm4 4 8 8m0-8-8 8', UNDO = 'M5.5 3 2.5 6l3 3M2.5 6h7a3.75 3.75 0 0 1 0 7.5H6', WARN = 'M8 2.5 14.2 13.2H1.8zM8 6.5v3M8 11.4v.1', USING = 'Choose what writes your instructions';
   const act = (text, onclick) => make('button', { type: 'button', className: 'act', textContent: text, onclick });
   const notice = text => make('p', { className: 'notice', textContent: text });
   const such = text => `Such as “${text}”`;
@@ -28,7 +28,7 @@
     // clash is whether a new instruction contradicts it, which is why it is crossed out.
     row.cross = (gone, clash = false) => {
       row.querySelector('.why')?.remove();
-      if (clash) field.after(make('p', { className: 'why', textContent: 'Contradicts a new instruction' }));
+      if (clash) field.after(make('p', { className: 'why', innerHTML: draw(WARN) + 'Contradicts a new instruction' }));
       row.classList.toggle('is-gone', gone);
       words.disabled = gone;
       cross.innerHTML = draw(gone ? UNDO : CROSS);

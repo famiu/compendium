@@ -12,7 +12,8 @@
 .study .is-gone textarea { text-decoration: line-through; }
 .study .line { flex-wrap: wrap; column-gap: 1rem; row-gap: 0; }
 .study .line > .icon-btn { order: 1; }
-.study .line > .why { order: 2; flex-basis: 100%; margin-top: .25rem; color: var(--ink-2); font-size: var(--fs-small); text-decoration: none; opacity: 1; }
+.study .line > .why { display: flex; flex: none; align-items: center; gap: .375rem; color: var(--amber); font-size: var(--fs-fine); font-weight: 500; text-decoration: none; opacity: 1; }
+.study .why svg { flex: none; width: .875rem; height: .875rem; }
 /* All the questions at once. */
 .questions .fields { gap: 1.375rem; }
 .questions .field > span { margin-bottom: .5rem; color: var(--ink); font-size: var(--fs-ui); font-weight: 600; }
@@ -36,6 +37,9 @@
 .what button { padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--fs-small)/1.4 var(--f-ui); cursor: pointer; }
 .what button:hover { color: var(--accent); }
 
+@media (max-width: 600px) {
+  .study .line > .why { order: 2; flex-basis: 100%; margin-top: .25rem; }  /* below the line, where there is room */
+}
 @media (prefers-reduced-motion: no-preference) {
   .study .line.is-fresh { animation: drop .16s ease-out; }
   .study .words, .study .words > textarea { transition: color .12s; }
