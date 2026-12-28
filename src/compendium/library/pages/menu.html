@@ -83,7 +83,7 @@
     let reply;
     try { reply = await fetch('{{SIGN_OUT_ADDRESS}}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch {}
     if (!reply?.ok && reply?.status !== 401) {
-      libraryAsk.say(reply ? 'Compendium couldn’t sign you out. You’re still signed in.' : 'Compendium isn’t responding. You’re still signed in.');
+      libraryAsk.say(reply ? 'Compendium couldn’t sign you out. Try again.' : 'Compendium isn’t responding, so you may still be signed in.');
       return;
     }
     root.hidden = true;

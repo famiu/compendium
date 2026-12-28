@@ -537,7 +537,7 @@ the site closed. `compendium password --remove` removes it.
 - **What is open without a session** (`login.gate`): the sign-in page, which stands at every address, its fonts, and `/_library/info` at `127.0.0.1`, which gives a hash of the
   folder's path instead of the path. A new address is closed without doing anything; `tests/test_password.py` lists them all.
 - **A session** is a cookie, `compendium-<hash of the folder>`, for a year. A new password or its removal ends all of them, streams under way and requests half sent included.
-- **Signing out** (`login.sign_out`, in the menu) ends the browser's session for its streams and for any copy of its cookie: `password.json` lists it under `ended` until its year is over. Other tabs are
+- **Signing out** (`login.sign_out`, in the menu) ends the browser's session for its streams and for any copy of its cookie: an empty file in `.compendium/login/signed-out/`, named after the session, stands for it until its year is over. Other tabs are
   told they are signed out at their next request, and a page the browser brings back from memory loads again (`menu.html`). Agents go on working. What pages keep in the browser stays there: a message being written in Ask until its
   tab is closed (`sessionStorage`), and quiz answers and the plan (`localStorage`).
 - **Tries** are checked one at a time and a wrong one takes a second longer. `QUEUE` of them wait, `EACH` of them from one device; those who are signed in wait in a line of their own.

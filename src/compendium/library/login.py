@@ -38,6 +38,7 @@ ADDRESS = SETTINGS + "/password"
 SIGN_IN = "/_library/sign-in"
 SIGN_OUT = "/_library/sign-out"
 FILE = Path(agents.LOGIN) / "password.json"  # in the compendium folder
+ENDED = Path(agents.LOGIN) / "signed-out"  # an empty file for each session signed out of before its year is over
 FONTS = (
     "ibm-plex-sans-latin-wght-normal",
     "ibm-plex-sans-latin-ext-wght-normal",
@@ -67,11 +68,9 @@ class Password(NamedTuple):
     salt: bytes
     hash: bytes
     key: bytes  # signs the sessions
-    ended: frozenset[str] = frozenset()  # the sessions signed out of before their year was over
 
 
 one_at_a_time = threading.Lock()  # Windows neither replaces nor removes a file while it is open
-changes = threading.RLock()  # held from reading what is kept until it is changed
 
 
 def patiently(change):
@@ -93,9 +92,9 @@ def read(data: Path) -> Password | None:
         with one_at_a_time:
             raw = (data / FILE).read_bytes()
         kept = json.loads(raw)
-        found = [base64.b64decode(kept[k], validate=True) for k in ("salt", "hash", "key")]
+        found = Password(*(base64.b64decode(kept[k], validate=True) for k in Password._fields))
         if all(found):
-            return Password(*found, frozenset(kept.get("ended", ())))
+            return found
     except (FileNotFoundError, NotADirectoryError):
         return None
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
@@ -120,17 +119,12 @@ def write(data: Path, password: str) -> None:
     ):  # private, in a compendium folder kept with git, and where an agent searches it
         (path.parent / name).write_text("*\n", encoding="utf-8")
     salt = secrets.token_bytes(16)
-    keep(path, Password(salt, hashed(password, salt), secrets.token_bytes(32)))
-
-
-def keep(path: Path, kept: Password) -> None:
+    kept = Password(salt, hashed(password, salt), secrets.token_bytes(32))
     fd, new = tempfile.mkstemp(".part", ".", path.parent)  # only its owner can read it
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            text = {k: base64.b64encode(getattr(kept, k)).decode() for k in ("salt", "hash", "key")}
-            json.dump(text | ({"ended": sorted(kept.ended)} if kept.ended else {}), f)
-        with changes:
-            patiently(lambda: Path(new).replace(path))
+            json.dump({k: base64.b64encode(v).decode() for k, v in kept._asdict().items()}, f)
+        patiently(lambda: Path(new).replace(path))
     except BaseException:
         Path(new).unlink(missing_ok=True)
         raise
@@ -139,8 +133,7 @@ def keep(path: Path, kept: Password) -> None:
 def remove(data: Path) -> bool:
     """Whether there was a password to remove."""
     try:
-        with changes:
-            patiently((data / FILE).unlink)
+        patiently((data / FILE).unlink)
     except (FileNotFoundError, NotADirectoryError):
         return False
     return True
@@ -237,8 +230,8 @@ def sessions(lib, headers, kept: Password) -> set[str]:
         if (
             name == cookie_name(lib)
             and hmac.compare_digest(signed.encode("utf-8", "replace"), signature(lib, kept, session).encode())
-            and session not in kept.ended
             and lasts(session)
+            and not (lib.data / ENDED / session).exists()
         ):
             found.add(session)
     return found
@@ -301,10 +294,14 @@ def sign_in(lib, headers, body: bytes, device: str) -> tuple[int, dict[str, str]
 def sign_out(lib, headers) -> tuple[int, dict[str, str], bytes]:
     """End the session of a request, also for a copy of its cookie. The browser forgets the cookie and the
     images it has kept of the site."""
-    with changes:
-        kept = read(lib.data)
-        if kept and (ended := sessions(lib, headers, kept)):
-            keep(lib.data / FILE, kept._replace(ended=ended | {s for s in kept.ended if lasts(s)}))
+    kept, folder = read(lib.data), lib.data / ENDED
+    if kept and (found := sessions(lib, headers, kept)):
+        folder.mkdir(exist_ok=True)
+        for session in found:
+            (folder / session).touch()
+        for past in folder.glob("[0-9]*.*"):
+            if not lasts(past.name):
+                past.unlink(missing_ok=True)
     status, about, reply = lib.reply(200, {})
     return status, about | set_cookie(lib, "", 0) | {"Clear-Site-Data": '"cache"'}, reply
 

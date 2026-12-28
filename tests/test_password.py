@@ -399,6 +399,9 @@ class SigningOut(Site):
         self.taken(back)
         return status, json.loads(body)
 
+    def ended(self):
+        return [p.name for p in (self.data / login.ENDED).glob("[0-9]*")]
+
     def test_it_ends_this_session_alone_and_copies_of_it(self):
         self.set_password()
         other = self.cookie
@@ -420,12 +423,32 @@ class SigningOut(Site):
         with mock.patch.object(login.time, "time", return_value=time.time() - login.AGE + 1):
             self.sign_in()
             self.assertEqual(self.sign_out()[0], 200)
-        self.assertEqual(len(login.read(self.data).ended), 1)
+        self.assertEqual(len(self.ended()), 1)
         with mock.patch.object(login.time, "time", return_value=time.time() + 5):
+            (self.data / login.ENDED / ".DS_Store").touch()
             self.sign_in()
             session = self.cookie.partition("=")[2].rpartition(".")[0]
             self.assertEqual(self.sign_out()[0], 200)
-        self.assertEqual(login.read(self.data).ended, {session})
+        self.assertEqual(self.ended(), [session])
+
+    def test_a_password_changed_or_removed_meanwhile_stays_so(self):
+        self.set_password()
+        was = login.sessions
+        for change in (lambda: login.write(self.data, "another one"), lambda: login.remove(self.data)):
+
+            def found(*a, change=change):
+                sessions = was(*a)
+                change()
+                return sessions
+
+            handler = mock.Mock(**{"get.return_value": self.cookie})
+            with mock.patch.object(login, "sessions", found):
+                login.sign_out(self.lib, handler)
+            kept = login.read(self.data)
+            if kept:
+                login.check(kept, "another one")
+                self.cookie = login.cookie(self.lib)["Set-Cookie"].split(";")[0]
+        self.assertIsNone(kept)
 
     def test_only_its_own_pages_can(self):
         self.set_password()
