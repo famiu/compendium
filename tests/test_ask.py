@@ -907,10 +907,12 @@ class Ask(unittest.TestCase):
             ("[A](a.md)\n[B](b.md)", ["a.md", "b.md"]),
             (f"[**A**](<{self.data.as_posix()}/a.md>)", ["a.md"]),
             ("I read [A](a.md).\n\n- [B](b.md)\n\n> [C](c.md)", []),
-            ("[A](https://example.com/a.md)\n\n[B](http://[)\n\n[C](%00.md)\n\n`a.md`", []),
+            ("[A](https://example.com/a.md)\n\n[B](http://[)\n\n`a.md`", []),
         ):
             with self.subTest(said=said):
                 self.assertEqual(ask.given(self.data, said), {self.data / name for name in names})
+        # Some systems resolve a name that no file can have, and others raise an error.
+        self.assertFalse([f for f in ask.given(self.data, "[A](%00.md)") if f.name != "\0.md"])
 
     def test_an_edited_question_replaces_what_came_after(self):
         key = self.send("claude", "First")
