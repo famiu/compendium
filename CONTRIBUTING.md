@@ -23,10 +23,8 @@ cd compendium
 uv sync
 ```
 
-The code is in `src/compendium/` and its tests are in `tests/`. The site students open is in
-`src/compendium/library/`, and the instructions their agents follow are in
-`src/compendium/skill/`. If you're working on the site, [`docs/library.md`](docs/library.md)
-explains how it fits together.
+If you're working on the site, which the code calls the Library,
+[`docs/library.md`](docs/library.md) explains how it fits together.
 
 The rule that matters most is that Compendium works for any university. Keep university,
 country and setup details out of the code and the skill. A student's own facts and
