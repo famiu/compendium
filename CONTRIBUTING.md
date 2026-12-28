@@ -26,7 +26,9 @@ uv sync
 If you're working on the site, which the code calls the Library,
 [`docs/library.md`](docs/library.md) explains how it fits together.
 
-The rule that matters most is that Compendium works for any university.
+The rule that matters most is that Compendium works for any university. Keep university,
+country and setup details out of the code and the skill. A student's own facts and
+preferences belong in their compendium folder.
 
 Compendium runs on Linux, macOS and Windows, so a change has to work on all three.
 
