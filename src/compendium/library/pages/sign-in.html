@@ -16,7 +16,8 @@ try {
 {{TOKENS_CSS}}
 {{CONTROLS_CSS}}
 {{LIBRARY_CSS}}
-.sign-in { display: grid; justify-items: center; gap: 1rem; max-width: 24rem; margin: 14vh auto 0; text-align: center; }
+.page { display: grid; align-content: safe center; box-sizing: border-box; min-height: 100vh; min-height: 100dvh; padding: 2rem 0; }
+.sign-in { display: grid; justify-items: center; gap: 1rem; width: 100%; max-width: 24rem; margin: 0 auto; text-align: center; }
 .sign-in > svg { width: 56px; height: 56px; }
 .sign-in form { display: flex; align-items: center; gap: .625rem; width: 100%; min-height: 3rem; padding: .25rem .3125rem .25rem .75rem; color: var(--ink-3); }
 .sign-in form:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -24,10 +25,9 @@ try {
 .sign-in input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
 .sign-in input::placeholder { color: var(--ink-3); opacity: 1; }
 .sign-in p { color: var(--ink-3); font-size: var(--fs-small); }
-.sign-in code { font-family: var(--f-code); }
+.sign-in code { font-family: var(--f-code); display: inline-block; margin-top: .5rem; white-space: nowrap; }
 .sign-in .refused { color: var(--red); }
 .refused:empty { display: none; }
-@media (max-width: 600px) { .sign-in { margin-top: 12vh; } }
 </style>
 </head>
 <body>
@@ -37,7 +37,7 @@ try {
 <h1>{{NAME}}</h1>
 <form class="input" method="post" action="{{SIGN_IN}}">{{LOCK}}<input type="password" name="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required autofocus><button class="btn btn-primary btn-small">Sign in</button></form>
 <p class="refused" role="alert"></p>
-<p>Forgot your password? Run <code>compendium password --remove</code> in your compendium on the computer running Compendium.</p>
+<p>Forgot your password? Run the following command in your compendium folder:<br><code>compendium password --remove</code></p>
 </div>
 </main>
 <script>
