@@ -200,7 +200,7 @@ class Calendar(Terms):
         self.record(FALL, WINTER)
         before, _ = self.calendar("2030-12-10")
         self.record(FALL, WINTER, without(SPRING, "last_class"))
-        self.assertEqual(self.calendar("2030-12-10")[0], before)
+        self.assertTrue(ical.same(self.calendar("2030-12-10")[0], before))
 
     def test_future_terms_do_not_push_out_an_active_one(self):
         self.record(FALL, SPRING, SUMMER)
@@ -223,13 +223,90 @@ class Calendar(Terms):
 
         self.record(FALL)
         alone, _ = self.calendar("2030-11-01")
-        self.assertEqual(self.calendar("2030-11-20")[0], alone)
+        self.assertTrue(ical.same(self.calendar("2030-11-20")[0], alone))
         self.assertIn("SUMMARY:Quiz 1: Calculus 2 (tentative)", alone)
         self.assertIn("STATUS:TENTATIVE", alone)
         self.assertIn("TRIGGER;VALUE=DATE-TIME:20301210T090000Z", alone)  # remind: [2d], at 09:00
         self.record(FALL, SPRING, SUMMER)
         both = uids(self.calendar("2030-11-01")[0])
         self.assertLessEqual(uids(alone).items(), both.items())
+
+    def ids(self, body: str) -> list[tuple[str, str, str]]:
+        """What identifies each entry of the calendar of a term, with its title and its local start."""
+        self.record(("Fall 2030", body))
+        ics = self.calendar("2030-10-01")[0].replace("\r\n ", "")
+        found = re.findall(r"UID:(\S+)\r\n.*?DTSTART\S*:(\S+)\r\n.*?SUMMARY:(.*?)\r\n", ics, re.S)
+        self.assertEqual(len({uid for uid, *_ in found}), ics.count("BEGIN:VEVENT"))
+        return [(uid, title, start) for uid, start, title in found]
+
+    def test_an_event_keeps_its_identity_when_it_changes(self):
+        head = (
+            "first_class: 2030-09-02\ncourses:\n"
+            '  - {code: M201, name: Calculus, slots: ["Mon 09:00-10:30 @ 101"]}\n  - {code: P210, name: Physics}\n'
+            "events:\n"
+        )
+        essay = "  - {date: 2030-11-%s, scope: [M201], kind: Deadline, title: Essay%s}\n"
+        exam = "  - {date: 2030-12-%s, scope: [M201], kind: Exam, title: Final%s}\n"
+        before = self.ids(head + essay % ("01", "") + essay % ("15", "") + exam % ("12", ", room: A, tentative: true"))
+        after = self.ids(
+            head
+            + essay % ("04", ', time: "17:00", details: Hand it in online')
+            + essay % ("18", ", remind: [5d]")
+            + exam % ("16", ", time: 10:00-12:00, room: B")
+        )
+        self.assertEqual([uid for uid, *_ in before], [uid for uid, *_ in after])
+        # Another course, kind or title is another event.
+        other = self.ids(
+            head
+            + "  - {date: 2030-11-01, scope: [P210], kind: Deadline, title: Essay}\n"
+            + "  - {date: 2030-11-01, scope: All, kind: Deadline, title: Essay}\n"
+            + "  - {date: 2030-11-01, scope: [M201], kind: Admin, title: Essay}\n"
+            + "  - {date: 2030-11-01, scope: [M201], kind: Deadline, title: Report}\n"
+        )
+        self.assertFalse({uid for uid, *_ in other} & {uid for uid, *_ in before})
+        # A quiz in class is still that quiz when it is held apart, and each day of a range is its own entry.
+        quiz = "  - {date: 2030-11-04, scope: [M201], kind: Assessment, title: Quiz%s}\n"
+        self.assertEqual(
+            self.ids(head + quiz % ", in_class: true")[0][0], self.ids(head + quiz % ", time: 08:00-08:30")[0][0]
+        )
+        days = "  - {date: 2030-11-%s, to: 2030-11-%s, scope: All, kind: Exam, title: Labs, time: 09:00-10:00}\n"
+        self.assertEqual(
+            [uid for uid, *_ in self.ids(head + days % ("05", "07"))],
+            [uid for uid, *_ in self.ids(head + days % ("12", "15"))][:3],
+        )
+
+    def test_a_class_keeps_its_identity_when_it_changes(self):
+        head = (
+            "first_class: 2030-09-02\nlast_class: 2030-09-13\ncourses:\n  - code: M201\n    name: %s\n    slots: %s\n%s"
+        )
+        slots = '["Mon 09:00-10:30 @ 101", "Mon 14:00-15:00 @ 101"]'
+        before = self.ids(head % ("Calculus", slots, ""))
+        self.assertEqual(len(before), 4)
+        later = '["Mon 10:00-11:00 @ 102", "Mon 15:00-16:00 @ 102"]'
+        self.assertEqual([x[0] for x in self.ids(head % ("Analysis", later, ""))], [x[0] for x in before])
+        exceptions = (
+            "exceptions:\n"
+            '  - {date: 2030-09-02, course: M201, kind: Cancelled, at: "09:00"}\n'
+            "  - {date: 2030-09-03, course: M201, kind: Extra, time: 09:00-10:00}\n"
+            '  - {date: 2030-09-09, course: M201, kind: Moved, at: "09:00", to: 2030-09-10}\n'
+            '  - {date: 2030-09-09, course: M201, kind: Changed, at: "14:00", room: Online}\n'
+        )
+        after = {start: uid for uid, _, start in self.ids(head % ("Calculus", slots, exceptions))}
+        self.assertEqual(
+            [after[start] for start in ("20300902T130000Z", "20300910T080000Z", "20300909T130000Z")],
+            [before[1][0], before[2][0], before[3][0]],
+        )
+        self.assertNotIn(after["20300903T080000Z"], [x[0] for x in before])
+
+    def test_an_app_that_has_an_entry_takes_the_latest(self):
+        """Of two entries with one UID, the one with the later DTSTAMP counts (RFC 5546, section 2.1.5)."""
+        self.record(FALL)
+        ics, _ = self.calendar("2030-11-01")
+        (stamp,) = set(re.findall(r"DTSTAMP:(\S+)", ics))
+        made = resolve.dt.datetime.strptime(stamp, "%Y%m%dT%H%M%S%z")
+        self.assertLess(abs(resolve.dt.datetime.now(resolve.dt.UTC) - made), resolve.dt.timedelta(minutes=5))
+        # When it was made is not a change to publish.
+        self.assertEqual(self.publish("2030-11-01", ics.replace(stamp, "20301101T090000Z")), [])
 
     def test_an_event_has_its_details_in_the_calendar_and_when_listed(self):
         said = "Covers sheets 7, 8 and 9. Bring a calculator."

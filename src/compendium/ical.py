@@ -1,12 +1,22 @@
-"""The calendar of the terms' classes, exams and deadlines, and its publishing to a secret gist with GitHub's command."""
+"""The calendar of the terms' classes, exams and deadlines, and its publishing to a secret gist with GitHub's command.
+
+An app knows an entry again by its UID, which is made from what identifies a class or an event in Term.yaml, so
+that it stays when anything else about it changes:
+
+- a class: its course, the date it is scheduled on, and which of the course's classes of that day it is;
+- an event: its scope, kind and title, and which of those that share them it is, in order of date. One held in
+  class has an entry for each course, and one at a time on several days has one for each day.
+"""
 
 from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -52,7 +62,14 @@ def utc(d: dt.date, hhmm: str, tz: ZoneInfo) -> str:
     return f"{local.astimezone(dt.UTC):%Y%m%dT%H%M%S}Z"
 
 
+def numbered(seen: Counter, *key) -> tuple:
+    """What identifies an entry that shares key with others: key, and how many had it before."""
+    seen[key] += 1
+    return *key, seen[key]
+
+
 def vevent(
+    identity: tuple,
     tz: ZoneInfo,
     d: dt.date,
     end_date: dt.date,
@@ -83,11 +100,11 @@ def vevent(
             f"TRIGGER;VALUE=DATE-TIME:{utc(d - dt.timedelta(days=n), remind_at, tz)}",
             "END:VALARM",
         ]
-    uid = hashlib.sha1("\n".join(body).encode()).hexdigest()[:24]
+    uid = hashlib.sha1("\n".join(map(str, identity)).encode()).hexdigest()[:24]
     return ["BEGIN:VEVENT", f"UID:{uid}@compendium", *body, "END:VEVENT"]
 
 
-def class_entry(tz: ZoneInfo, c: Class) -> list[str]:
+def class_entry(tz: ZoneInfo, term: Term, c: Class, seen: Counter) -> list[str]:
     summary = c.course.name
     desc = [f"Teacher: {c.teacher}"] if c.teacher else []
     if c.moved_from:
@@ -96,7 +113,18 @@ def class_entry(tz: ZoneInfo, c: Class) -> list[str]:
         desc.append("Extra class")
     if c.changed:
         desc.append("Time or room changed for this class")
-    return vevent(tz, c.date, c.date, c.start, c.end, summary, c.room, desc, [], "", False)
+    if c.extra:
+        identity = numbered(seen, term.number, "Extra class", c.course.code, c.date)
+    else:
+        day = c.moved_from or c.date
+        identity = (
+            term.number,
+            "Class",
+            c.course.code,
+            day,
+            [s for s in c.course.slots_on(day) if s.on(day)].index(c.slot),
+        )
+    return vevent(identity, tz, c.date, c.date, c.start, c.end, summary, c.room, desc, [], "", False)
 
 
 def reminders(cfg: dict) -> dict:
@@ -108,7 +136,7 @@ def remind_days(e: Event, rem: dict) -> list[int]:
     return e.remind if e.remind is not None else [int(r[:-1]) for r in rem.get(e.kind, [])]
 
 
-def in_class_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict) -> list[list[str]]:
+def in_class_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict, seen: Counter) -> list[list[str]]:
     """An in-class assessment: one entry per course in scope, at that course's class unless time or room say otherwise."""
     out = []
     for c in term.classes(e.start, e.start, e.scope):
@@ -118,6 +146,7 @@ def in_class_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict) -> list[list
         summary = f"{e.title}: {c.course.name}" + (" (tentative)" if e.tentative else "")
         out.append(
             vevent(
+                (*numbered(seen, term.number, e.kind, c.course.code, e.title), 0),
                 tz,
                 c.date,
                 c.date,
@@ -134,17 +163,32 @@ def in_class_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict) -> list[list
     return out
 
 
-def event_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict) -> list[list[str]]:
+def event_entries(tz: ZoneInfo, term: Term, e: Event, rem: dict, seen: Counter) -> list[list[str]]:
     names = [] if e.scope is None else [term.courses[c].name for c in e.scope]
     summary = e.title + (f": {', '.join(names)}" if names else "") + (" (tentative)" if e.tentative else "")
     remind, details = remind_days(e, rem), [e.details] if e.details else []
     start, end = resolve.hours(e.time)
-    if not start:
-        return [vevent(tz, e.start, e.end, None, None, summary, e.room, details, remind, rem["time"], e.tentative)]
-    out, d = [], e.start
-    while d <= e.end:
-        out.append(vevent(tz, d, d, start, end, summary, e.room, details, remind, rem["time"], e.tentative))
-        d += dt.timedelta(days=1)
+    identity = numbered(seen, term.number, e.kind, "All" if e.scope is None else " ".join(sorted(e.scope)), e.title)
+    out = []
+    for n in range((e.end - e.start).days + 1 if start else 1):
+        first = e.start + dt.timedelta(days=n)
+        last = first if start else e.end
+        out.append(
+            vevent(
+                (*identity, n),
+                tz,
+                first,
+                last,
+                start,
+                end,
+                summary,
+                e.room,
+                details,
+                remind,
+                rem["time"],
+                e.tentative,
+            )
+        )
     return out
 
 
@@ -175,17 +219,18 @@ def calendar_text(data_dir: Path) -> str:
     rem, tz = reminders(cfg), ZoneInfo(deg["timezone"])
     chosen = calendar_terms(terms, resolve.today_in(data_dir))
     entries: list[list[str]] = []
+    seen: Counter = Counter()
     for s in chosen:
         term, errors = records.check(s.dir)
         if errors or term is None:
             raise CalendarError("\n".join(errors))
         if term.last_class:
-            entries += [class_entry(tz, c) for c in term.classes(term.first_class, term.last_class)]
+            entries += [class_entry(tz, term, c, seen) for c in term.classes(term.first_class, term.last_class)]
         for e in term.events:
             if e.in_class:
-                entries += in_class_entries(tz, term, e, rem)
+                entries += in_class_entries(tz, term, e, rem, seen)
             elif e.kind in CALENDAR_KINDS:
-                entries += event_entries(tz, term, e, rem)
+                entries += event_entries(tz, term, e, rem, seen)
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -197,8 +242,10 @@ def calendar_text(data_dir: Path) -> str:
         "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
         "X-PUBLISHED-TTL:PT1H",
     ]
+    # Of two entries with one UID, an app takes the one with the later DTSTAMP (RFC 5546, section 2.1.5).
+    made = f"DTSTAMP:{dt.datetime.now(dt.UTC):%Y%m%dT%H%M%SZ}"
     for ev in entries:
-        lines += [*ev[:2], f"DTSTAMP:{chosen[0].first_class:%Y%m%d}T000000Z", *ev[2:]]
+        lines += [*ev[:2], made, *ev[2:]]
     lines.append("END:VCALENDAR")
     return "".join(fold(line) + "\r\n" for line in lines)
 
@@ -275,7 +322,9 @@ def published(gist: str) -> str:
 
 
 def same(a: str, b: str) -> bool:
-    return a.replace("\r\n", "\n").strip() == b.replace("\r\n", "\n").strip()
+    """Whether two calendars say the same, whenever each was made."""
+    a, b = (re.sub(r"^DTSTAMP:.*\n", "", x.replace("\r\n", "\n"), flags=re.M).strip() for x in (a, b))
+    return a == b
 
 
 def calendar_gist(data_dir: Path) -> str | None:
