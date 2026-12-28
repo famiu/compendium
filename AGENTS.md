@@ -102,8 +102,8 @@ settings (`.compendium/config.yaml`) and their own `AGENTS.md`.
   and specify the fallback. Where access to the folder enables more, distinguish
   “Inside the compendium folder” from “Elsewhere”. Other jobs may require the folder.
 - Handle only the current format, without compatibility code, adapters or checks that
-  exist to detect an old one. A format change can break students' files, so make one only
-  for a substantial gain and with the user's approval.
+  exist to detect an old one. Change a format only for a substantial gain and with the
+  user's approval.
 - Keep the skill generic: it names no university, person or fixed path, and its examples are
   invented. Facts go in the compendium folder (`Degree.yaml`, `Curriculum.yaml`,
   `Term.yaml`), settings in `.compendium/config.yaml`, and how the user wants the tools
