@@ -7,9 +7,11 @@
   const form = root.closest('form'), data = JSON.parse(root.dataset.study), save = form.querySelector('[data-save]');
   const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const draw = d => `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-  const CROSS = 'm4 4 8 8m0-8-8 8', UNDO = 'M5.5 3 2.5 6l3 3M2.5 6h7a3.75 3.75 0 0 1 0 7.5H6', WARN = 'M8 2.5 14.2 13.2H1.8zM8 6.5v3M8 11.4v.1', USING = 'Choose what writes your instructions';
+  const CROSS = 'm4 4 8 8m0-8-8 8', UNDO = 'M5.5 3 2.5 6l3 3M2.5 6h7a3.75 3.75 0 0 1 0 7.5H6', WARN = 'M8 2.5 14.2 13.2H1.8zM8 6.5v3M8 11.4v.1', ASKS = 'M14.25 8a6.25 6.25 0 1 1-12.5 0 6.25 6.25 0 0 1 12.5 0zM6.2 6.4a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.6-.8 1.2M8 11.3v.1', USING = 'Choose what writes your instructions';
   const act = (text, onclick) => make('button', { type: 'button', className: 'act', textContent: text, onclick });
   const notice = text => make('p', { className: 'notice', textContent: text });
+  const asks = text => make('p', { className: 'unsure', innerHTML: `${draw(ASKS)}<span>${text}</span>` });
+  const was = answer => { const el = make('blockquote', { className: 'was' }); el.append(make('small', { textContent: 'Your answer' }), answer); return el; };
   const such = text => `Such as “${text}”`;
   let listed = false, made = false, busy = false, asking = null;  // asking: the group whose box is open
 
@@ -73,7 +75,7 @@
     // problem is what went wrong with the last answer, over the box to try again.
     g.show = (problem = '') => {
       const open = asking === g, has = g.rows().length > 0, change = has ? 'Tell your agent what to change' : g.about === 'unclear' ? 'Answer again' : 'Answer';
-      said.replaceChildren(...g.about && !open ? [...g.about === 'same' ? [] : [make('p', { className: 'was', textContent: `Your answer: “${g.answer}”` })], notice(ABOUT[g.about])] : []);
+      said.replaceChildren(...g.about && !open ? [...g.about === 'same' ? [] : [was(g.answer)], g.about === 'covered' ? make('p', { className: 'already', textContent: ABOUT.covered }) : asks(ABOUT[g.about])] : []);
       if (!open) {
         const tell = data.agent && key !== 'other' ? [act(change, () => ask(g))] : [], add = act('Add instruction', () => g.add());
         under.className = 'group-acts';

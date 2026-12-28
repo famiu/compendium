@@ -61,7 +61,7 @@
   --on-accent: light-dark(oklch(1 0 0), oklch(.2 .03 325));
 
   /* Status: amber needs attention, green is done, red is an exam or cannot be done,
-     blue was fixed. Each -soft is its background. What marks an answer right, wrong or a guess
+     blue was fixed, or is a question. Each -soft is its background. What marks an answer right, wrong or a guess
      also has an -edge, around that background, and a -fill, a circle with --on-fill on it. */
   --amber: light-dark(oklch(.48 .11 70), oklch(.83 .11 80));
   --amber-soft: light-dark(oklch(.955 .035 85), oklch(.245 .03 80));
