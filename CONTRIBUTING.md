@@ -35,7 +35,7 @@ Compendium runs on Linux, macOS and Windows, so a change has to work on all thre
 If your change requires changing the format of students' files, please open an
 [issue](https://github.com/famiu/compendium/issues/new/choose) or a
 [discussion](https://github.com/famiu/compendium/discussions) first to get a maintainer's
-approval.
+approval. The files students already have may stop working.
 
 ## Making the change
 
