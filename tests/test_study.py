@@ -132,6 +132,16 @@ class Groups(unittest.TestCase):
         text = BEFORE + "## How I study\n\n### Notes\n\n- A.\n" + AFTER
         self.assertEqual(self.changed(text, notes=[]), BEFORE + AFTER[1:])
 
+        self.assertEqual(
+            self.changed(text, notes=[], rules=["B."]),
+            text.replace("### Notes\n\n- A.", "### Always and never\n\n- B."),
+        )
+
+    def test_a_heading_there_twice_goes_twice(self):
+        twice = "## How I study\n\n### Notes\n- A.\n\n### Mine\n- M.\n\n### Notes\n- B.\n"
+        self.assertEqual(self.changed(twice, notes=[]), "## How I study\n\n### Mine\n- M.\n\n")
+        self.assertEqual(self.changed(twice, notes=[], other=[]), "## How I study\n\n### Mine\n\n")
+
     def test_what_the_student_wrote_stays(self):
         text = (
             "## How I study\nIn the evening.\n* Mine\n\n### notes ##\nOn paper.\n\n1. One\n   goes on.\n2. Two\n\n"

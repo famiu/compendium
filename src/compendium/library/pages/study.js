@@ -85,7 +85,7 @@
       const box = forms.give(kept, { label, rows: 2, button: has ? 'Update' : 'Create', using: USING, aside: 'study', files: false, send: choice => redo(g, choice) });
       if (!has) box.querySelector('textarea').placeholder = such(example);
       under.className = 'asking';
-      under.replaceChildren(make('div', { className: 'what' }, make('b', { textContent: has ? label : 'Your answer' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { ask(null); g.focus(); } })), ...problem ? [notice(problem)] : [], box);
+      under.replaceChildren(make('div', { className: 'what' }, make('b', { textContent: has ? label : 'Your answer' }), make('button', { type: 'button', textContent: 'Cancel', onclick: () => { kept.text = ''; ask(null); g.focus(); } })), ...problem ? [notice(problem)] : [], box);
     };
     g.wait = stop => {
       under.className = 'asking';
@@ -94,6 +94,7 @@
     };
     g.focus = () => under.querySelector('.act')?.focus({ preventScroll: true });
     g.kept = kept;
+    g.unsent = () => !!kept.text.trim() && kept.text.trim() !== g.answer;  // typed, and not given to the agent
     g.fill(lines);
     return g;
   }
@@ -189,10 +190,12 @@
   }
 
   form.gather = () => ({ version: data.version, groups: all() });
-  // A change that was typed and not yet given to the agent would be lost.
+  // A change that was typed and not yet given to the agent would be lost, also in a box that another took the place of.
+  form.addEventListener('submit', () => { if (!asking?.unsent()) { const g = questions.find(q => q.unsent()); if (g) ask(g); } });
   form.problems = () => {
-    const box = asking?.el.querySelector('.give'), text = box?.querySelector('textarea');
-    return text?.value.trim() ? [{ controls: [text], text: `Press ${box.querySelector('.btn').textContent} or Cancel before you save`, under: box }] : [];
+    if (!asking?.unsent()) return [];
+    const box = asking.el.querySelector('.give');
+    return [{ controls: [box.querySelector('textarea')], text: `Press ${box.querySelector('.btn').textContent} or Cancel before you save`, under: box }];
   };
   // What is not saved yet, which setup keeps (setup.js).
   form.draft = () => ({ listed, made, asking: asking?.key || '', groups: groups.map(g => ({ answer: g.answer, about: g.about, text: g.kept.text, lines: g.rows().map(r => r.now()).filter(l => l.text.trim()) })) });

@@ -81,7 +81,7 @@ def section(text: str) -> Section | None:
         line = raw.rstrip("\r\n")
         if line.startswith("\ufeff"):
             start, line = start + 1, line[1:]
-        in_block, level, m = bool(inside), 0, None
+        in_block, level, m, head = bool(inside), 0, None, None
         if inside:
             if (
                 inside in line
@@ -107,11 +107,11 @@ def section(text: str) -> Section | None:
             break
         elif not RULE.fullmatch(line):
             m = ITEM.fullmatch(line)
-        if not found:
+        if not found or not part:
             continue
         if 0 < level <= 2:
             break
-        if level == 3:
+        if head and level == 3:
             name = (head[2] or "").casefold()
             part = Part(next((g for g, h in GROUPS.items() if h[4:].casefold() == name), OTHER), start, at, [], True)
             found.parts.append(part)
@@ -148,6 +148,10 @@ def changed(text: str, groups: dict[str, list[str]]) -> str:
     for group, lines in groups.items():
         if grouped(new)[group] != lines:
             new = regrouped(new, group, lines, eol)
+    # The section goes with its last line, once every group is done, so that it stays where it is while it has any.
+    now = section(new)
+    if now and new != text and len(now.parts) == 1 and now.parts[0].bare and not now.parts[0].items:
+        new = without(new, now.start, now.end)
     if grouped(new) != grouped(text) | groups:
         raise edits.Unchanged(f"Compendium could not edit {FILE} as it is written. Ask your agent to make this change.")
     return new
@@ -157,17 +161,14 @@ def regrouped(text: str, group: str, lines: list[str], eol: str) -> str:
     """text with lines as those of a group, which are others now. A heading that this leaves with nothing under it goes."""
     now = section(text)
     if now and (items := now.items(group)):
-        had = [p.start for p in now.parts if p.group == group and p.items]
-        text = rewritten(text, items, lines, eol)
-        if lines:
-            return text
-        emptied = [p for p in section(text).parts if p.start in had and p.group != OTHER and p.bare and not p.items]
-        for part in reversed(emptied):
-            text = without(text, part.start, part.end)
-        now = section(text)
-        if len(now.parts) == 1 and now.parts[0].bare and not now.parts[0].items:
-            text = without(text, now.start, now.end)
-        return text
+        new = rewritten(text, items, lines, eol)
+        after = section(new)
+        if lines or group == OTHER or not after:
+            return new
+        for was, part in reversed(list(zip(now.parts, after.parts, strict=True))):
+            if was.group == group and was.items and part.bare:
+                new = without(new, part.start, part.end)
+        return new
     listed = eol.join(f"- {line}" for line in lines)
     if not now:
         return inserted(
@@ -183,7 +184,7 @@ def regrouped(text: str, group: str, lines: list[str], eol: str) -> str:
 
 def without(text: str, start: int, end: int) -> str:
     """text without what is from start to end, nor the empty lines after it."""
-    return text[:start] + text[end + re.match(r"(?:[ \t]*\r?\n)*", text[end:]).end() :]
+    return text[:start] + re.sub(r"\A(?:[ \t]*\r?\n)*", "", text[end:])
 
 
 def inserted(text: str, at: int, new: str, eol: str) -> str:
