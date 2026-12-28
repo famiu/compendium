@@ -144,7 +144,7 @@ window.libraryAsk = (() => {
   const source = new WeakMap();
   const plain = e => e.outerHTML.replace(/ask-[0-9a-f]{32}-/g, '');
   // The text of an answer with its corrected diagrams, each given as [old lines, new lines].
-  const redraw = (text, pairs) => pairs.reduce((all, [old, now]) => all.replace(old, () => now), text);
+  const redraw = (text, pairs) => pairs.reduce((all, [old, now]) => all.replaceAll(old, () => now), text);
   async function render(answer) {
     if (answer.busy) { answer.again = true; return; }
     answer.busy = true;

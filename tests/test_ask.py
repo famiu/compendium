@@ -914,6 +914,52 @@ class Ask(unittest.TestCase):
             self.assertIn(right, ask.history(events))
             self.assertNotIn("diagram-error", shown)
 
+    def test_a_corrected_diagram_takes_the_place_of_the_old_only_in_its_answer(self):
+        bad, good = "```dot\nbad\n```", "```dot\ndigraph { a }\n```"
+        events = [
+            {"ask": bad, "about": []},
+            {"text": bad},
+            {"ask": f"Again: {bad}", "about": []},
+            {"text": f"First {bad}\n\n"},
+            {"answered": "q", "answers": [{"question": "Which?", "answer": bad}], "about": []},
+            {"text": bad},
+            {"text": f"\n\n{bad}"},
+            {"redrawn": [[bad, good]]},
+            {"text": "."},
+        ]
+        told = ask.history(events)
+        self.assertEqual((told.count(bad), told.count(good)), (4, 3))
+        self.assertIn(f"You\nFirst {good}", told)
+        self.assertIn(f"You\n{good}\n\n{good}.", told)
+
+    def test_a_fix_of_a_diagram_asks_the_student_for_nothing(self):
+        engine()
+        turns = []
+
+        def run(turn):
+            turns.append(turn)
+            turn.on({"session": "s"})
+            if len(turns) == 1:
+                # A short remark with a diagram goes among the steps; a tool may run in the middle of one.
+                turn.on({"text": "Look. " * 50 + "\n\n```dot\nremark\n```"})
+                turn.on({"step": "1", "title": "Read", "state": "running"})
+                turn.on({"text": "Look. " * 80 + "\n\n```dot\nbad\n"})
+                turn.on({"step": "2", "title": "Read", "state": "running"})
+                turn.on({"text": "```\n\nand\n\n```dot\nbad\n```"})
+            else:
+                turn.on({"text": "```dot\ndigraph { a }\n```"})
+            turn.on({"end": "done"})
+
+        with mock.patch.object(agents.Turn, "run", run):
+            key = self.send("claude", "Draw")
+            events = self.wait(key)
+        self.assertEqual([e["diagrams"] for e in events if "fix" in e], [1])
+        self.assertNotIn("remark", turns[1].text)
+        self.assertEqual([(t.attended, t.questions) for t in turns], [(True, True), (False, False)])
+        answer = self.chats.chats[key].answers()[-1]
+        self.assertNotIn("bad", answer)
+        self.assertEqual(answer.count("digraph { a }"), 2)
+
     def test_a_file_of_the_student_is_left_where_it_is(self):
         """Files that appear or change during an answer are the agent's when it reports writing them or gives their
         link alone, whether or not other conversations go on."""
