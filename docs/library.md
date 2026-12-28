@@ -594,8 +594,10 @@ document prefills a new conversation. In a reply it prefills the current
 one. Without a usable agent, Send copies the request and **Connect an agent**
 lists setup requirements.
 
-When an answer ends, the Library moves new quizzes and guides saved elsewhere in a course into its
-`Practice/`, and checks that those that changed render. What is wrong goes back to the agent, in the same session, up to
+When an answer ends, the Library moves the agent's new quizzes and guides saved elsewhere in a course into its
+`Practice/`, and checks that those it changed render. A file is the agent's when its program reports writing it
+(`Turn.edited`) or the answer has its link alone in a paragraph. Any other that is new or changed is left as it is,
+since the student or another conversation may have saved it. What is wrong goes back to the agent, in the same session, up to
 `FIXES` times (`ask.py`). The panel shows that a fix is under way, and at the end which files are
 still broken. A file the answer does not link gets its link.
 
