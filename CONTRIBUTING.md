@@ -55,7 +55,8 @@ uv run ruff format
 ```
 
 You're welcome to write your change with an AI agent. Much of Compendium was written that
-way. Try the change yourself before you open the pull request.
+way. Point your agent at [`AGENTS.md`](AGENTS.md), which has its instructions, and try the
+change yourself before you open the pull request.
 
 ## Opening the pull request
 
