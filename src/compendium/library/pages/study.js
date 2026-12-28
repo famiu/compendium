@@ -19,25 +19,25 @@
     const cross = make('button', { type: 'button', className: 'icon-btn' }), row = make('div', { className: 'line' }, field, cross);
     const grow = () => { field.dataset.text = words.value || words.placeholder; };
     words.setAttribute('aria-label', 'Instruction');
-    words.oninput = () => { grow(); row.clash(false); };
+    words.oninput = grow;
     words.onkeydown = e => {
       if (e.key !== 'Enter' || e.isComposing) return;
       e.preventDefault();
       if (words.value.trim() && !words.readOnly) group.add(row);
     };
-    row.clash = on => {
-      row.querySelector('.wrong')?.remove();
-      if (on) field.after(make('p', { className: 'wrong', textContent: 'This contradicts a new instruction. Change or remove one of them.' }));
-    };
-    row.cross = gone => {
+    // clash is whether a new instruction contradicts it, which is why it is crossed out.
+    row.cross = (gone, clash = false) => {
+      row.querySelector('.why')?.remove();
+      if (clash) field.after(make('p', { className: 'why', textContent: 'Crossed out because it contradicts a new instruction.' }));
       row.classList.toggle('is-gone', gone);
       words.disabled = gone;
       cross.innerHTML = draw(gone ? UNDO : CROSS);
       cross.title = gone ? 'Undo' : 'Remove';
       cross.setAttribute('aria-label', cross.title);
     };
-    cross.onclick = () => { row.clash(false); if (words.value.trim()) row.cross(!row.matches('.is-gone')); else row.remove(); };
+    cross.onclick = () => { if (words.value.trim()) row.cross(!row.matches('.is-gone')); else row.remove(); };
     row.hold = held => { words.readOnly = cross.disabled = held; };
+    row.now = () => ({ text: words.value, gone: row.matches('.is-gone'), clash: !!row.querySelector('.why') });
     row.text = () => row.matches('.is-gone') ? '' : words.value.trim().replace(/\s+/g, ' ');
     row.cross(false);
     grow();
@@ -126,7 +126,7 @@
     return found.lines || found.error ? found : { error: 'Your agent’s reply couldn’t be used. Try again, or choose another agent below.' };
   }
   function clashes({ conflicts }) {
-    for (const g of groups) for (const r of g.rows()) if (conflicts.includes(r.text())) r.clash(true);
+    for (const g of groups) for (const r of g.rows()) if (conflicts.includes(r.text())) r.cross(true, true);
   }
   async function redo(g, choice) {
     const text = g.kept.text.trim(), had = g.lines(), others = groups.filter(o => o !== g);
@@ -195,13 +195,14 @@
     return text?.value.trim() ? [{ controls: [text], text: `Press ${box.querySelector('.btn').textContent} or Cancel before you save`, under: box }] : [];
   };
   // What is not saved yet, which setup keeps (setup.js).
-  form.draft = () => ({ listed, made, asking: asking?.key || '', groups: groups.map(g => ({ answer: g.answer, about: g.about, text: g.kept.text, lines: g.lines() })) });
+  form.draft = () => ({ listed, made, asking: asking?.key || '', groups: groups.map(g => ({ answer: g.answer, about: g.about, text: g.kept.text, lines: g.rows().map(r => r.now()).filter(l => l.text.trim()) })) });
   form.restore = was => {
     groups.forEach((g, n) => {
       const { answer, about, text, lines } = was.groups[n];
       Object.assign(g, { answer, about });
       g.kept.text = text;
-      g.fill(lines);
+      g.fill(lines.map(l => l.text));
+      g.rows().forEach((r, n) => r.cross(lines[n].gone, lines[n].clash));
     });
     made = was.made;
     if (!was.listed) { start(); return; }
