@@ -291,22 +291,35 @@ section.problem + section.problem { margin-top: 1.75em; border-top: 1px solid va
 section.problem:has(+ :not(section)) { margin-bottom: 1.75em; padding-bottom: 1.75em; border-bottom: 1px solid var(--rule); }
 section.problem > h3 { margin: 0 0 .65em; font: 600 1.2em/1.3 var(--f-read); letter-spacing: -.022em; text-wrap: pretty; }
 
+/* Ask, at the end of a heading's first line. --ask: the width it takes from the text. */
+article { --ask: calc(var(--control-s) + .25rem); }
+@media screen {
+  :is(h2, h3):has(> .section-ask) { position: relative; padding-right: var(--ask); }
+}
+.section-ask.icon-btn { position: absolute; right: 0; top: 0; }
+.section-ask svg { width: 18px; height: 18px; }
+.section-ask:not(:hover, :focus-visible) { color: var(--ink-3); }
+@media (hover: hover) and (pointer: fine) {
+  :is(h2, h3):not(:hover) > .section-ask:not(:focus) { opacity: 0; }
+}
+@media print { .section-ask { display: none !important; } }
+
 /* Without a title, a problem's number stands beside its question, as on paper. */
 section.problem.is-untitled { position: relative; padding-left: 1.75em; }
 @media screen {
-  /* Ask and Copy stand at the end of the first line, before the marks when there are any. */
-  .is-untitled:has(> h3 > .section-ref):not(:has(> .pmeta > .pm-marks:only-child))::before { content: ""; float: right; width: 70px; height: var(--control-s); margin-left: .5rem; }
-  .is-untitled > h3 > .section-ref { top: var(--problem-pad); font-size: inherit; }
-  .is-untitled:has(> .pmeta > .pm-marks:only-child) > h3 > .section-ref { translate: calc(-1 * var(--marks, 0px)); }
+  /* Ask stands at the end of the first line, before the marks when there are any. */
+  .is-untitled:has(> h3 > .section-ask):not(:has(> .pmeta > .pm-marks:only-child))::before { content: ""; float: right; width: var(--ask); height: var(--control-s); margin-left: .5rem; }
+  .is-untitled > h3 > .section-ask { top: var(--problem-pad); font-size: inherit; }
+  .is-untitled:has(> .pmeta > .pm-marks:only-child) > h3 > .section-ask { translate: calc(-1 * var(--marks, 0px)); }
 }
 section.problem.is-untitled > h3 { position: static !important; float: left; width: 1.75em; margin: 0 0 0 -1.75em; padding: 0 !important; font-family: var(--f-read); font-size: 1em; font-weight: 600; line-height: inherit; letter-spacing: 0; }
 @media (hover: hover) and (pointer: fine) {
-  .is-untitled:hover > h3 > .section-ref.icon-btn { opacity: 1; }
+  .is-untitled:hover > h3 > .section-ask.icon-btn { opacity: 1; }
 }
 .is-untitled > h3 > .p-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
 .is-untitled > h3 + p, .is-untitled > .pmeta + p { margin-top: 0; }
 .is-untitled > .pmeta:has(> .pm-marks:only-child) { float: right; margin: 0 0 0 .75rem; line-height: calc(1.7 * var(--size)); }
-@media screen { .is-untitled:has(> h3 > .section-ref) > .pmeta:has(> .pm-marks:only-child) { margin-left: calc(70px + 1rem); } }
+@media screen { .is-untitled:has(> h3 > .section-ask) > .pmeta:has(> .pm-marks:only-child) { margin-left: calc(var(--ask) + 1rem); } }
 
 /* problem meta */
 .pmeta {
@@ -529,7 +542,7 @@ try {
   };
 
   // ----- the headings, and the contents' rows for them -----
-  const label = h => { const c = h.cloneNode(true); $$('.h-num, .rm-ref, .rmark, .section-ref', c).forEach(n => n.remove()); $$('[id]', c).forEach(n => n.removeAttribute('id')); return c; };
+  const label = h => { const c = h.cloneNode(true); $$('.h-num, .rm-ref, .rmark, .section-ask', c).forEach(n => n.remove()); $$('[id]', c).forEach(n => n.removeAttribute('id')); return c; };
   const plain = s => s.normalize('NFKC').replace(/[−–‐‑]/g, '-').replace(/\s+/g, ' ').trim();
   const titleOf = h => plain(label(h).textContent);
   const rowFor = new Map($$('[data-id]', toc).map(a => [a.dataset.id, a]));
@@ -543,14 +556,10 @@ try {
 
   if (site?.reference) for (const h of heads) {
     const name = nameOf(h);
-    const button = make('button', { type: 'button', className: 'section-ref icon-btn', title: 'Copy reference' });
-    button.setAttribute('aria-label', 'Copy reference to ' + name);
-    button.dataset.reference = site.reference + ' — ' + name;
-    button.append($('#reference-icon').content.cloneNode(true));
-    const ask = make('button', { type: 'button', className: 'section-ref section-ask icon-btn', title: 'Ask about this', onclick: () => libraryAsk.about([{ ...libraryAsk.page, selection: name, heading: h.id, problem: libraryAsk.problem(h) }]) });
+    const ask = make('button', { type: 'button', className: 'section-ask icon-btn', title: 'Ask about this', onclick: () => libraryAsk.about([{ ...libraryAsk.page, selection: name, heading: h.id, problem: libraryAsk.problem(h) }]) });
     ask.setAttribute('aria-label', 'Ask about ' + name);
     ask.append($('.ask-btn svg').cloneNode(true));
-    h.append(button, ask);
+    h.append(ask);
     const problem = h.closest('.is-untitled'), marks = problem?.querySelector(':scope > .pmeta > .pm-marks:only-child');
     if (marks) new ResizeObserver(() => problem.style.setProperty('--marks', marks.getBoundingClientRect().width + 8 + 'px')).observe(marks.parentElement);
   }
