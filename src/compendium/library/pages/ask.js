@@ -143,6 +143,8 @@ window.libraryAsk = (() => {
   // elements, so a drawing stays and text can be selected while the rest arrives.
   const source = new WeakMap();
   const plain = e => e.outerHTML.replace(/ask-[0-9a-f]{32}-/g, '');
+  // The text of an answer with its corrected diagrams, each given as [old lines, new lines].
+  const redraw = (text, pairs) => pairs.reduce((all, [old, now]) => all.replace(old, () => now), text);
   async function render(answer) {
     if (answer.busy) { answer.again = true; return; }
     answer.busy = true;
@@ -528,7 +530,11 @@ window.libraryAsk = (() => {
       li.classList.toggle('is-failed', e.state === 'failed');
       $('summary span', a.box).textContent = e.title;
     }
-    if (e.fix) $('summary span', a.box).textContent = 'Fixing ' + e.fix.map(nameOf).join(', ');
+    if (e.fix) $('summary span', a.box).textContent = 'Fixing ' + [...e.fix.map(nameOf), ...e.diagrams ? [e.diagrams === 1 ? 'a diagram' : e.diagrams + ' diagrams'] : []].join(', ');
+    if (e.redrawn) for (let x = a; x; x = x.before) {  // it may be from before the student answered
+      const text = redraw(x.text, e.redrawn);
+      if (text !== x.text) { x.text = text; render(x); }
+    }
     if (e.limit) view.limit = e.limit;
     if (e.end || e.error) {
       view.asks = null;
@@ -575,6 +581,7 @@ window.libraryAsk = (() => {
       let last = null;
       for (const x of events) {
         if (x.text) answer.text += x.text;
+        if (x.redrawn) answer.text = redraw(answer.text, x.redrawn);
         if (x.step && !steps.has(x.step)) { steps.add(x.step); if (answer.text.length < REMARK) answer.text = ''; }
         if (x.end || x.error) { last = x; answer.over = true; from.close(); break; }
       }

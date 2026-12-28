@@ -290,7 +290,7 @@ Draw every diagram inside the file as a fenced block that the build turns into a
   - Curves take black, then the palette colours below, in order.
 - **`dot`:** trees, linked lists, arrays, stacks, queues and other node-and-pointer structures, graphs, flowcharts, classification trees and state diagrams. Graphviz.
   - For a tree, use `ordering=out` and an invisible node for a missing child, so children keep their order and sides.
-  - Draw an array, stack or queue as a node with `shape=plain` and an HTML-like `<table>` label: one cell per slot, with its index and any pointer such as `top` in cells beside it. `sides=` draws a cell with open edges, such as a stack's open top.
+  - Draw an array, stack, queue or linked list node as a node with `shape=plain` and an HTML-like `<table>` label: one cell per slot, with its index and any pointer such as `top` in cells beside it, or one per field of a linked list node, whose links start at the `port` of their cell. `sides=` draws a cell with open edges, such as a stack's open top.
 - **`svg`:** only for a diagram none of the blocks above can show, such as a sketch of physical apparatus. One `<svg>` drawing, without `<style>` or `<foreignObject>`.
   - Give it a `viewBox` sized in pixels as it should appear, at most 700 wide.
   - The first child is a `<desc>` that says what the drawing shows: its parts, every label, and how they relate. An agent reading the file understands the drawing from the `<desc>`, not from the shapes.
