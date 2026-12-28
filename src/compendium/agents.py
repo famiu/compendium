@@ -348,6 +348,8 @@ class Turn:
         self.process = None
         self.stopped = False
         self.steps = {}
+        self.edits = {}  # the files each use of a tool that writes is given
+        self.edited = set()  # the files it reports having written; a shell command writes without a report
         self.said = False
         self.full = 0  # when a limit that is used up resets
 
@@ -502,6 +504,10 @@ class Turn:
             self.steps[key] = step
             self.on(step)
 
+    def wrote(self, key: str) -> None:
+        """Count the files of a use of a tool as written, now that it is done."""
+        self.edited.update((self.folder / path).resolve() for path in self.edits.pop(key, ()) if path)
+
     def failed(self, message: str) -> None:
         """Do not put program diagnostics, which may contain private settings, on the page."""
         if self.agent == "opencode" and re.search(
@@ -576,6 +582,8 @@ class Turn:
         while True:
             m = self.read()
             kind = m.get("type")
+            if kind in ("assistant", "user"):  # a subagent's too
+                self.claude_edits(m["message"]["content"])
             if m.get("parent_tool_use_id") and kind != "control_request":
                 continue
             if kind == "system" and m.get("subtype") == "init":
@@ -626,6 +634,15 @@ class Turn:
                 elif not self.said:
                     self.say(m.get("result"))
                 return
+
+    def claude_edits(self, content) -> None:
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            if b["type"] == "tool_use" and b["name"] in ("Edit", "Write"):
+                self.edits[b["id"]] = [path_of(b["input"])]
+            elif b["type"] == "tool_result" and not b.get("is_error"):
+                self.wrote(b["tool_use_id"])
 
     def permit(self, p: dict) -> dict:
         name, args, offers = p["tool_name"].lower(), p["input"], p.get("permission_suggestions") or []
@@ -1009,7 +1026,9 @@ class Codex(RPC):
                     paths.append(change["path"])
                     if target := change["kind"].get("move_path"):
                         paths.append(target)
-                self.changes[key] = paths
+                self.changes[key] = turn.edits[key] = paths
+                if item["status"] == "completed":
+                    turn.wrote(key)
                 label = "Edit " + ", ".join(Path(path).name for path in paths)
             elif kind == "commandExecution":
                 actions = item.get("commandActions") or []
@@ -1208,5 +1227,9 @@ class ACP(RPC):
             place = (call.get("locations") or [{}])[0].get("path")
             args = call.get("rawInput") or {}
             label = title(call.get("kind"), args, place) or title(call.get("name"), args) or call.get("title")
+            if {"edit", "write"} & {call.get("kind"), call.get("name")}:
+                self.turn.edits[key] = [path_of(args), *(at.get("path") for at in call.get("locations") or [])]
+                if state == "done":
+                    self.turn.wrote(key)
             self.turn.step(key, state, label)
             self.new = True

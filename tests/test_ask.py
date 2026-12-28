@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -67,6 +68,14 @@ def reply(m, **result):
 def update(**u):
     send(method="session/update", params=dict(sessionId=session, update=u))
 
+SAID = """
+
+You have [Theirs](Terms/01.%20Fall%202030/Chemistry/Theirs.md) too.
+
+[Shell](Terms/01.%20Fall%202030/Chemistry/Shell.md)"""
+def parts(text):
+    return ("café", "!") + (SAID,) * text.startswith("Beside the student")
+
 def pause(text):
     if text.endswith("crash"):
         sys.exit(2)
@@ -86,24 +95,37 @@ GOOD = """version: 2
 title: Rates
 sections: [{questions: [{id: a, question: "What is 1 + 1?", answer: "2", wrong: ["1", "3"]}]}]
 """
+def write(file, text, told=True):
+    """Write a file with a tool, which the agent's program reports, or with a shell command, which it does not."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text)
+    if told:
+        wrote.append(str(file.resolve()))
+wrote, THEIRS = [], "Terms/01. Fall 2030/Chemistry/Theirs.md"
+GUIDE = "---\ntitle: Heat\ncourse: Chemistry\nkind: Guide\ndate: 2030-10-02\nsources: [Slides]\n---\n\nHeat flows.\n"
 def quiz(text):
     """Make a quiz the Library cannot show, and mend it at the fix the student's text names."""
     course, fixes = Path("Terms/01. Fall 2030/Chemistry"), Path("fixes")
     file = course / "Practice/2030-10-02 Rates.yaml"
     if text == "Put a quiz elsewhere":
-        (course / "Quizzes").mkdir(parents=True)
-        (course / "Quizzes/Heat.yaml").write_text(GOOD)
-        (course / "Quizzes/2030-10-03 Light.yaml").write_text(GOOD)
+        write(course / "Quizzes/Heat.yaml", GOOD)
+        write(course / "Quizzes/2030-10-03 Light.yaml", GOOD)
+    elif text.startswith("Beside the student"):
+        write(course / "Mine.md", GUIDE)
+        write(course / "Shell.md", GUIDE, False)
+        write(course / "Theirs.md", GUIDE, False)
+        (course / "Practice").mkdir(exist_ok=True)
+        (course / "Practice/2030-10-04 Theirs.yaml").write_text("version: 2")
+        (course / "Practice/2030-10-01 Old.yaml").write_text("version: 2")
     elif text.startswith("Make a quiz"):
-        file.parent.mkdir(parents=True, exist_ok=True)
         fixes.write_text(text.split()[-1])
-        file.write_text("version: 2")
+        write(file, "version: 2")
     elif text.startswith("Compendium cannot show"):
         assert "Rates.yaml" in text and "sections" in text
         left = int(fixes.read_text()) - 1
         fixes.write_text(str(left))
         if not left:
-            file.write_text(GOOD)
+            write(file, GOOD)
 
 if agent == "claude":
     first = read()
@@ -138,6 +160,14 @@ if agent == "claude":
                                                        input=dict(file_path="Notes.md"))]))
     send(type="user", message=dict(content=[dict(type="tool_result", tool_use_id="1")]))
     send(type="rate_limit_event", rate_limit_info=dict(unifiedWindows={"five_hour": dict(utilization=0.2, resetsAt=50)}))
+    for n, path in enumerate(wrote):  # the last by a subagent
+        by = dict(parent_tool_use_id="1") if n and path == wrote[-1] else {}
+        send(type="assistant", message=dict(content=[dict(type="tool_use", name="Write", id=f"w{n}", input=dict(file_path=path))]), **by)
+        send(type="user", message=dict(content=[dict(type="tool_result", tool_use_id=f"w{n}")]), **by)
+    if text.startswith("Beside"):  # one it was not allowed to write, and one it only read
+        for n, (name, error) in enumerate([("Write", True), ("Read", False)]):
+            send(type="assistant", message=dict(content=[dict(type="tool_use", name=name, id=f"r{n}", input=dict(file_path=THEIRS))]))
+            send(type="user", message=dict(content=[dict(type="tool_result", tool_use_id=f"r{n}", is_error=error)]))
     if text.startswith("Push"):
         rule = [dict(type="addRules", rules=[dict(toolName="Bash", ruleContent="git push *")], destination="localSettings")]
         send(type="control_request", request_id="p", request=dict(subtype="can_use_tool", tool_name="Bash",
@@ -151,7 +181,7 @@ if agent == "claude":
                  dict(question="Which topics?", options=[dict(label="Rates"), dict(label="Heat")], multiSelect=True), dict(question="How long?", options=[dict(label="Short")])]
         send(type="control_request", request_id="q", request=dict(subtype="can_use_tool", tool_name="AskUserQuestion", input=dict(questions=asked)))
         Path("answer").write_text(json.dumps(lines.get()["response"]["response"]["updatedInput"]["answers"]))
-    for part in ("café", "!"):
+    for part in parts(text):
         send(type="stream_event", event=dict(type="content_block_delta", delta=dict(type="text_delta", text=part)))
         pause(text)
     send(type="result", subtype="success", result="café!")
@@ -196,9 +226,15 @@ if agent == "codex":
                 commandActions=[dict(type="read", path="Notes.md")])
     send(method="item/started", params=dict(item=item))
     send(method="item/completed", params=dict(item=dict(item, status="completed")))
+    quiz(text)
+    for paths, status in (wrote, "completed"), ([THEIRS] * text.startswith("Beside"), "failed"):
+        item = dict(type="fileChange", id=status, changes=[dict(path=path, kind=dict(type="add")) for path in paths])
+        if paths:
+            send(method="item/started", params=dict(item=dict(item, status="inProgress")))
+            send(method="item/completed", params=dict(item=dict(item, status=status)))
     send(method="account/rateLimits/updated", params=dict(rateLimits=dict(
         primary=dict(usedPercent=20, windowDurationMins=300, resetsAt=50))))
-    for part in ("café", "!"):
+    for part in parts(text):
         send(method="item/agentMessage/delta", params=dict(delta=part, itemId="2"))
         pause(text)
     send(method="item/completed", params=dict(item=dict(type="agentMessage", id="2", text="café!")))
@@ -274,7 +310,12 @@ else:
         Path("answer").write_text(json.dumps(r["content"]))
     update(sessionUpdate="tool_call", toolCallId="1", kind="read", title="read", rawInput=dict(filePath="Notes.md"))
     update(sessionUpdate="tool_call_update", toolCallId="1", status="completed")
-    for part in ("café", "!"):
+    quiz(text)
+    for n, (path, status) in enumerate([(path, "completed") for path in wrote] + [(THEIRS, "failed")] * text.startswith("Beside")):
+        update(sessionUpdate="tool_call", toolCallId=f"w{n}", kind="edit", title="write", status="pending")
+        update(sessionUpdate="tool_call_update", toolCallId=f"w{n}", status=status, **(
+            dict(rawInput=dict(filePath=path)) if agent == "opencode" else dict(locations=[dict(path=path)])))
+    for part in parts(text):
         update(sessionUpdate="agent_message_chunk", content=dict(type="text", text=part))
         pause(text)
     reply(m, stopReason="end_turn")
@@ -833,6 +874,43 @@ class Ask(unittest.TestCase):
             self.assertIn(f"Practice/{name}.yaml)", links)
         self.assertNotIn("broken", events[-1])
         self.assertFalse(any("fix" in e for e in self.wait(self.send("claude", "Explain this"))))
+
+    def test_a_file_of_the_student_is_left_where_it_is(self):
+        """Files that appear or change during an answer are the agent's when it reports writing them or gives their
+        link alone, whether or not other conversations go on."""
+        for agent in agents.AGENTS:
+            with self.subTest(agent=agent):
+                shutil.rmtree(self.data / "Terms", ignore_errors=True)
+                course = self.data / "Terms/01. Fall 2030/Chemistry"
+                (course / "Practice").mkdir(parents=True)
+                (course / "Practice/2030-10-01 Old.yaml").write_text("version: 1", encoding="utf-8")
+                events = self.wait(self.send(agent, "Beside the student"))
+                today = datetime.date.today()
+                self.assertCountEqual(
+                    [f.relative_to(course).as_posix() for f in course.glob("**/*.*")],
+                    [
+                        "Practice/2030-10-01 Old.yaml",
+                        "Practice/2030-10-04 Theirs.yaml",
+                        f"Practice/{today} Mine.md",
+                        f"Practice/{today} Shell.md",
+                        "Theirs.md",
+                    ],
+                    events,
+                )
+                self.assertFalse(any("fix" in e for e in events), events)
+                self.assertNotIn("broken", events[-1])
+                self.assertIn(f"Practice/{today}%20Mine.md)", events[-2]["text"] + events[-3]["text"])
+
+    def test_the_files_an_answer_hands_over(self):
+        for said, names in (
+            ("Done.\n\n[Quiz](Quiz%201.yaml)", ["Quiz 1.yaml"]),
+            ("[A](a.md)\n[B](b.md)", ["a.md", "b.md"]),
+            (f"[**A**](<{self.data.as_posix()}/a.md>)", ["a.md"]),
+            ("I read [A](a.md).\n\n- [B](b.md)\n\n> [C](c.md)", []),
+            ("[A](https://example.com/a.md)\n\n[B](http://[)\n\n[C](%00.md)\n\n`a.md`", []),
+        ):
+            with self.subTest(said=said):
+                self.assertEqual(ask.given(self.data, said), {self.data / name for name in names})
 
     def test_an_edited_question_replaces_what_came_after(self):
         key = self.send("claude", "First")

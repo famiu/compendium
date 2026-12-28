@@ -1,5 +1,6 @@
 """Ask: conversations that go on with the page closed, and answers as the reader shows them."""
 
+import contextlib
 import datetime
 import errno
 import html
@@ -305,6 +306,27 @@ def made(data: Path) -> dict[str, int]:
             and (place == "Practice" or PRACTICE_FORM.search(f.read_text(encoding="utf-8", errors="replace")))
         ):
             out[f.relative_to(data).as_posix()] = f.stat().st_mtime_ns
+    return out
+
+
+def given(data: Path, answer: str) -> set[Path]:
+    """The files an answer hands over: those whose links are alone in a paragraph, as INSTRUCTIONS has the agent end with."""
+    out = set()
+    for t in document.make_md(False, answer=True).parse(answer):
+        if t.type != "inline" or t.level != 1:  # in a list or a quote, a link may name any file
+            continue
+        named, in_link, alone = [], False, True
+        for part in t.children or []:
+            if part.type == "link_open":
+                named.append(part.attrs["href"])
+            if part.type in ("link_open", "link_close"):
+                in_link = part.type == "link_open"
+            elif not in_link and part.content.strip():
+                alone = False
+        for link in named if alone else ():
+            with contextlib.suppress(OSError, ValueError):  # not a path here
+                if file := linked(data, urlsplit(link)):
+                    out.add(file.resolve())
     return out
 
 
@@ -1069,7 +1091,8 @@ class Conversations:
         it fix those the Library cannot show. Of a fix the student sees only that it is under way."""
         asked = chat.last_ask
         exam = "attempt" in asked
-        before, said, last, turn, own = {} if exam else made(self.data), "", {}, chat.turn, set()
+        before, said, last, turn = {} if exam else made(self.data), "", {}, chat.turn
+        own = set()  # the files the agent wrote; what else is new or changed is the student's or another conversation's
 
         def on(event):
             nonlocal said, last
@@ -1095,14 +1118,10 @@ class Conversations:
             return self.record(chat, last | {"score": score})
         end = last
         for left in reversed(range(FIXES + 1)):
-            # Another conversation may be in the middle of a file of its own.
-            files = [
-                f
-                for f, at in made(self.data).items()
-                if before.get(f) != at and (self.turns == 1 or f in own or Path(f).name in unquote(said))
-            ]
+            own |= chat.turn.edited | given(self.data, said)
+            files = [f for f, at in made(self.data).items() if before.get(f) != at and (self.data / f).resolve() in own]
             files = [f if f in before else placed(self.data, f) for f in files]
-            own.update(files)
+            own.update((self.data / f).resolve() for f in files)
             broken = {f: found for f in files if (found := problems(renderer, f))}
             if not broken or not left or last.get("end") != "done":
                 break
