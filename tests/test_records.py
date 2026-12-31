@@ -776,17 +776,21 @@ class Notes(Terms):
         self.classes("  []\n", "2030-09-02.pdf")
         for time, status in (("10:29", "upcoming"), ("10:30", "no notes filed")):
             with self.subTest(time=time):
-                at = ("2030-09-04", time)
-                self.assertIn(status, self.run_command(resolve.main, "classes", "--from", "2030-09-04", at=at))
-                self.assertEqual(
-                    "2030-09-04 Wed" in self.run_command(records.main, "gaps", at=at), status == "no notes filed"
+                self.assertIn(
+                    status, self.run_command(resolve.main, "classes", "--from", "2030-09-04", at=("2030-09-04", time))
                 )
 
-    def test_gaps_and_filing(self):
-        self.classes(self.MISSED, "2030-09-02.pdf", "2030-09-04_Sam.pdf")
-        gaps = self.run_command(records.main, "gaps")
-        self.assertNotIn("2030-09-04", gaps)
-        self.assertIn("2030-09-09", gaps)
+    def test_two_records_of_what_a_class_held_conflict(self):
+        entry = "  - {date: 2030-09-04, course: M201, kind: %s}\n"
+        self.classes(entry % "No new material" + entry % "No notes")
+        self.assertIn("conflicting exception", " ".join(records.check(self.term)[1]))
+
+    def test_notes_of_a_day_without_a_class(self):
+        self.classes(self.MISSED, "2030-09-03.pdf", "2030-09-04_Sam.pdf", "Limits.pdf")
+        self.assertEqual(
+            self.run_command(records.main, "check"),
+            "ok\nwarning: M201 has no class on Tue 2030-09-03, but has notes of that date: 2030-09-03.pdf\n",
+        )
         self.assertIn("2030-09-04_Sam.pdf", self.run_command(records.main, "backlog"))
 
 

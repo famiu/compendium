@@ -60,8 +60,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
-import yaml
-
 from compendium import (
     ASSETS,
     agents,
@@ -71,7 +69,6 @@ from compendium import (
     diagrams,
     document,
     edits,
-    exceptions,
     inbox,
     materials,
     pdf,
@@ -666,22 +663,11 @@ class Library:
 
     def inbox_request(self, body: bytes) -> tuple[int, dict[str, str], bytes]:
         """The reply to a request of the Inbox page: {"action": "remove", "name", "version"} deletes
-        the files a row of it stands for, unless they have changed since; {"action": "show"} opens the folder on this
-        computer; and {"action": "class", "kind", "on", "classes": [{"term", "course", "date", "at"}, ...]}
-        is mark_classes'."""
+        the files a row of it stands for, unless they have changed since, and {"action": "show"} opens the folder on this
+        computer."""
         folder = self.data / inbox.INBOX
         try:
             req = json.loads(body)
-            if req["action"] == "class":
-                if req["kind"] not in exceptions.KINDS or not req["classes"]:
-                    raise ValueError(req["kind"])
-                marked: dict[str, list[dict]] = {}
-                for c in req["classes"]:
-                    marked.setdefault(str(c["term"]), []).append(
-                        {"date": str(c["date"]), "course": str(c["course"]), "kind": req["kind"]}
-                        | ({"at": str(c["at"])} if c.get("at") else {})
-                    )
-                return self.mark_classes(marked, bool(req["on"]))
             if req["action"] not in ("remove", "show"):
                 raise ValueError(req["action"])
             name, version = (str(req["name"]), str(req["version"])) if req["action"] == "remove" else ("", "")
@@ -703,27 +689,6 @@ class Library:
                     409, {"error": f"{name} has changed since this page was made, so nothing was deleted."}
                 )
             inbox.remove(self.data, files)
-        return self.reply(200, {})
-
-    def mark_classes(self, marked: dict[str, list[dict]], on: bool) -> tuple[int, dict[str, str], bytes]:
-        """Record classes, by the address of their term, as missed or as having no notes to come
-        (exceptions.py), or take that back: all of them, or none when one cannot be."""
-        terms = {s.slug: s for s in self.addresses.visible}
-        if not marked.keys() <= terms.keys():
-            return self.reply(409, {"error": "The course list has changed. Reload the page."})
-        with self.writing:
-            try:
-                files = [exceptions.marked(terms[slug].folder, entries, on) for slug, entries in marked.items()]
-            except edits.Unchanged as e:
-                return self.reply(409, {"error": str(e)})
-            except (ValueError, KeyError, yaml.YAMLError):
-                return self.reply(422, {"error": "Open Home to see what needs fixing in Term.yaml."})
-            try:
-                edits.save(*files)
-            except edits.Changed as e:
-                return self.reply(409, {"error": str(e)})
-            except OSError as e:
-                return self.reply(500, {"error": unsaved(e)})
         return self.reply(200, {})
 
     def own(self, headers) -> bool:

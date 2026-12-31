@@ -4,7 +4,7 @@
     transcribe: { all: 'Sort and transcribe everything in my Inbox.', some: 'Sort and transcribe only these files in my Inbox.' },
     sort: { all: 'Sort everything in my Inbox, without transcribing it.', some: 'Sort only these files in my Inbox, without transcribing them.' },
   };
-  const root = document.querySelector('[data-tabs]'), said = libraryAsk.say;
+  const root = document.querySelector('[data-inbox]'), said = libraryAsk.say;
 
   async function post(url, options) {
     let reply, data = {};
@@ -16,29 +16,25 @@
   const request = body => post('/inbox', { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   // ----- the page, renewed -----
-  // Each tab's section changes when what it holds has. What was open in it stays open, a report that
-  // is new opens, and a row that is no longer in it slides out first.
-  const named = d => d.dataset.key || d.querySelector('summary b')?.textContent, last = {};
-  const rowed = e => e.dataset.path || JSON.stringify({ ...e.dataset });
-  const rows = section => [...section.querySelectorAll('.files > [data-path], .classes > li')];
-  let renewing = Promise.resolve();
+  // It changes when what it holds has. What was open in it stays open, a report that is new opens, and
+  // a row that is no longer in it slides out first.
+  const named = d => d.dataset.key || d.querySelector('summary b')?.textContent;
+  const rows = place => [...place.querySelectorAll('.files > [data-path]')];
+  let last = '', renewing = Promise.resolve();
   const renew = () => renewing = renewing.then(renewNow);
   async function renewNow() {
     let page;
     try { page = new DOMParser().parseFromString(await (await fetch('/inbox')).text(), 'text/html'); } catch { return; }
-    for (const old of root.children) {
-      const now = page.getElementById(old.id), html = now?.innerHTML;
-      if (!now || html === last[old.id]) continue;
-      last[old.id] = html;
-      const open = new Map([...old.querySelectorAll('details')].map(d => [named(d), d.open])), kept = new Set(rows(now).map(rowed));
-      if (!old.hidden) await Promise.all(rows(old).filter(e => !kept.has(rowed(e))).map(slideOut));
-      const read = agentRun.read(old);
-      const back = picking.leave(old);
-      old.replaceChildren(...now.childNodes);
-      old.querySelectorAll('details').forEach(d => { d.open = open.get(named(d)) ?? d.matches('.batch'); });
-      agentRun.latest(old, read);
-      const tab = `main .tabs [href="#${old.id}"]`;
-      document.querySelector(tab).innerHTML = page.querySelector(tab).innerHTML;
+    const now = page.querySelector('[data-inbox]'), html = now?.innerHTML;
+    if (now && html !== last) {
+      last = html;
+      const open = new Map([...root.querySelectorAll('details')].map(d => [named(d), d.open])), kept = new Set(rows(now).map(e => e.dataset.path));
+      await Promise.all(rows(root).filter(e => !kept.has(e.dataset.path)).map(slideOut));
+      const read = agentRun.read(root);
+      const back = picking.leave(root);
+      root.replaceChildren(...now.childNodes);
+      root.querySelectorAll('details').forEach(d => { d.open = open.get(named(d)) ?? d.matches('.batch'); });
+      agentRun.latest(root, read);
       back();
     }
     const badge = page.querySelector('.topbar .tabs .badge'), old = document.querySelector('.topbar .tabs .badge');
@@ -106,15 +102,6 @@
             renew();
           }
         } finally { label(); }
-      } else if (b.dataset.class) {
-        const kind = b.dataset.class, on = !('off' in b.dataset), classes = picking.rows().map(row => ({ ...row.dataset })), n = classes.length;
-        const mark = on => request({ action: 'class', kind, on, classes }).finally(renew), what = n > 1 ? `${n} classes` : classes[0].name;
-        picking.stop();
-        await mark(on);
-        offerUndo({
-          text: `${what} ${kind === 'No notes' ? n > 1 ? 'are ignored' : 'is ignored' : kind === 'No new material' ? 'had nothing to note' : `${n > 1 ? 'are' : 'is'} under ${on ? 'Missed classes' : 'Notes to add'}`}.`,
-          undo: async () => { await mark(!on); return n > 1 ? `${what} are back where they were.` : `${what} is back where it was.`; },
-        });
       } else if ('remove' in b.dataset) {
         const own = b.closest('[data-path]'), files = (own ? [own] : picking.rows()).map(row => ({ name: row.dataset.path, version: row.dataset.version }));
         b.closest('.choices')?.hidePopover();
@@ -142,8 +129,7 @@
       input.value = '';
     });
   }
-  // Files and folders dropped on the tab.
-  const tab = document.getElementById('files');
+  // Files and folders dropped on the list.
   async function inside(entry) {
     if (entry.isFile) return [{ name: entry.fullPath.slice(1), file: await new Promise((done, failed) => entry.file(done, failed)) }];
     const reader = entry.createReader(), found = [];
@@ -151,10 +137,10 @@
     return (await Promise.all(found.map(inside))).flat();
   }
   for (const [name, over] of [['dragover', true], ['dragleave', false], ['drop', false]]) {
-    tab.addEventListener(name, async e => {
-      if (!e.dataTransfer.types.includes('Files') || name === 'dragleave' && tab.contains(e.relatedTarget)) return;
+    root.addEventListener(name, async e => {
+      if (!e.dataTransfer.types.includes('Files') || name === 'dragleave' && root.contains(e.relatedTarget)) return;
       e.preventDefault();
-      tab.classList.toggle('is-over', over);
+      root.classList.toggle('is-over', over);
       if (name !== 'drop') return;
       const entries = [...e.dataTransfer.items].map(item => item.webkitGetAsEntry()).filter(Boolean);  // gone once this returns
       try { await add((await Promise.all(entries.map(inside))).flat()); } catch { said('The files could not be read.'); }

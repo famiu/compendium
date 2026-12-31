@@ -15,7 +15,7 @@ Each term's `Term.yaml` records its courses, standing changes, events and except
 - An event's `details` are a short note the user would want to see on opening it in their calendar: something easily forgotten or particular to that event, such as what to bring.
 - The user's details for a course, how it is marked, its standing arrangements and the teacher's standing instructions go in the course's `Course.md` (`<skill>/SKILL.md`, "Course facts"), not in `Term.yaml`. When a new statement replaces one already there, such as a revised marks breakdown, edit it and update its source. Create the file when there is first something to record, starting with `# <course name>`.
 - An exception names a class by its course and date, and by the time it starts (`at`) on a day with several classes of the course. Notes of a day count for all the course's classes that day; when they turn out to cover only one, record what happened to the other.
-- What happened to one class (cancelled, moved, extra, changed, missed, no notes, no new material, admin only) is appended to `exceptions`. Record a class the user did not attend as missed even when someone else's notes of it are filed. When the user says nobody's notes of it are coming, add no notes beside missed; remove it if some come after all.
+- What happened to one class (cancelled, moved, extra, changed, missed, no new material, admin only) is appended to `exceptions`. Record a class the user did not attend as missed even when someone else's notes of it are filed.
 - After every edit run `compendium term check <term dir>` and fix every error.
 
 ## What is coming up

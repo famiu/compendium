@@ -366,14 +366,14 @@ During transcription, `run.py` and `run.js` show progress as in the Inbox.
 ## Selecting
 
 `pick.html` handles `.pickable` lists on course pages and in the Inbox.
-**Select** at the right of the tabs starts selection. Long-pressing a row
+**Select** at the right of the tabs, or of the heading of the list's card on a page without
+them, starts selection. Long-pressing a row
 also selects it. Checkboxes appear, and clicking, tapping, Space or Enter
 toggles the row. Shift or a long press extends the change from the last
 clicked row.
 
-A fixed bar replaces the tabs with a close button (also Esc), the selection
-count and the ⋯ action menu (`views.choices`). A row's own ⋯ (`data-choose`)
-opens that menu for just the row. Pages track selection through the `picked`
+A fixed bar replaces the tabs or the heading with a close button (also Esc), the selection
+count and the ⋯ action menu (`views.choices`). Pages track selection through the `picked`
 event and `picking.picked()`.
 
 ## Deleting files
@@ -394,7 +394,7 @@ others whose source is gone, when the cache is next cleaned.
 
 ## The Inbox
 
-`/inbox` (`inbox_page.py`) has three tabs. **Files** lists what waits in the compendium folder's
+`/inbox` (`inbox_page.py`) lists what waits in the compendium folder's
 `Inbox/`, a row for each file or folder directly in it, and the latest report (see "Reports"). The reason a file was left is on its row too, with a button that starts Ask from it.
 
 Each row has a bin that deletes it after a confirmation. **Select** (see "Selecting") selects
@@ -421,14 +421,6 @@ bytes to `/inbox?file=<name, or path in an added folder>` and gets an unused
 name. POST JSON to `/inbox` with `{"action": "remove", "name", "version"}` to
 delete a row's contents if unchanged, or `{"action": "show"}` to open the
 local folder.
-
-The other tabs list classes so far this term without filed notes. **Missed classes**
-lists those the student missed. **Notes to add** lists the rest. ⋯ on a row, or on several selected (see
-"Selecting"), has **Missed**, **Nothing to note** and **Ignore**, or **Not missed** and **Ignore**
-for missed classes. A choice POSTs `{"action": "class", "kind": "Missed", "No new material" or "No
-notes", "on", "classes": [{"term", "course", "date", "at"}, ...]}`: `compendium/exceptions.py`
-adds an entry for each to the exceptions in `Term.yaml`, or takes it out, and refuses them all when the
-rest of the record would not stay the same. Each choice can be undone (`offerUndo`).
 
 ## Reports
 
@@ -894,7 +886,7 @@ pages/jobs.js       the list of the agent's jobs at the foot of a page, with job
 pages/undo.js       offering to undo what a page did
 pages/keys.html     the list of keyboard shortcuts
 pages/welcome.html  the first page of setup
-pages/pick.html     selecting files on a course page, to ask about or delete them
+pages/pick.html     selecting files on a course page or in the Inbox
 pages/home.js, tabs.js, course.js, inbox.js, inbox.html   what those pages do
 pages/figures.html  the script put on a viewed document with diagrams left to draw
 ```

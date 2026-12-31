@@ -1,14 +1,14 @@
 <style>
 /* Selecting rows of a tab's list, and the menu of what can be done with them (picking). */
-:is(.pickable, .classes) :is([data-path], [data-date]) { -webkit-touch-callout: none; }
-.is-picking :is([data-path], [data-date]) { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
-.is-picking :is([data-path], [data-date]) :is(.icon-btn, .copies) { visibility: hidden; }
+.pickable [data-path] { -webkit-touch-callout: none; }
+.is-picking [data-path] { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.is-picking [data-path] :is(.icon-btn, .copies) { visibility: hidden; }
 .pk-box { display: none; }
 .is-picking .pk-box {
   display: block; flex: none; align-self: center; width: 1rem; height: 1rem; border: 1.5px solid var(--rule-strong); border-radius: var(--r-s);
   background: var(--paper); transition: background-color .12s, border-color .12s;
 }
-.is-picking :is([data-path], [data-date]):hover .pk-box { border-color: var(--accent); }
+.is-picking [data-path]:hover .pk-box { border-color: var(--accent); }
 .is-picking .is-picked { background: var(--accent-soft); box-shadow: -.5rem 0 var(--accent-soft), .5rem 0 var(--accent-soft); }
 .is-picking .is-picked .pk-box { border-color: var(--accent-fill); background: var(--accent-fill); }
 .is-picked .pk-box::after {
@@ -16,8 +16,8 @@
   border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 @media (prefers-reduced-motion: reduce) { .pk-box { transition: none; } }
-/* While selecting, the bar covers the tabs, and stays in view however long the list is. */
-.tabrow.is-covered { position: sticky; top: var(--bar); z-index: 10; }
+/* While selecting, the bar covers the tabs or the card's heading, and stays in view however long the list is. */
+.is-covered { position: sticky; top: var(--bar); z-index: 10; }
 .is-covered > :not(.pk-bar) { visibility: hidden; }
 .pk-bar { position: absolute; inset: 0; display: flex; align-items: center; gap: .5rem; padding: 0 1.25rem; }
 .pk-bar[hidden] { display: none; }
@@ -33,17 +33,18 @@
 @media (prefers-reduced-motion: no-preference) { .choices { animation: drop .16s ease-out; } }
 </style>
 <script>
-// The rows of a .pickable list can be selected: with Select, at the right of the tabs, or by
-// holding one with a finger. ⋯ (data-choose), in the bar that then covers the tabs or at the end
-// of a row, opens the menu of what can be done, .choices of the row's section or of the page.
+// The rows of a .pickable list can be selected: with Select, at the right of the tabs or of the
+// heading of the list's card, or by holding one with a finger. The bar that then covers these has ⋯ (data-choose), which opens the
+// menu of what can be done, the page's .choices.
 //   picking.rows()        the rows the menu is for
 //   picking.stop()        closes the menu and ends the selection
-//   picking.leave(place)  does so when it is about rows in a part of the page about to change, and
+//   picking.leave(part)   does so when it is about rows in a part of the page about to change, and
 //                         returns what selects those of them that are still there after the change
 //   picking.picked()      the rows selected now, or null when not selecting; a picked event on the
 //                         document tells that they changed
 const picking = (() => {
-  const ROW = '.pickable :is([data-path], [data-date])', tabs = document.querySelector('.tabrow');
+  const ROW = '.pickable [data-path]', tabs = document.querySelector('.tabrow');
+  let place = tabs;  // where Select and the bar are
   const make = (tag, props, html = '') => Object.assign(document.createElement(tag), props, html && { innerHTML: html });
   const svg = (d, width = 1.5) => `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round"><path d="${d}"/></svg>`;
   const select = make('button', { type: 'button', className: 'btn btn-quiet btn-small pk-select', textContent: 'Select' });
@@ -51,13 +52,19 @@ const picking = (() => {
     `<button type="button" class="icon-btn pk-cancel" title="Cancel  Esc" aria-label="Cancel">${svg('m4 4 8 8M12 4l-8 8')}</button><span class="pk-n" role="status"></span>`
     + `<button type="button" class="icon-btn" data-choose title="Actions" aria-label="Actions" aria-haspopup="menu" aria-expanded="false">${svg('M3.5 8h.01M8 8h.01M12.5 8h.01', 2.5)}</button>`);
   const [cancel, count, more] = bar.children;
-  tabs.append(select, bar);
-  const shown = () => [...document.querySelectorAll('.pickable')].find(l => !l.closest('[data-tabs] > section').hidden && l.querySelector('[data-path], [data-date]'));
-  const offer = () => { select.hidden = !shown(); };
+  const shown = () => [...document.querySelectorAll('.pickable')].find(l => !l.closest('[hidden]') && l.querySelector('[data-path]'));
+  const offer = () => {
+    const from = shown();
+    select.hidden = !from;
+    if (!tabs) place = from?.closest('.card').querySelector('.card-head');
+    if (!place) return;
+    if (tabs) place.append(select, bar);
+    else { place.querySelector('.btns').prepend(select); place.append(bar); }
+  };
 
   // ----- the selection -----
   let list = null, picked = new Set(), last = null;  // list: the one being selected from
-  const all = () => [...list.querySelectorAll('[data-path], [data-date]')];
+  const all = () => [...list.querySelectorAll('[data-path]')];
   const told = () => document.dispatchEvent(new Event('picked'));
   function sync() {
     for (const row of all()) {
@@ -69,6 +76,7 @@ const picking = (() => {
     told();
   }
   function start(from) {
+    offer();
     list = from;
     picked = new Set();
     last = null;
@@ -76,11 +84,11 @@ const picking = (() => {
       if (row.querySelector('.pk-box')) continue;
       const box = make('span', { className: 'pk-box', tabIndex: 0 });
       box.setAttribute('role', 'checkbox');
-      box.setAttribute('aria-label', row.dataset.title || row.dataset.name || row.dataset.path);
+      box.setAttribute('aria-label', row.dataset.title || row.dataset.path);
       row.prepend(box);
     }
     list.classList.add('is-picking');
-    tabs.classList.add('is-covered');
+    place.classList.add('is-covered');
     bar.hidden = false;
     sync();
   }
@@ -90,20 +98,19 @@ const picking = (() => {
     picked.clear();
     sync();
     list.classList.remove('is-picking');
-    tabs.classList.remove('is-covered');
+    place.classList.remove('is-covered');
     bar.hidden = true;
     list = null;
     told();
   }
-  const same = row => row.dataset.path || JSON.stringify({ ...row.dataset });
-  function leave(place) {
-    const were = list && place.contains(list) && new Set([...picked].map(same));
-    if (were || opened?.rows.some(r => place.contains(r))) stop();
+  function leave(part) {
+    const were = list && part.contains(list) && new Set([...picked].map(r => r.dataset.path));
+    if (were) stop();
     return () => {
-      const now = were && place.querySelector('.pickable');
+      const now = were && part.querySelector('.pickable');
       if (!now) return;
       start(now);
-      all().filter(r => were.has(same(r))).forEach(r => picked.add(r));
+      all().filter(r => were.has(r.dataset.path)).forEach(r => picked.add(r));
       sync();
     };
   }
@@ -124,19 +131,16 @@ const picking = (() => {
     if (!opened) return;
     opened.menu.hidePopover();
     opened.by.setAttribute('aria-expanded', 'false');
-    opened.by.closest(ROW)?.classList.remove('is-chosen');
     opened = null;
   }
   function open(by) {
-    const row = by.closest(ROW), rows = row ? [row] : all().filter(r => picked.has(r));
-    const menu = rows[0].closest('[data-tabs] > section').querySelector('.choices') || document.querySelector('.choices');
+    const rows = all().filter(r => picked.has(r)), menu = document.querySelector('.choices');
     close();
     opened = { by, at: by.getBoundingClientRect().top, menu, rows };
-    row?.classList.add('is-chosen');
     by.setAttribute('aria-expanded', 'true');
     menu.showPopover();
     const { offsetWidth: w, offsetHeight: h } = menu, at = by.getBoundingClientRect();
-    menu.style.left = Math.max(12, Math.min(row ? at.right - w : at.left, document.documentElement.clientWidth - w - 12)) + 'px';
+    menu.style.left = Math.max(12, Math.min(at.left, document.documentElement.clientWidth - w - 12)) + 'px';
     menu.style.top = (at.bottom + 4 + h > innerHeight - 12 ? at.top - 4 - h : at.bottom + 4) + 'px';
     menu.querySelector('button').focus({ preventScroll: true });
   }

@@ -5,13 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from compendium import inbox, pdf, resolve
-from compendium.dates import short
 from compendium.library import run
 from compendium.library.addresses import FIND, REPORTS
-from compendium.library.courses import read_term, stamp
+from compendium.library.courses import stamp
 from compendium.library.reports import filed, reported, transcript
 from compendium.library.teaching import plural
-from compendium.library.views import ask_button, choice, choices, esc, icon, page, part, tab, tabbed
+from compendium.library.views import ask_button, choice, choices, esc, icon, page, part
 
 
 def described(files: list[Path], folder: bool) -> str:
@@ -107,55 +106,6 @@ def card(title: str, controls: str, body: str) -> str:
 
 
 DELETE = choices(choice("Delete", "Take out of the Inbox", "delete", "data-remove"))
-IGNORE = choice("Ignore", "No notes are coming", "ignore", 'data-class="No notes"')
-TO_ADD = choices(
-    choice("Missed", "You were not there", "absent", 'data-class="Missed"'),
-    choice("Nothing to note", "Nothing new was covered", "blank", 'data-class="No new material"'),
-    IGNORE,
-)
-MISSED = choices(choice("Not missed", "You were there", "attended", 'data-class="Missed" data-off'), IGNORE)
-
-
-def without_notes(lib) -> list[tuple[str, str]]:
-    """The tabs of the classes so far that have no notes, and of those of them the student missed,
-    each with its classes, the latest first, and what to record of one."""
-    now, rows = lib.addresses.now, {False: [], True: []}
-    for term in lib.addresses.visible:
-        record = read_term(lib, term).record
-        if not record:
-            continue
-        for c in record.without_notes(now, now.date()):
-            at = c.start if len(record.classes(c.date, c.date, [c.course.code])) > 1 else ""
-            which = "".join(
-                f' data-{k}="{esc(v or "")}"'
-                for k, v in (
-                    ("term", term.slug),
-                    ("course", c.course.code),
-                    ("date", c.date.isoformat()),
-                    ("at", at),
-                    ("name", f"{c.course.name}, {short(c.date)}"),
-                )
-            )
-            rows[c.missed].append(
-                (
-                    c.date,
-                    c.start or "",
-                    f"<li{which}><span>{short(c.date)}</span><b>{esc(c.course.name)}</b>"
-                    f'<button type="button" class="icon-btn needs-js" data-choose title="Change" aria-label="Change {esc(c.course.name)}, {short(c.date)}" '
-                    f'aria-haspopup="menu" aria-expanded="false">{icon("more")}</button></li>',
-                )
-            )
-
-    def classes(missed: bool, menu: str, none: str) -> tuple[str, int]:
-        if not rows[missed]:
-            return f'<p class="empty">{none}</p>', 0
-        latest = "".join(r[2] for r in sorted(rows[missed], key=lambda r: r[:2], reverse=True))
-        return f'<ul class="classes pickable">{latest}</ul>{menu}', len(rows[missed])
-
-    return [
-        tab("notes-to-add", "Notes to add", *classes(False, TO_ADD, "No notes to add.")),
-        tab("missed-classes", "Missed classes", *classes(True, MISSED, "No missed classes.")),
-    ]
 
 
 def counted(rows: dict[str, tuple[str, int]]) -> str:
@@ -167,7 +117,7 @@ def listed(rows: dict[str, tuple[str, int]], kind: str = "") -> str:
 
 
 def files(lib) -> str:
-    """The Files tab: each job under way or to come, with its files when it is of the Inbox, then the files no job is for."""
+    """What the page holds: each job under way or to come, with its files when it is of the Inbox, then the files no job is for."""
     batches, jobs, cards = inbox.batches(lib.data), lib.ask.jobs("running", "waiting") + lib.ask.jobs("queued"), []
     now = under_way(lib, batches)
     rows = waiting(lib, batches, now)
@@ -220,13 +170,12 @@ def files(lib) -> str:
 
 
 def inbox_page(lib) -> str:
-    tabs = tabbed([tab("files", "Files", files(lib)), *without_notes(lib)])
     return page(
         lib,
         "Inbox",
-        f'<header class="head"><h1>Inbox</h1></header>{tabs}{part("pick.html")}{part("inbox.html")}',
+        f'<header class="head"><h1>Inbox</h1></header><div class="listed" data-inbox>{files(lib)}</div>{part("pick.html")}{part("inbox.html")}',
         "inbox",
-        script="\n".join(part(f) for f in ("tabs.js", "run.js", "reports.js", "inbox.js")),
+        script="\n".join(part(f) for f in ("run.js", "reports.js", "inbox.js")),
     )
 
 
