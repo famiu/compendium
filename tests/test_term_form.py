@@ -237,21 +237,6 @@ class Terms(Forms):
         self.save(sent)
         self.assertIn(wed + mon + "      - Fri 12:00-13:00\n", self.text("Terms/02. Spring 2030/Term.yaml"))
 
-    def test_a_class_is_marked_once(self):
-        def mark(kind):
-            return self.post(
-                "/inbox",
-                {
-                    "action": "class",
-                    "kind": kind,
-                    "on": True,
-                    "classes": [{"term": "spring-2030", "course": "ECON101", "date": "2030-01-21"}],
-                },
-            )[0]
-
-        self.assertEqual((mark("No new material"), mark("No notes")), (200, 409))
-        self.assertEqual(records.check(self.term)[1], [])
-
     def test_materials_that_are_a_link_are_kept(self):
         elsewhere = self.data / "Slides"
         elsewhere.mkdir()

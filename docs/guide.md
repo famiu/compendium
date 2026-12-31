@@ -184,16 +184,7 @@ If notes are filed but not transcribed, such as those of an older course, a box 
 **Notes** tab lists them. Press **Transcribe** there to have your agent do them all. This can use
 much of your plan, so it starts only when you ask.
 
-To see which classes you haven't added notes for, open **Notes to add** on the Inbox page.
-Click ⋯ beside a class, then choose
-**Missed** if you weren't there, **Nothing to note** if the class covered nothing
-new, or **Ignore** if you won't be adding any notes for it. The classes you missed have their
-own tab, **Missed classes**, where each stays until you add someone else's notes for it or choose **Ignore**.
-To change several at once, press **Select**, or hold a class on a phone, pick them and press ⋯.
-To undo any of these, click **Undo** in the message that appears, or press `Ctrl` + `Z`, before
-its border runs out.
-
-You can also tell your agent you missed a class. Add someone else's notes at any
+If you missed a class, tell your agent. You can add someone else's notes for it at any
 time. Your agent names the transcribed notes after the writer, uses your course's
 notation, checks the writer's work and marks any corrections.
 

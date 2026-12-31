@@ -268,10 +268,6 @@ class Class:
     missed: bool = False  # the user was not there; someone else's notes may still be filed
     assessments: list[Event] = field(default_factory=list)
 
-    @property
-    def notes_expected(self) -> bool:
-        return not (self.missed or (self.exception and self.exception.kind in NO_NOTES))
-
     def is_at(self, at: str | None) -> bool:
         """Whether an exception that gives the time at (or none) may mean this class: the time
         it starts, or was to start."""
@@ -396,17 +392,6 @@ class Term:
         if c.missed:
             return "missed"
         return "upcoming" if not c.ended(now) else "no notes filed"
-
-    def without_notes(self, now: dt.datetime, until: dt.date, codes: list[str] | None = None) -> list[Class]:
-        """The classes that are over and nobody's notes are filed of, but for those marked as having
-        none to come."""
-        if self.first_class is None:
-            return []
-        return [
-            c
-            for c in self.classes(self.first_class, until, codes)
-            if c.ended(now) and self.status(c, now) in ("no notes filed", "missed")
-        ]
 
     def writers(self, c: Class) -> list[str]:
         """Whose notes of the class are filed, by the names of its transcripts, or of its

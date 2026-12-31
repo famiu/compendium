@@ -53,7 +53,7 @@ A material whose name is taken: when the two are the same file, record the sourc
 1. **Date and type:** look at every page and read the headers (date, and theory/lab if present), checking each whole page and ignoring crossed-out headers. If the file holds more than one class, split it (below).
 2. **File** it to its destination, creating the folder if needed.
 3. **Record the source as done** (`compendium inbox done`), which deletes it, only after everything in it is filed, and, where pages or text were added to notes that already have a transcript, after that transcript is updated. Until then the source stays, so a failed run is safe to repeat.
-4. **Dates:** run `compendium term gaps <term dir>` for notes dated on a day with no class. Do not ask about classes without notes.
+4. **Dates:** run `compendium term check <term dir>`, which warns of notes dated on a day with no class. Do not ask about classes without notes.
 5. **Report** (below).
 
 ## Report

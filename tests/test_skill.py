@@ -90,8 +90,6 @@ class Commands(unittest.TestCase):
             "classes",
             "schedule",
             "events",
-            "gaps",
-            "filed-through",
             "backlog",
             "active",
             "ics",

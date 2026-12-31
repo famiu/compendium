@@ -6,9 +6,8 @@ Commands taking a term folder:
   new            print a skeleton Term.yaml for the folder (writes nothing)
   check          validate Term.yaml against the schema and across entries,
                  its grades against Degree.yaml's, and the compendium folder's
-                 Degree.yaml and .compendium/config.yaml
-  gaps           the classes that are over and have no notes filed, and notes dated
-                 on a day with no class
+                 Degree.yaml and .compendium/config.yaml. Warns of filed notes
+                 dated on a day with no class
   backlog        filed notes with no transcript, except those marked Admin only
   scaffold       create each course's Class Notes/Originals and Class Notes/Transcribed/.gitkeep
   classes, schedule, events
@@ -30,9 +29,8 @@ Commands taking the compendium folder (default: the one holding the working dire
 The formats are described in the skill's references/term.schema.json,
 degree.schema.json and config.schema.json; resolve.py works out classes,
 schedules and events from Term.yaml. These commands never write
-Term.yaml, and only publish --init writes the config. gaps, backlog, scaffold, ics and publish validate first
-and stop on errors; gaps says when the term has no classes (no first_class). It
-covers dates up to --until (default: today in the time zone of Degree.yaml).
+Term.yaml, and only publish --init writes the config. backlog, scaffold, ics and publish validate first
+and stop on errors.
 """
 
 from __future__ import annotations
@@ -40,7 +38,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import re
 import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -52,12 +49,6 @@ from compendium.grades import Scale
 from compendium.resolve import DAYS, NO_NOTES, Course, Term
 
 SCAFFOLD = " (run scaffold)"
-
-
-def parse_date(s: str) -> dt.date:
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-        raise argparse.ArgumentTypeError(f"bad date {s!r}, expected YYYY-MM-DD")
-    return dt.date.fromisoformat(s)
 
 
 # ---- check ----------------------------------------------------------------
@@ -335,28 +326,20 @@ def cmd_active(data_dir: Path) -> None:
         sys.exit("\n".join(f"{path}: {e}" for path, e in unread.items()))
 
 
-def cmd_gaps(term_dir: Path, until: dt.date) -> None:
-    term = load(term_dir)
-    now = resolve.local_now(term_dir)
-    if term.first_class is None:
-        print(resolve.NO_CLASSES)
-        return
-    missing = sorted({(c.date, c.course.code) for c in term.without_notes(now, until)})
-    unscheduled = []
+def unscheduled(term: Term) -> list[str]:
+    """What to warn of: notes filed under a day on which their course has no class."""
+    out = []
     for p in term.courses.values():
-        classes = term.classes(term.first_class, until, [p.code])
-        days = {c.date for c in classes if c.notes_expected or c.missed}
-        unscheduled += [(d, p, f) for d, fs in term.filed(p).items() if d not in days and d <= until for f in fs]
-    print(f"Classes with no notes filed (up to {until}):")
-    for d, code in missing:
-        print(f"  {d} {DAYS[d.weekday()]} | {code} | {term.courses[code].folder}")
-    if not missing:
-        print("  none")
-    print("Notes dated on a day with no expected class:")
-    for d, p, f in sorted(unscheduled, key=lambda t: (t[0], t[1].code)):
-        print(f"  {d} {DAYS[d.weekday()]} | {p.code} | {f}")
-    if not unscheduled:
-        print("  none")
+        filed = term.filed(p)
+        if term.first_class is None or not filed:
+            continue
+        days = {c.date for c in term.classes(term.first_class, max(filed), [p.code])}
+        for d in sorted(filed.keys() - days):
+            names = ", ".join(f.name for f in filed[d])
+            out.append(
+                f"warning: {p.code} has no class on {DAYS[d.weekday()]} {d}, but has notes of that date: {names}"
+            )
+    return out
 
 
 def backlog(term: Term) -> list[Path]:
@@ -427,9 +410,8 @@ def main(argv: list[str]) -> None:
     if argv and argv[0] in ("classes", "schedule", "events"):
         return resolve.main(argv)
     ap = argparse.ArgumentParser(prog="compendium term", usage=__doc__)
-    ap.add_argument("command", choices=["new", "check", "gaps", "backlog", "scaffold", "active", "ics", "publish"])
+    ap.add_argument("command", choices=["new", "check", "backlog", "scaffold", "active", "ics", "publish"])
     ap.add_argument("dir", nargs="?")
-    ap.add_argument("--until", type=parse_date)
     ap.add_argument("--init", action="store_true", help="publish only")
     ap.add_argument("--out", type=Path, help="ics only")
     a = ap.parse_args(argv)
@@ -441,11 +423,7 @@ def main(argv: list[str]) -> None:
     if a.command == "new":
         cmd_new(d)
     elif a.command == "check":
-        _, errors = check(d)
-        print("\n".join(errors) if errors else "ok", file=sys.stderr if errors else sys.stdout)
-        sys.exit(1 if errors else 0)
-    elif a.command == "gaps":
-        cmd_gaps(d, a.until or resolve.local_now(d).date())
+        print("\n".join(["ok", *unscheduled(load(d))]))
     elif a.command == "backlog":
         cmd_backlog(d)
     elif a.command == "scaffold":

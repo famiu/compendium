@@ -14,12 +14,12 @@ import threading
 import time
 import unittest
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 from unittest import mock
 
 from PIL import Image
 
-from compendium import bank, diagrams, document, engine, exceptions, resolve
+from compendium import bank, diagrams, document, engine, resolve
 from compendium.library import courses, rendering, review, server, teaching
 from compendium.library.schedule import entries
 
@@ -786,7 +786,7 @@ def class_transcript(course: str, date: str, body: str = "## Topic\n\nText [? p1
 
 
 class ClassNotes(unittest.TestCase):
-    """The Inbox page's classes without notes, and a course page's notes."""
+    """A course page's notes, and the classes coming up."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -805,33 +805,6 @@ class ClassNotes(unittest.TestCase):
         folder.mkdir(parents=True, exist_ok=True)
         code = "TST1002" if course.endswith("Lab") else "TST1001"
         (folder / name).write_text(text or class_transcript(code, name[:10]), encoding="utf-8")
-
-    def rows(self, today="2026-11-18", time="08:00") -> list[tuple[str, str]]:
-        """Each class without notes on the Inbox page: its date and its course, those missed last."""
-        with mock.patch.object(server.Addresses, "now", dt.datetime.fromisoformat(f"{today}T{time}")):
-            page = self.lib.route("/inbox", "")[2].decode()
-
-        def text(h):
-            return html.unescape(re.sub(r"<[^>]+>", " ", h)).strip()
-
-        return [
-            (text(d), text(c) + (" Missed" if key == "missed-classes" else ""))
-            for key, rows in re.findall(r'<section id="(notes-to-add|missed-classes)">(.*?)</section>', page)
-            for d, c in re.findall(r"<li [^>]*><span>(.*?)</span><b>(.*?)</b>", rows)
-        ]
-
-    def mark(self, kind: str, on: bool, *dates: str) -> int:
-        """Record classes of the course Test, by their dates."""
-        body = {
-            "action": "class",
-            "kind": kind,
-            "on": on,
-            "classes": [{"term": "test-2026-27", "course": "TST1001", "date": d} for d in dates or ("2026-11-16",)],
-        }
-        with mock.patch.object(server.Addresses, "now", dt.datetime.fromisoformat("2026-11-18T08:00")):
-            return self.lib.post(
-                "/inbox", {"Origin": self.lib.address, "Content-Type": "application/json"}, json.dumps(body).encode()
-            )[0]
 
     def notes(self) -> list[tuple[str, str]]:
         """Each row of the course page's notes: its day or topic with whose they are, and what there is to do."""
@@ -852,13 +825,10 @@ class ClassNotes(unittest.TestCase):
             for li in re.findall(r"<li>(.*?)</li>", section)
         ]
 
-    def test_classes_without_notes_are_listed_the_latest_first(self):
+    def test_the_notes_of_a_course_are_listed_the_latest_first(self):
         for d in ("2026-11-04", "2026-11-09"):
             self.add("Test", d + ".md")
-        self.add("Test Lab", "2026-11-03.md")
         self.add("Test", "2026-11-11.pdf", "scan")
-        # A scan without a transcript is no gap; the lab of 17 Nov has no notes, and 18 Nov is today.
-        self.assertEqual(self.rows(), [("Mon 16 Nov", "Test"), ("Tue 10 Nov", "Test Lab"), ("Mon 2 Nov", "Test")])
         self.assertEqual(
             self.notes(),
             [
@@ -867,48 +837,6 @@ class ClassNotes(unittest.TestCase):
                 ("4 November Wednesday", "1 place to check"),
             ],
         )
-
-    def test_a_missed_class_stays_until_its_notes_are_done_or_none_are_coming(self):
-        record = self.term / "Term.yaml"
-        missed = "exceptions:\n  - {date: 2026-11-16, course: TST1001, kind: Missed}\n"
-        record.write_text(TERM.replace("exceptions:\n", missed), encoding="utf-8")
-        for d in ("2026-11-03", "2026-11-10"):
-            self.add("Test Lab", d + ".md")
-        for d in ("2026-11-02", "2026-11-04", "2026-11-09", "2026-11-11"):
-            self.add("Test", d + ".md", class_transcript("TST1001", d, "## Topic\n\nText.\n"))
-        self.assertEqual(self.rows(), [("Mon 16 Nov", "Test Missed")])
-        self.assertEqual(self.rows(today="2026-11-16", time="10:29"), [])
-        self.add("Test", "2026-11-16_Sam.pdf", "scan")
-        self.assertEqual(self.rows(), [])
-        (self.term / "Test/Class Notes/Originals/2026-11-16_Sam.pdf").unlink()
-        none_coming = missed + "  - {date: 2026-11-16, course: TST1001, kind: No notes}\n"
-        record.write_text(TERM.replace("exceptions:\n", none_coming), encoding="utf-8")
-        self.assertEqual(self.rows(), [])
-
-    def test_a_class_is_marked_missed_or_ignored_and_back(self):
-        record = self.term / "Term.yaml"
-        before, rows = record.read_text(encoding="utf-8"), self.rows()
-        self.assertEqual(self.mark("Missed", True), 200)
-        self.assertEqual(self.rows(), [*rows[1:], ("Mon 16 Nov", "Test Missed")])
-        self.assertEqual(self.mark("No notes", True), 200)
-        self.assertEqual(self.rows(), rows[1:])
-        self.assertEqual([self.mark("No notes", False), self.mark("Missed", False)], [200, 200])
-        self.assertEqual(self.mark("No new material", True), 200)
-        self.assertEqual(self.rows(), rows[1:])
-        self.assertEqual(self.mark("No new material", False), 200)
-        self.assertEqual((record.read_text(encoding="utf-8"), self.rows()), (before, rows))
-        self.assertEqual(self.mark("Missed", True, "2026-11-17"), 409)  # no class of it that day
-        self.assertEqual(self.mark("Cancelled", True), 400)
-
-    def test_several_classes_are_marked_together_or_not_at_all(self):
-        record = self.term / "Term.yaml"
-        before, rows = record.read_text(encoding="utf-8"), self.rows()
-        self.assertEqual(self.mark("Missed", True, "2026-11-16", "2026-11-17"), 409)  # no class on the second
-        self.assertEqual(record.read_text(encoding="utf-8"), before)
-        self.assertEqual(self.mark("Missed", True, "2026-11-16", "2026-11-02"), 200)
-        self.assertEqual([c for c, t in self.rows() if t == "Test Missed"], ["Mon 16 Nov", "Mon 2 Nov"])
-        self.assertEqual(self.mark("Missed", False, "2026-11-16", "2026-11-02"), 200)
-        self.assertEqual((record.read_text(encoding="utf-8"), self.rows()), (before, rows))
 
     def test_a_class_that_does_not_take_place_is_not_coming_up(self):
         changes = (
@@ -1029,45 +957,6 @@ class ClassNotes(unittest.TestCase):
         self.assertEqual(
             (status, headers["Content-Type"], body.split()), (200, "text/plain; charset=utf-8", [b"Series"])
         )
-
-
-class Exceptions(unittest.TestCase):
-    """Editing the exceptions of a Term.yaml in the form it has."""
-
-    NEW: ClassVar[dict] = {"date": "2026-11-16", "course": "TST1001", "kind": "Missed"}
-    ITEM = "{date: 2026-11-16, course: TST1001, kind: Missed}"
-
-    def test_an_entry_goes_in_by_date_and_out_again(self):
-        first, last = "{date: 2026-11-02, course: A, kind: Missed}", "{date: 2026-12-01, course: A, kind: Missed}"
-        for before, after in (
-            ("number: 1\n", f"number: 1\n\nexceptions:\n  - {self.ITEM}\n"),
-            ("exceptions: []\nnumber: 1\n", f"exceptions:\n  - {self.ITEM}\nnumber: 1\n"),
-            (
-                f"exceptions:\n- {first}  # why\n\n# later\n- {last}\n",
-                f"exceptions:\n- {first}  # why\n- {self.ITEM}\n\n# later\n- {last}\n",
-            ),
-            (
-                "exceptions:\n  - date: 2026-11-02\n    course: A\n    kind: Missed\nnumber: 1",
-                f"exceptions:\n  - date: 2026-11-02\n    course: A\n    kind: Missed\n  - {self.ITEM}\nnumber: 1",
-            ),
-            (f"exceptions: [{first}, {last}]\n", f"exceptions: [{first}, {self.ITEM}, {last}]\n"),
-        ):
-            with self.subTest(before=before):
-                self.assertEqual(exceptions.changed(before, self.NEW, True), after)
-                self.assertEqual(
-                    resolve.loads(exceptions.changed(after, self.NEW, False)).get("exceptions") or [],
-                    resolve.loads(before).get("exceptions") or [],
-                )
-
-    def test_an_entry_that_says_more_stays(self):
-        with self.assertRaises(exceptions.Unchanged):
-            exceptions.changed(
-                "exceptions:\n  - {date: 2026-11-16, course: TST1001, kind: Missed, reason: Ill}\n", self.NEW, False
-            )
-
-    def test_the_time_tells_two_classes_of_a_day_apart(self):
-        new = exceptions.changed("exceptions: []\n", self.NEW | {"at": "09:00"}, True)
-        self.assertEqual(resolve.loads(new)["exceptions"], [self.NEW | {"at": "09:00"}])
 
 
 class Delete(unittest.TestCase):
@@ -1729,7 +1618,7 @@ class Inbox(unittest.TestCase):
                 re.sub(
                     r"<[^>]+>",
                     " ",
-                    body.decode().split('<section id="files">')[1].split('<section id="notes-to-add">')[0],
+                    body.decode().split(" data-inbox>")[1].split("<style>")[0],
                 ),
             )
         )
@@ -1881,7 +1770,7 @@ items:
         run.events += [{"error": "It ended.", "at": time.time() + 5}]
         with mock.patch.object(self.lib.ask, "began", lambda started: run):
             waiting, reported = self.page().split("Latest report All reports")
-        self.assertRegex(waiting, "^ Files 3 files waiting ")
+        self.assertRegex(waiting, "^ 3 files waiting ")
         self.assertRegex(reported, "Inbox 3 files, 2 not processed, 1 place to check .* It ended. Ask about this")
 
     def test_a_paused_job_says_when_it_goes_on(self):

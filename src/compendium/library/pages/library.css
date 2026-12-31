@@ -245,6 +245,7 @@ section + section { margin-top: 2.5rem; }
 .card > p:last-child { padding-bottom: .875rem; }
 /* The files to sort, under a title of their own. */
 .adds > .card-head { min-height: 4rem; margin: 0 calc(-1 * var(--in)); padding: .625rem var(--in); border-bottom: 1px solid var(--rule); }
+.adds > .card-head.is-covered { background: var(--panel); }
 .adds > .card-head:last-child { border-bottom: 0; }
 .adds > .card-head h2 { font-size: var(--fs-h3); letter-spacing: -.015em; }
 .adds > .files > li:first-child { border-top: 0; }
@@ -296,20 +297,6 @@ section + section { margin-top: 2.5rem; }
 .runs i { display: block; width: 22%; height: 100%; background: var(--accent); }
 .reports .card-head a { color: var(--accent); font-size: var(--fs-small); font-weight: 500; text-decoration: none; }
 .reports .card-head a:hover { text-decoration: underline; }
-/* Classes without notes, each with what to record of it in a menu (pick.html). */
-.classes > li { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; min-height: 3rem; border-bottom: 1px solid var(--rule-soft); font-size: var(--fs-ui); }
-.classes span { color: var(--ink-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
-.classes > li:last-child { border: 0; }
-.classes b { font-weight: 500; overflow-wrap: anywhere; }
-.classes .icon-btn { margin-right: -.375rem; }
-.classes [aria-expanded="true"] { background: var(--wash); color: var(--accent); }
-.classes.is-picking > li { grid-template-columns: auto 6rem minmax(0, 1fr); }
-.classes.is-picking .icon-btn { display: none; }
-@media (hover: hover) { .classes > li:not(:hover, :focus-within, .is-chosen) .icon-btn { opacity: 0; } }
-@media (hover: none) {
-  .classes .icon-btn { width: var(--control); height: var(--control); margin-right: -.75rem; color: var(--ink-3); }
-  .tabrow:has(+ .tabbed section:not([hidden]) .classes) .pk-select { display: none; }  /* holding a class selects it, and its ⋯ is in sight */
-}
 .reports .batch { border-top: 1px solid var(--rule-soft); }
 .reports .batch:first-of-type { border-top: 0; }
 .listed { --in: 1.25rem; padding: .25rem var(--in); border: 1px solid var(--rule); border-radius: var(--r-l); background: var(--panel); }
@@ -385,11 +372,9 @@ ul + .told { padding-top: .875rem; border-top: 1px solid var(--rule-soft); }
   .home section > h2 { border-radius: 0; }
   .next p { flex: 1 0 100%; }
   .next p > span { display: block; margin-left: 0; }
-  .classes > li { grid-template-columns: 4.75rem minmax(0, 1fr) auto; gap: .75rem; min-height: 3.375rem; padding: .375rem 0; }
-  .classes.is-picking > li { grid-template-columns: auto 4.75rem minmax(0, 1fr); }
   .waits-do { position: sticky; bottom: var(--foot, 0px); grid-area: 2 / 1 / 3 / 3; justify-content: flex-end; height: 3.125rem; border-top: 1px solid var(--rule-soft); border-radius: 0 0 var(--r-l) var(--r-l); background: var(--paper); }
   .waits > .failed { grid-row: 3; }
-  .tabrow .pk-select { display: none; }  /* holding a row selects it */
+  .pk-select { display: none; }  /* holding a row selects it */
   body:has(> .page) { --foot: 3.75rem; }
   body:has(> .page) .lib-nav .tabs {
     position: fixed; inset: auto 0 0; display: flex; gap: 0; height: var(--foot); margin: 0; padding: 0; border-top: 1px solid var(--rule);
