@@ -175,6 +175,12 @@ so every release has a version of its own. With the user's approval for each ste
 
 ## Pull requests
 
+The user merges pull requests with "Rebase and merge", so a branch's commits land on `main`
+as they are. Squash each revision into the commit it revises and rebase onto `main` instead of
+merging it in, pushing with `--force-with-lease`. Do this as you go, so that the pull request
+can be merged at any time, unless it would hinder the work, and always before calling the pull
+request ready.
+
 A pull request that changes the interface includes screenshots that show the change well
 enough to review it. Add a video when the change is important and screenshots don't do it
 justice. Use made-up coursework only, as pull requests are public.
