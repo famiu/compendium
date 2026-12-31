@@ -1,6 +1,6 @@
 [project]
 name = "compendium"
-version = "0.1.0a1"
+version = "0.1.0a2"
 description = "Turn an AI coding agent into your university study assistant: it files notes and slides, tracks classes, deadlines and grades, and makes study material."
 readme = "README.md"
 requires-python = ">=3.13"
