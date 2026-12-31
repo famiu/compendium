@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,13 @@ class Failed(Exception):
     """Why the agent could not answer, for the student. resets is when the limit in the way does."""
 
     resets = 0
+
+
+class Gone(Failed):
+    """The agent no longer has the session."""
+
+
+NOT_FOUND = re.compile(r"session not found|no rollout found", re.I)  # what ACP agents and Codex say of one that is gone
 
 
 def program(agent: str) -> list[str]:
@@ -330,6 +338,7 @@ class Turn:
         pictures: tuple[Path, ...] = (),
         web: bool = False,
         reads: tuple[Path, ...] = (),
+        anew: Callable[[], str] | None = None,
     ):
         self.agent, self.folder, self.text = agent, folder, text
         self.session, self.instructions, self.on, self.model, self.effort = session, instructions, on, model, effort
@@ -343,6 +352,7 @@ class Turn:
         )  # for reply(): the form of the answer, and the photos sent with the question
         self.web = web  # whether it may open web pages
         self.reads = reads  # the folders outside its own that it may read without asking
+        self.anew = anew  # gives the text that starts a new session when the agent no longer has this one
         self.asked = None  # what it asks for or about now, until answered
         self.answer_given = None
         self.answered = threading.Condition()
@@ -408,7 +418,14 @@ class Turn:
             if reason:
                 raise Failed(reason)
             if not self.stopped:
-                self.start(self.answer)
+                try:
+                    self.start(self.answer)
+                except Gone:
+                    if not self.anew:
+                        raise
+                    self.session, self.text = None, self.anew()
+                    if not self.stopped:
+                        self.start(self.answer)
         except Failed as e:
             event = {"error": str(e)} | ({"resetsAt": e.resets} if e.resets else {})
         except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
@@ -471,7 +488,8 @@ class Turn:
                     finally:
                         guard.stdin.write(b".")
             finally:
-                p.stdin.close()
+                with contextlib.suppress(OSError):  # it may have ended without reading all it was sent
+                    p.stdin.close()
                 try:
                     p.wait(timeout=1)
                 except subprocess.TimeoutExpired:
@@ -479,7 +497,8 @@ class Turn:
 
     def send(self, message: dict) -> None:
         assert self.process  # only what start() runs sends and reads
-        print(json.dumps(message), file=self.process.stdin, flush=True)
+        with contextlib.suppress(OSError):  # it has ended, and read() finds out why
+            print(json.dumps(message), file=self.process.stdin, flush=True)
 
     def read(self) -> dict:
         assert self.process and self.process.stdout
@@ -512,6 +531,9 @@ class Turn:
     def wrote(self, key: str) -> None:
         """Count the files of a use of a tool as written, now that it is done."""
         self.edited.update((self.folder / path).resolve() for path in self.edits.pop(key, ()) if path)
+
+    def gone(self) -> Gone:
+        return Gone(f"{AGENTS[self.agent][0]} no longer has this conversation. Start a new one.")
 
     def failed(self, message: str) -> None:
         """Do not put program diagnostics, which may contain private settings, on the page."""
@@ -631,6 +653,8 @@ class Turn:
                             w.get("resetsAt"),
                         )
             elif kind == "result":
+                if m.get("startup_failure_reason") == "resume_target_not_found":
+                    raise self.gone()
                 if m.get("is_error") or m.get("subtype") != "success":
                     self.failed(m.get("result") or m["subtype"])
                 if self.schema:
@@ -801,6 +825,8 @@ class RPC:
                 if "error" in m:
                     if self.turn.agent != "codex" and m["error"].get("code") == -32000:  # ACP auth_required
                         raise Failed(sign_in(self.turn.agent))
+                    if self.turn.session and not self.live and NOT_FOUND.search(m["error"]["message"]):
+                        raise self.turn.gone()
                     self.turn.failed(m["error"]["message"])
                 return m["result"]
 
@@ -1115,12 +1141,7 @@ class ACP(RPC):
         caps = self.hello()
         params = {"cwd": str(turn.folder), "mcpServers": []}
         if turn.session:
-            if "resume" in caps.get("sessionCapabilities", {}):
-                session = self.call("session/resume", sessionId=turn.session, **params)
-            elif caps.get("loadSession"):
-                session = self.call("session/load", sessionId=turn.session, **params)
-            else:
-                raise Failed("This agent cannot continue the conversation. Start a new one.")
+            session = self.resumed(caps, params)
             self.session = turn.session
         else:
             session = self.call("session/new", **params)
@@ -1167,6 +1188,18 @@ class ACP(RPC):
                 return
             texts, shown = [NO_TOOLS if turn.schema else REFUSED], []
         raise Failed(f"{AGENTS[turn.agent][0]} kept trying what was not allowed. Try asking in another way.")
+
+    def resumed(self, caps: dict, params: dict) -> dict:
+        """Go on with the session. Antigravity says only when loading it that it is gone."""
+        ways = ["session/resume"] * ("resume" in caps.get("sessionCapabilities", {}))
+        ways += ["session/load"] * bool(caps.get("loadSession"))
+        for way in ways:
+            try:
+                return self.call(way, sessionId=self.turn.session, **params)
+            except Failed:
+                if way == ways[-1]:
+                    raise
+        raise Failed("This agent cannot continue the conversation. Start a new one.")
 
     def form(self, fields: dict) -> dict:
         """Put a form to the student, and give what they filled in. A question is a field with choices, and

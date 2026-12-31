@@ -614,6 +614,9 @@ The first question of what starts says which conversation offered it and which r
 An answer may ask a question with choices, which is checked in the browser and not kept. Of any other question the
 panel shows the text (`questions.in_answer`): quizzes, exams and what is marked or kept are files.
 
+An agent may have removed a session by itself, as Claude Code does after about 30 days. `Turn` then starts a new one
+with `anew`: what the conversation held so far (`history`, its latest `HISTORY` characters) and the pages the question is about.
+
 ### What comes with a question
 
 `context.given` supplies the pages a question is about. At the start of a session it
@@ -761,6 +764,7 @@ Each event in a conversation has `at` and one of the following sets of fields.
 | `end` | `done` or `stopped`; with `score`, the marks of an exam's answer; with `broken`, the practice files the Library still cannot show; with `transcribed` or `copied`, the files a job made |
 | `error` | what went wrong, in place of `end`; with `resetsAt` when a used-up limit is why |
 | `resume` | when the conversation continues by itself, or 0 when that was canceled |
+| `given` | what a new session was sent of the pages, when the agent had lost the one before |
 
 ### Agents
 
