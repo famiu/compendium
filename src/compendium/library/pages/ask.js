@@ -1012,12 +1012,17 @@ window.libraryAsk = (() => {
       go.onclick = () => { Object.assign(state, { c: c.id, refs: [] }); keep(); show(); };
       const x = iconButton('Delete this conversation', BIN);
       x.onclick = async () => {
-        if (!await askNear({ title: 'Delete this conversation?', note: 'This can’t be undone.', action: 'Delete', danger: true })) return;
-        try { await call('delete', { c: c.id }); } catch (e) { say(e.message, null, true); return; }
+        const name = agents?.agents.find(a => a.id === c.agent)?.name || 'your agent';
+        if (!await askNear({ title: 'Delete this conversation?', note: `It’s also deleted from ${name}. This can’t be undone.`, action: 'Delete', danger: true })) return;
+        row.hidden = true;  // the agent can take seconds to delete its copy
+        let left;
+        try { ({ left } = await call('delete', { c: c.id })); } catch (e) { row.hidden = false; say(e.message, null, true); return; }
         if (state.c === c.id) { state.c = null; keep(); }
-        past();
+        if ($('.ask-past', log)) await past();
+        if (left) say(`The conversation is deleted from Compendium, but ${left} couldn’t delete its copy.`, null, true);
       };
-      return make('li', {}, go, x);
+      const row = make('li', {}, go, x);
+      return row;
     })) : make('p', { textContent: 'None yet.' }));
     log.scrollTop = 0;
   }
@@ -1246,7 +1251,7 @@ window.libraryAsk = (() => {
   }
   addEventListener('pageshow', e => { if (e.persisted) begin(); });
   begin();
-  const showOne = c => { Object.assign(state, { c, refs: [] }); keep(); open(); };
+  const showOne = c => { Object.assign(state, { c, refs: [] }); keep(); open(); look(); };
   const problemOf = node => {
     const { number, id } = (node.closest ? node : node.parentElement).closest('section.problem')?.dataset || {};
     return id && { number: +number, id };

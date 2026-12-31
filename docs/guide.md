@@ -352,7 +352,7 @@ for a quiz. Your agent links to any guide or quiz it makes.
 
 You can close the page or start another conversation while your agent works. A dot
 on **Ask** pulses while you wait and stays lit until you open the answer. Press the
-clock to see earlier conversations.
+clock to see earlier conversations. Deleting one there also deletes your agent's own copy of it.
 
 For a lot of work at once, such as review material for every final, describe it all in one
 conversation. Your agent answers with a list of conversations, one for each piece. Click one to
@@ -394,6 +394,9 @@ where your agent wrote it down, why the others are not.
 Improve a written answer and check again, or press **Continue in Ask** to talk about it. To have
 another model check your answers, press its name beside **Check**. Changing this model leaves your model in **Ask** unchanged. **Clear feedback** removes
 the feedback, and the next check starts over without your earlier attempts.
+
+The conversation behind a check is deleted a week after you last used it, or 30 days for an exam answer. Your answer and its
+feedback stay on the page, and you can still check again or continue in Ask. Conversations you continued in Ask stay until you delete them.
 
 ### Taking a mock exam
 

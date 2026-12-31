@@ -1228,6 +1228,7 @@ def main(argv: list[str]) -> None:
             try:
                 lib.ask.resume(lib.renderer)
                 lib.ask.advance(lib.renderer)
+                lib.ask.end_unused()
             except OSError as e:
                 print(f"a conversation could not continue: {e}", file=sys.stderr)
             if idle:

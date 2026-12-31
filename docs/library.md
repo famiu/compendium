@@ -567,8 +567,7 @@ turn running. Several conversations can be answered at once. Any of them may edi
 files: agents are told to read a file again right before editing it and change only what they need to.
 If the server dies during a turn, a helper watching a pipe from the server
 ends the child process. On starting, the server marks unfinished turns
-interrupted. The next question continues the saved session. Deleting a
-conversation deletes the Library's copy. The agent keeps its own history. While it answers, a conversation
+interrupted. The next question continues the saved session. While it answers, a conversation
 has a scratch directory, `.compendium/scratch/<id>/`, since agents may read only in the compendium folder.
 
 The Ask panel (`ask.html`, `ask.js`) floats over the right side without moving
@@ -614,6 +613,28 @@ The first question of what starts says which conversation offered it and which r
 An answer may ask a question with choices, which is checked in the browser and not kept. Of any other question the
 panel shows the text (`questions.in_answer`): quizzes, exams and what is marked or kept are files.
 
+### How long conversations are kept
+
+The agent keeps a copy of its own, the session, which holds all it has read. The Library's file is the conversation,
+and the session only continues it. There are three kinds:
+
+| Kind | Used for | Kept |
+|---|---|---|
+| One-off | replies in a form (`agents.reply`, `readings.py`) and listing models | neither copy |
+| Temporary | checks of answers (`Conversation.temporary`) | until the page no longer needs it (`end`), or 7 days after its last question, 30 for an exam's answer (`Conversations.end_unused`) |
+| Persistent | Ask, and the agent's jobs | until the student deletes it |
+
+`Conversations.end` deletes both copies, with every session that an edited or lost one left behind. One that is being answered
+is stopped first. **Continue in Ask** makes a temporary conversation persistent, with the same session (`kept`).
+
+`agents.forget` deletes a session by its exact id, which must look like one:
+
+- Codex and OpenCode have a request for it (`thread/delete`, `session/delete`).
+- Antigravity has only a command, `agy conversations clean --yes <id>`.
+- Claude Code has neither, so its `<id>.jsonl` and `<id>/` are removed from `projects` in its settings folder, as Anthropic's
+  Agent SDK does. If those files move, nothing is found and its own cleanup removes them later. Before a release, check with the
+  real Claude Code that deleting a conversation removes them.
+
 An agent may have removed a session by itself, as Claude Code does after about 30 days. `Turn` then starts a new one
 with `anew`: what the conversation held so far (`history`, its latest `HISTORY` characters) and the pages the question is about.
 
@@ -636,9 +657,10 @@ are omitted. For other sources, `compendium context` lists course files by topic
 it (`answer_place` in `document.py`): before the first hint or solution, or at the end without either.
 A problem or part with a `numeric` check or `<choices>` has those instead. **Check** asks
 the agent in a conversation of the question's own, which the next attempt goes on in unless another
-agent checks it, and shows what comes back under the box (`libraryAsk.into`). The model is chosen
+agent checks it. That starts its own and ends the first, as do a check that fails or is stopped and **Clear feedback**, once Undo is over. The page shows what comes back under the box (`libraryAsk.into`). The model is chosen
 beside the button (`libraryAsk.chooser`), for every answer, and is what Ask uses until then. Those questions are marked `aside`: the conversation
-joins the list of earlier ones once the student asks something in the panel (**Continue in Ask**). How an answer is judged is in `SKILL.md`,
+joins the list of earlier ones with **Continue in Ask**. The answer and its feedback stay on the page when the conversation has ended,
+and another check or **Continue in Ask** then begins one from them (`reopen`). How an answer is judged is in `SKILL.md`,
 "Checking an answer". The answers and what came back are kept in the browser, by the document
 and the problem's id. The photos in an answer, and each page of a PDF, are kept as
 JPEGs in `.compendium/photos/` (`photos.py`), which git ignores, until they are removed from it.
@@ -678,7 +700,7 @@ responses. Times are Unix seconds.
 
 - `id`, `title` (offered title, agent title or first question), `agent` and `from`.
 - `at`, `model` and `effort` for the latest question.
-- `aside` from the first question and `listed` if any question came from the panel.
+- `aside` from the first question and `listed` if any question came from the panel or the student continued it there.
 - `job` with `name`, `began`, `ended`, `doing` and `asks` for a job.
 - `state` (`idle`, `running`, `queued` or `waiting` for a limit reset), `asks`
   (agent name while awaiting permission or a reply) and `resume` (time or 0).
@@ -718,7 +740,11 @@ responses. Times are Unix seconds.
   to each of its questions and files as `send` takes them, and returns the same. An answer is `{"picked", "typed"}`,
   the numbers of the choices from 0 and the student's own words, both empty for a question left to the agent.
 - POST `stop`, `delete` or `cancel` (of continuing after a limit) takes `{"c"}` and returns `{}`. Sending another question
-  to a busy conversation or deleting it gets status 409.
+  to a busy conversation or deleting it gets status 409. When the agent's copy could not be deleted, `delete` returns
+  `{"left"}`, the agent's name.
+- POST `end` takes `{"c"}` and deletes the conversation if it is temporary, a busy one once it has stopped.
+- POST `reopen` takes `{"c", "agent", "model", "effort", "text", "about", "aside": "answer", "said"}` and returns `{"c"}`: the same
+  conversation, or when it has ended, a new one that holds the question and `said`, the feedback. With `keep`, it joins Ask's.
 - GET `events?c=<id>&after=<count>` sends server-sent events. Each message is
   `{"events": [...], "state"}`, first with the events after the count given
   (default 0), then with new events and changes of state. Its id is the total
@@ -765,6 +791,7 @@ Each event in a conversation has `at` and one of the following sets of fields.
 | `error` | what went wrong, in place of `end`; with `resetsAt` when a used-up limit is why |
 | `resume` | when the conversation continues by itself, or 0 when that was canceled |
 | `given` | what a new session was sent of the pages, when the agent had lost the one before |
+| `kept` | the student continued the check of an answer in Ask |
 
 ### Agents
 
