@@ -1,4 +1,4 @@
-/* How you study, in Settings and in setup (study_page.py): the list, and the box to say it in. */
+/* How you study, in Settings and in setup (study_page.py): the questions, and the instructions under each. */
 .study .line { font-weight: 400; }
 /* A line is written in where it stands: the field is as high as its text, which ::after repeats. */
 .study .words { position: relative; display: grid; flex: 1; min-width: 0; }
@@ -10,24 +10,39 @@
 .study .words > textarea:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
 .study .is-gone .words { color: var(--ink-3); text-decoration: line-through; }
 .study .is-gone textarea { text-decoration: line-through; }
-.study .add { padding: .625rem 0; }
-.study .line + .add { border-top: 1px solid var(--rule-soft); }
-.study .add[hidden] { display: none; }
-.study .notice { margin: 0 0 .75rem; }
-.what { display: flex; align-items: baseline; justify-content: space-between; margin: 1.5rem 0 .625rem; font-size: var(--fs-ui); }
+.study .line { flex-wrap: wrap; column-gap: 1rem; row-gap: 0; }
+.study .line > .icon-btn { order: 1; }
+.study :is(.why, .unsure) { display: flex; gap: .375rem; font-size: var(--fs-fine); font-weight: 500; }
+.study :is(.why, .unsure) svg { flex: none; width: .875rem; height: .875rem; }
+.study .line > .why { flex: none; align-items: center; color: var(--amber); text-decoration: none; opacity: 1; }
+/* All the questions at once. */
+.questions .fields { gap: 1.375rem; }
+.questions .field > span { margin-bottom: .5rem; color: var(--ink); font-size: var(--fs-ui); font-weight: 600; }
+.questions .input { min-height: 4rem; max-height: 14rem; font-size: var(--fs-ui); resize: none; field-sizing: content; }
+.questions .notice { margin: 1.25rem 0 0; }
+.questions .sends { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-top: 1.25rem; }
+.questions .busy { margin-top: 1.25rem; }
+.study .instead .act { margin-left: 0; }
+/* A question and its instructions. */
+.group { padding-block: 1rem .25rem; }
+.group h2 { margin-bottom: .125rem; }
+.group .was { margin: .5rem 0; padding-left: .75rem; border-left: 2px solid var(--rule-strong); font-size: var(--fs-ui); white-space: pre-line; overflow-wrap: anywhere; }
+.group .was small { display: block; color: var(--ink-3); font-size: var(--fs-fine); font-weight: 500; }
+.group .already { color: var(--ink-3); font-size: var(--fs-small); }
+.group .unsure { margin: .375rem 0 .125rem; color: color-mix(in oklab, var(--blue) 40%, var(--ink-2)); }
+.group .unsure svg { margin-top: .1875rem; }
+.group-acts { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; padding: .625rem 0 .75rem; }
+.group-acts .act:disabled { color: var(--ink-3); text-decoration: none; cursor: default; }
+.line + :is(.group-acts, .asking) { border-top: 1px solid var(--rule-soft); }
+.asking { padding: .875rem 0 1rem; scroll-margin-block: 6rem; }  /* clear of the bars at the top and foot of the window */
+.asking .notice { margin: 0 0 .625rem; }
+.what { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: .625rem; font-size: var(--fs-ui); }
 .what b { font-weight: 600; }
 .what button { padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--fs-small)/1.4 var(--f-ui); cursor: pointer; }
 .what button:hover { color: var(--accent); }
-.said :is(.give, .busy) { background: var(--panel); }
-.said textarea { min-height: 4.5rem; }
-/* Clear of the bars at the top and foot of the window. */
-.study > * { scroll-margin-block: 6rem; }
-.study .instead .act { margin-left: 0; }
-.panel + .said { margin-top: 1.25rem; }
 
 @media (max-width: 600px) {
-  .said { margin-inline: calc(-4% / .92); padding: 1rem 4vw; border-block: 1px solid var(--rule); background: var(--panel); }  /* as .panel */
-  .said :is(.give, .busy) { background: var(--paper); }
+  .study .line > .why { order: 2; flex-basis: 100%; margin-top: .25rem; }  /* below the line, where there is room */
 }
 @media (prefers-reduced-motion: no-preference) {
   .study .line.is-fresh { animation: drop .16s ease-out; }

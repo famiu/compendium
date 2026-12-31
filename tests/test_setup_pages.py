@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from compendium import config, resolve
+from compendium import config, habits, resolve
 from compendium.library import agents_page, server, setup_pages, studies
 
 STUDIES = {
@@ -144,7 +144,8 @@ class Setup(unittest.TestCase):
         self.lib.ask.chats[chat.path.stem] = chat
         chat.events = [{"ask": "", "agent": "claude", "aside": "degree", "about": [], "queued": True, "at": 1.0}]
         self.assertIn("data-study", self.get("/setup/study"))
-        self.assertEqual(self.post("study", lines=["Explain with worked examples."], version=""), "/setup/degree")
+        groups = {key: [] for key in (*habits.GROUPS, "other")} | {"explanations": ["Explain with worked examples."]}
+        self.assertEqual(self.post("study", groups=groups, version=""), "/setup/degree")
         self.assertIn("Explain with worked examples.", (self.data / "AGENTS.md").read_text(encoding="utf-8"))
         self.assertIn("data-next>Continue", self.get("/setup/degree"))  # its job was begun
         self.post(next="degree")

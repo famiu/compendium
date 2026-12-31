@@ -490,7 +490,7 @@ with `Refused.at`. Only errors without a field appear below the form.
 
 - **Your studies** (`studies.py`): `Degree.yaml`, and `site.name` and `site.dates` in the config. `site.dates` chooses the order of day and month and the clock
   for all pages (`dates.py`, `dates.js`); files keep ISO dates.
-- **How you study** (`study_page.py`): the list under `## How I study` in `AGENTS.md`. The agent makes it from what the student says, and the page only saves what the student accepts.
+- **How you study** (`study_page.py`): the instructions under `## How I study` in `AGENTS.md`, each under the heading of the question it answers (`habits.GROUPS`). Lines under none of these headings are shown as “Other instructions”. The agent makes up to three from each answer. One request covers all the answers, or later those of one question. The agent is given every other line, so that it repeats none and names those a new one contradicts, which the page crosses out. The page only saves what the student accepts.
 - **Agents** (`agents_page.py`): which agents are ready, checked again while the page is open, and how to install and sign in to the others.
 - **Calendar** (`calendar_page.py`): publishes the calendar through `gh`, and has its address and reminders. While it is off, what is still to do first is checked again while the page is open. A saved term or Your studies publishes it again in the background.
 - **Password** (`login.py`): see "Password".

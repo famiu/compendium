@@ -14,6 +14,6 @@
   .btn-skip { position: absolute; top: -.625rem; right: 0; }
 }
 .head .kicker { margin-bottom: .5rem; }
-/* The list of how you study is saved, not skipped, and nothing leads away while it is being changed. */
-[data-step="study"]:has(.panel, .busy) .btn-skip, [data-step="study"]:has(.panel):has(.give, .busy) .btn-back { display: none; }
+/* The instructions on how you study are saved, not skipped, and nothing leads away while they are being changed. */
+[data-step="study"]:has(.group, .busy) .btn-skip, [data-step="study"]:has(.give, .busy) .btn-back { display: none; }
 .results:empty { display: none; }

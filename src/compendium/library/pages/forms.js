@@ -14,7 +14,8 @@
 //     server refused at its field and gives whether it has one
 //   forms.busy(title, about, stop) makes the box shown while an agent works, with Stop
 //   forms.give(kept, {…}) makes the box (give.js) for what an agent is to read, text and photos, which stays in
-//     kept, {text, files: [{name, photos}]}; forget(kept) empties it
+//     kept, {text, files: [{name, photos}]}; forget(kept) empties it. With files: false it takes text alone
+//   forms.sender({…}) makes what stands at the foot of that box, or under several: the model chosen and the button that sends
 //   forms.read(what, kept, choice, more) has the agent read it (readings.py), with more for the server to know:
 //     reply gives what comes back, {error} when it failed or null once stop() was called
 const forms = (() => {
@@ -210,23 +211,31 @@ const forms = (() => {
     return box;
   }
 
-  // label says what to write, and is shown in the empty box with hint; button and using name the button that sends
-  // and the one that chooses the model, which is kept for aside; send(choice) gets the choice, null without an agent.
+  // button and using name the button that sends and the one that chooses the model, which is kept for aside;
+  // send(choice) gets the choice, null without an agent.
   const choosers = {};
-  function give(kept, { label, hint = false, rows = 2, button, using, aside, send }) {
-    const files = make('div', { className: 'files-in' }), text = make('textarea', { rows, placeholder: hint ? label : '' }), pick = make('input', { type: 'file', accept: 'image/*,.heic,.heif,.pdf', multiple: true, hidden: true });
-    text.setAttribute('aria-label', label);
-    const clip = make('button', { type: 'button', className: 'icon-btn', title: 'Add a photo or PDF', innerHTML: document.querySelector('template[data-clip]').innerHTML });
-    clip.dataset.clip = '';
-    clip.setAttribute('aria-label', clip.title);
+  function sender({ button, using, aside, send }) {
     const model = make('button', { type: 'button', className: 'ask-using', title: using, hidden: true }), go = make('button', { type: 'button', className: 'btn btn-primary btn-small', textContent: button, onclick: async () => { const choice = await choosers[aside].choice(); if (go.isConnected) send(choice); } });
+    const foot = make('div', { className: 'sends' });
     model.setAttribute('aria-expanded', 'false');
-    const foot = make('div'), box = make('div', { className: 'give' });
-    foot.append(clip, model, go);
-    box.append(files, text, foot, pick);
+    foot.append(model, go);
+    choosers[aside] ??= libraryAsk.chooser(aside, '.sends .ask-using');
+    queueMicrotask(choosers[aside].show);  // once it is in the page
+    return { foot, go };
+  }
+  // label says what to write, and is shown in the empty box with hint; the rest is as for sender.
+  function give(kept, { label, hint = false, rows = 2, files: takes = true, ...sending }) {
+    const files = make('div', { className: 'files-in' }), text = make('textarea', { rows, placeholder: hint ? label : '' }), { foot, go } = sender(sending), box = make('div', { className: 'give' });
+    text.setAttribute('aria-label', label);
+    box.append(files, text, foot);
+    if (takes) {
+      const pick = make('input', { type: 'file', accept: 'image/*,.heic,.heif,.pdf', multiple: true, hidden: true }), clip = make('button', { type: 'button', className: 'icon-btn', title: 'Add a photo or PDF', innerHTML: document.querySelector('template[data-clip]').innerHTML });
+      clip.dataset.clip = '';
+      clip.setAttribute('aria-label', clip.title);
+      foot.prepend(clip);
+      box.append(pick);
+    }
     giveBox(box, { kept, add: photo, forget: drop, changed: () => { go.disabled = !kept.text.trim() && !kept.files.length; } });
-    choosers[aside] ??= libraryAsk.chooser(aside, '.give .ask-using');
-    queueMicrotask(choosers[aside].show);  // once the box is in the page
     return box;
   }
   async function photo(file) {
@@ -247,5 +256,5 @@ const forms = (() => {
   }
 
   days();
-  return { post, say, wrong, refused, day, days, said, clock, busy, give, forget, read: reading };
+  return { post, say, wrong, refused, day, days, said, clock, busy, sender, give, forget, read: reading };
 })();

@@ -101,7 +101,7 @@ Talk to the user in the language they use. Write what you make for a course in t
 
 ### The user's preferences
 
-`AGENTS.md` outranks this skill's defaults. When the user says how they want something done from now on, such as which sources they trust or what should happen with their notes, add it there as a plain sentence, creating the file when it is missing, and tell them. How they learn best and want things explained or practised goes in the list under `## How I study`, one plain sentence to a line (`- `), which the site shows them in Settings; add the heading when it is missing. A wish for the task at hand alone is not recorded. Where you cannot write in the compendium folder, give them the sentence to add.
+`AGENTS.md` outranks this skill's defaults. When the user says how they want something done from now on, such as which sources they trust or what should happen with their notes, add it there as a plain sentence, creating the file when it is missing, and tell them. How they take notes, learn best and want things explained or practised goes under `## How I study`, one plain sentence to a line (`- `), which the site shows them in Settings. Put each line under the heading it is about: `### Notes`, `### Explanations`, `### Practice and exams`, or `### Always and never` for what agents should do or avoid whenever they help with studying. What fits none goes above the first of these. Add a heading when it is missing. A wish for the task at hand alone is not recorded. Where you cannot write in the compendium folder, give them the sentence to add.
 
 ### New files
 
