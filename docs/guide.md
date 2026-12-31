@@ -158,7 +158,7 @@ You can add PDFs, photos, Word and PowerPoint files, plain text and other format
 For audio or video, provide captions or a transcript. Your agent can't process
 the recording itself.
 
-It helps to include the course in the file name and, for notes, the class date
+It helps to include the course in the file name and, for notes of one class, its date
 (`Chemistry 2 2030-03-05.pdf`).
 
 If something you ask for needs a file that's still waiting there, your agent tells you first.
@@ -166,9 +166,13 @@ To have it process new files without asking, tell it once.
 
 ## Class notes
 
-Scans, photos, typed notes and exports from a notebook app all work. You can keep one
-file per class or per topic. If you export the whole notebook after each class, your
-agent files only what's new.
+Scans, photos, typed notes and exports from a notebook app all work, however you organize
+them: by class, chapter, week or lecture number, or all in one notebook. If you export the
+whole notebook after each class, your agent files only what's new.
+
+Notes with a class date are filed by that date, and others by the name you gave them, such as
+`Chapter 3` or `Lecture 5`. You don't have to date every class. When undated notes could be from
+several classes, your agent files them under their title and asks which class they're from.
 
 Number photos from the same class in page order (`Chemistry 2 1.jpg`, `Chemistry 2 2.jpg`).
 For someone else's notes, end the file name with `_External_<Name>`. For photos in
