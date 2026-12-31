@@ -21,14 +21,17 @@
     const cross = make('button', { type: 'button', className: 'icon-btn' }), row = make('div', { className: 'line' }, field, cross);
     const grow = () => { field.dataset.text = words.value || words.placeholder; };
     words.setAttribute('aria-label', 'Instruction');
-    words.oninput = grow;
+    words.oninput = () => { grow(); row.against = []; settle(); };
     words.onkeydown = e => {
       if (e.key !== 'Enter' || e.isComposing) return;
       e.preventDefault();
       if (words.value.trim() && !words.readOnly) group.add(row);
     };
-    // clash is whether a new instruction contradicts it, which is why it is crossed out.
-    row.cross = (gone, clash = false) => {
+    // made is the text an agent wrote for it since the page was opened, and against the made of the ones that contradict
+    // it, which cross it out for as long as any of them stays (settle).
+    row.made = '';
+    row.against = [];
+    row.cross = (gone, clash = false) => {  // clash says why it is crossed out
       row.querySelector('.why')?.remove();
       if (clash) field.after(make('p', { className: 'why', innerHTML: draw(WARN) + 'Contradicts a new instruction' }));
       row.classList.toggle('is-gone', gone);
@@ -37,10 +40,12 @@
       cross.title = gone ? 'Undo' : 'Remove';
       cross.setAttribute('aria-label', cross.title);
     };
-    cross.onclick = () => { if (words.value.trim()) row.cross(!row.matches('.is-gone')); else row.remove(); };
+    cross.onclick = () => { row.against = []; if (words.value.trim()) row.cross(!row.matches('.is-gone')); else row.remove(); settle(); };
     row.hold = held => { words.readOnly = cross.disabled = held; };
-    row.now = () => ({ text: words.value, gone: row.matches('.is-gone'), clash: !!row.querySelector('.why') });
-    row.text = () => row.matches('.is-gone') ? '' : words.value.trim().replace(/\s+/g, ' ');
+    row.clashes = () => !!row.querySelector('.why');
+    row.now = () => ({ text: words.value, gone: row.matches('.is-gone'), clash: row.clashes(), made: row.made, against: row.against });
+    row.words = () => words.value.trim().replace(/\s+/g, ' ');
+    row.text = () => row.matches('.is-gone') ? '' : row.words();
     row.cross(false);
     grow();
     return row;
@@ -62,9 +67,14 @@
     g.rows = () => [...el.querySelectorAll('.line')];
     g.lines = () => g.rows().map(r => r.text()).filter(Boolean);
     g.fill = all => {
-      const had = g.lines();
-      g.rows().forEach(r => r.remove());
-      under.before(...all.map(text => { const row = line(g, text); if (listed && !had.includes(text)) row.classList.add('is-fresh'); return row; }));
+      const had = new Map(g.rows().map(r => [r.text(), r.made]));
+      g.rows().forEach(r => { if (!r.clashes()) r.remove(); });
+      under.before(...all.map(text => {
+        const row = line(g, text), fresh = listed && !had.has(text);
+        row.made = fresh ? text : had.get(text) || '';
+        row.classList.toggle('is-fresh', fresh);
+        return row;
+      }));
     };
     g.add = after => {
       const row = line(g);
@@ -80,7 +90,7 @@
         const tell = data.agent && key !== 'other' ? [act(change, () => ask(g))] : [], add = act('Add instruction', () => g.add());
         under.className = 'group-acts';
         under.replaceChildren(...has ? [add, ...tell] : [...tell, add]);
-        for (const b of tell) b.disabled = busy;
+        for (const b of [add, ...tell]) b.disabled = busy;
         return;
       }
       const label = has ? 'What should change?' : question;
@@ -92,7 +102,6 @@
     g.wait = stop => {
       under.className = 'asking';
       under.replaceChildren(forms.busy('Updating your instructions', '', stop));
-      g.rows().forEach(r => r.hold(true));
     };
     g.focus = () => under.querySelector('.act')?.focus({ preventScroll: true });
     g.kept = kept;
@@ -102,6 +111,14 @@
   }
   const groups = data.groups.map(group), questions = groups.filter(g => g.key !== 'other');
   const all = () => Object.fromEntries(groups.map(g => [g.key, g.lines()]));
+  // Crosses out what a new instruction contradicts while that one stays, and takes it back once it is gone.
+  function settle() {
+    const rows = groups.flatMap(g => g.rows()), there = new Set(rows.filter(r => r.text()).map(r => r.made));
+    for (const r of rows) {
+      const clash = r.against.some(made => there.has(made));
+      if (clash !== r.clashes()) r.cross(clash, clash);
+    }
+  }
 
   function ask(g) {
     const was = asking;
@@ -115,12 +132,13 @@
   }
 
   // ----- the agent -----
-  // Has it make the lines of what was said, {group: text}. stopped() is called when the student stops it.
+  // Has it make the lines of what was said, {group: text}, from the ones given, {group: lines}. The student can stop it,
+  // which calls stopped(), and change no instruction until then, since what it finds is about those.
   // Gives what it found, {error} to show, or null once stopped.
-  async function agent(choice, said, wait, stopped) {
+  async function agent(choice, said, given, wait, stopped) {
     if (!choice) return { error: 'No agent is ready to write your instructions.' };
-    const reading = forms.read('study', { text: '', files: [] }, choice, { said, groups: all() });
-    const done = held => { busy = held; save.hidden = held || !listed; };
+    const reading = forms.read('study', { text: '', files: [] }, choice, { said, groups: given });
+    const done = held => { busy = held; save.hidden = held || !listed; groups.forEach(g => g.rows().forEach(r => r.hold(held))); };
     done(true);
     wait(() => { reading.stop(); done(false); stopped(); });
     const found = await reading.reply;
@@ -128,23 +146,24 @@
     done(false);
     return found.lines || found.error ? found : { error: 'Your agent’s reply couldn’t be used. Try again, or choose another agent below.' };
   }
-  function clashes({ conflicts }) {
-    for (const g of groups) for (const r of g.rows()) if (conflicts.includes(r.text())) r.cross(true, true);
-  }
   async function redo(g, choice) {
     const text = g.kept.text.trim(), had = g.lines(), others = groups.filter(o => o !== g);
-    const again = problem => { g.rows().forEach(r => r.hold(false)); others.forEach(o => o.show()); g.show(problem); };
-    const found = await agent(choice, { [g.key]: text }, stop => { g.wait(stop); others.forEach(o => o.show()); }, again);
+    const again = problem => { others.forEach(o => o.show()); g.show(problem); };
+    // What only this group contradicts is given to the agent too, since that can end with its new instructions.
+    const mine = g.rows().map(r => r.made), open = r => r.text() || (r.clashes() && r.against.every(m => mine.includes(m)) ? r.words() : '');
+    const given = Object.fromEntries(groups.map(o => [o.key, o === g ? had : o.rows().map(open).filter(Boolean)]));
+    const found = await agent(choice, { [g.key]: text }, given, stop => { g.wait(stop); others.forEach(o => o.show()); }, again);
     if (!found) return;
     if (found.error) { again(found.error); return; }
     const lines = found.lines[g.key], same = lines.join('\n') === had.join('\n');
     g.answer = text;
     g.about = !same ? '' : found.covered.includes(g.key) ? 'covered' : had.length ? 'same' : 'unclear';
-    g.rows().forEach(r => r.hold(false));
     if (!lines.length) g.rows().forEach(r => r.cross(true)); else if (!same) g.fill(lines);
     if (g.about !== 'same') g.kept.text = '';
     asking = null;
-    clashes(found);
+    const made = g.rows().filter(r => r.text() && !had.includes(r.text())).map(r => r.made);
+    for (const r of others.flatMap(o => o.rows())) if ((r.text() || r.clashes()) && found.conflicts.includes(r.words())) r.against = [...r.against, ...made];
+    settle();
     groups.forEach(o => o.show());
     g.focus();
   }
@@ -174,7 +193,7 @@
   }
   async function create(choice) {
     const answered = questions.filter(g => g.answer.trim());
-    const found = await agent(choice, Object.fromEntries(answered.map(g => [g.key, g.answer.trim()])), stop => {
+    const found = await agent(choice, Object.fromEntries(answered.map(g => [g.key, g.answer.trim()])), all(), stop => {
       root.querySelectorAll('textarea').forEach(t => { t.readOnly = true; });
       root.querySelector('.sends').replaceWith(forms.busy('Creating your instructions', '', stop));
       root.querySelectorAll('.notice, .instead').forEach(e => e.remove());
@@ -207,7 +226,7 @@
       Object.assign(g, { answer, about });
       g.kept.text = text;
       g.fill(lines.map(l => l.text));
-      g.rows().forEach((r, n) => r.cross(lines[n].gone, lines[n].clash));
+      g.rows().forEach((r, n) => { const { gone, clash, made, against } = lines[n]; Object.assign(r, { made, against }); r.cross(gone, clash); });
     });
     made = was.made;
     if (!was.listed) { start(); return; }
