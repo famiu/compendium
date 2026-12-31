@@ -22,10 +22,21 @@ from compendium.engine import engine
 from compendium.library import ask, server
 
 FAKE = r'''
-import json, os, queue, sys, threading, time
+import json, os, queue, sys, threading, time, uuid
 from pathlib import Path
 
 agent, *args = sys.argv[1:]
+sessions = Path(os.environ["CLAUDE_CONFIG_DIR"], "projects", agent)
+def saved(key):
+    return sessions / f"{key}.jsonl"
+if args[0] == "conversations":
+    assert args[1:3] == ["clean", "--yes"] and len(args) == 4
+    if not saved(args[3]).exists():
+        sys.exit(f'Error: conversation "{args[3]}" not found')
+    if "stuck" in os.environ:
+        sys.exit("Error: the database is locked")
+    saved(args[3]).unlink()
+    sys.exit()
 if args[0] in ("auth", "login"):
     print(json.dumps({"loggedIn": "signed-out" not in os.environ}))
     sys.exit(int("signed-out" in os.environ))
@@ -33,7 +44,16 @@ if "--help" in args:
     print("  acp    Start ACP")
     sys.exit()
 
-session = "our-session"
+session = str(uuid.uuid4())
+def begin(key=None):
+    """Start a session, or go on with one unless it is gone."""
+    global session
+    session = key or session
+    if key and not saved(key).exists():
+        return False
+    sessions.mkdir(parents=True, exist_ok=True)
+    saved(session).touch()
+    return True
 answering = False
 def read():
     m = json.loads(input())
@@ -163,8 +183,11 @@ if agent == "claude":
     quiz(text)
     assert (args[args.index("--model") + 1] == "big") if text.endswith("with big") else "--model" not in args
     assert not text.endswith("with big") or args[args.index("--effort") + 1] == "high"
-    if text.endswith("again"):
-        assert args[args.index("--resume") + 1] == session
+    resumed = args[args.index("--resume") + 1] if "--resume" in args else None
+    if not begin(resumed):
+        send(type="result", subtype="error_during_execution", is_error=True, startup_failure_reason="resume_target_not_found")
+        sys.exit(1)
+    assert resumed or not text.endswith("again")
     send(type="system", subtype="init", session_id=session)
     for t in titles:
         assert t["subtype"] == "generate_session_title"
@@ -213,9 +236,20 @@ if agent == "codex":
                             supportedReasoningEfforts=[dict(reasoningEffort=e) for e in ("low", "high", "ultra")]) for n in ("small", "big")])
         reply(request("config/read"), config=dict(model=None))
         sys.exit()
+    if m["method"] in ("thread/delete", "thread/resume") and not begin(p["threadId"]):
+        send(id=m["id"], error=dict(code=-32600, message="no rollout found for thread id " + session))
+        sys.exit()
+    if m["method"] == "thread/delete":
+        if "stuck" in os.environ:
+            send(id=m["id"], error=dict(code=-32603, message="database is locked"))
+            sys.exit()
+        saved(session).unlink()
+        reply(m)
+        sys.exit()
     assert (p["sandbox"], p["approvalPolicy"], p["approvalsReviewer"]) == ("workspace-write", "on-request", "auto_review")
     assert p["config"]["web_search"] == "disabled" and "model" not in p and "# Compendium" in p["developerInstructions"]
-    resumed = m["method"] == "thread/resume" and p["threadId"] == session
+    resumed = m["method"] == "thread/resume"
+    begin()
     reply(m, thread=dict(id=session))
     m = request("turn/start")
     text = m["params"]["input"][0]["text"]
@@ -265,9 +299,25 @@ else:
     if agent == "opencode":
         cfg = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
         assert cfg["model"] == "my-choice" and cfg["permissions"][0]["effect"] == "ask"
-    reply(m, agentCapabilities=dict(loadSession=True, sessionCapabilities=dict(delete={})))
+    reply(m, agentCapabilities=dict(loadSession=True, sessionCapabilities=dict(delete={}) if agent == "opencode" else dict(resume={})))
     m = read()
-    resumed = m["method"] == "session/load" and m["params"]["sessionId"] == session
+    if m["method"] == "session/delete":
+        assert agent == "opencode"
+        if "stuck" in os.environ:
+            send(id=m["id"], error=dict(code=-32603, message="database is locked"))
+        else:
+            saved(m["params"]["sessionId"]).unlink(missing_ok=True)
+            reply(m)
+        sys.exit()
+    resumed = m["method"] != "session/new"
+    if resumed and not begin(m["params"]["sessionId"]):
+        if agent == "antigravity":
+            assert m["method"] == "session/resume"
+            send(id=m["id"], error=dict(code=-32603, message=f"Failed to read session {session}; retry, or load it with session/load"))
+            m = request("session/load")
+        send(id=m["id"], error=dict(code=-32002, message="Session not found: " + session))
+        sys.exit()
+    begin()
     if resumed:
         update(sessionUpdate="agent_message_chunk", content=dict(type="text", text="old"))
     if "acp-login" in os.environ:
@@ -342,17 +392,24 @@ from pathlib import Path
 
 if "--help" in sys.argv:
     sys.exit()
+session = "ses_madeUp0123456789"
+if "conversations" in sys.argv:
+    Path("forgotten").write_text(" ".join(sys.argv[1:]))
+    sys.exit()
 def read():
     return json.loads(input())
 def send(**m):
     print(json.dumps(dict(jsonrpc="2.0", **m)), flush=True)
 def update(**u):
-    send(method="session/update", params=dict(sessionId="s", update=u))
+    send(method="session/update", params=dict(sessionId=session, update=u))
 def say(text):
     update(sessionUpdate="agent_message_chunk", content=dict(type="text", text=text))
 
-send(id=read()["id"], result=dict(agentCapabilities=dict(promptCapabilities=dict(image=True))))
-send(id=read()["id"], result=dict(sessionId="s"))
+send(id=read()["id"], result=dict(agentCapabilities=dict(promptCapabilities=dict(image=True), sessionCapabilities=dict(delete={}))))
+m = read()
+if m["method"] == "session/delete":
+    Path("forgotten").write_text(m["params"]["sessionId"])
+send(id=m["id"], result=dict(sessionId=session))
 prompts, tries = [], int(Path("tries").read_text())
 while True:
     m = read()
@@ -365,7 +422,7 @@ while True:
     say('I will look first. {"lines": ["draft"]}')
     for n, (kind, args) in enumerate([("read", dict(path="Notes.md")), ("execute", dict(command="compendium degree status ."))]):
         update(sessionUpdate="tool_call", toolCallId=str(n), kind=kind, title=kind, rawInput=args)
-        send(id=9, method="session/request_permission", params=dict(sessionId="s", toolCall=dict(toolCallId=str(n), kind=kind, rawInput=args),
+        send(id=9, method="session/request_permission", params=dict(sessionId=session, toolCall=dict(toolCallId=str(n), kind=kind, rawInput=args),
              options=[dict(kind="allow_once", optionId="yes"), dict(kind="allow_always", optionId="always"), dict(kind="reject_once", optionId="no")]))
         assert read()["result"]["outcome"]["optionId"] == "no"
     send(id=m["id"], result=dict(stopReason="cancelled"))
@@ -428,7 +485,14 @@ class Ask(unittest.TestCase):
         fake = self.data / "agent.py"
         fake.write_text(FAKE, encoding="utf-8")
         self.enterContext(mock.patch.object(agents, "program", lambda agent: [sys.executable, str(fake), agent]))
-        self.enterContext(mock.patch.dict(os.environ, OPENCODE_CONFIG_CONTENT='{"model":"my-choice"}'))
+        self.sessions = self.data / "agents" / "projects"  # where the stand-ins keep theirs
+        self.enterContext(
+            mock.patch.dict(
+                os.environ,
+                OPENCODE_CONFIG_CONTENT='{"model":"my-choice"}',
+                CLAUDE_CONFIG_DIR=str(self.sessions.parent),
+            )
+        )
         self.restart()
 
     def restart(self):
@@ -451,9 +515,13 @@ class Ask(unittest.TestCase):
             return chat.events
 
     def test_exam_marking_keeps_the_conversation_and_does_not_repeat_a_submission(self):
+        session = "0f0e0d0c-0b0a-4908-8706-050403020100"
+        (self.sessions / "claude").mkdir(parents=True)
+        (self.sessions / "claude" / f"{session}.jsonl").touch()
+
         def mark(turn):
             self.assertIn("out of 3", turn.instructions)
-            turn.on({"session": "our-session"})
+            turn.on({"session": session})
             turn.on({"text": "Here it is. <score>1.5</sc"})
             turn.on({"text": "ore>\n\nShow the units: $\\frac{1}{2}$ m."})
             turn.on({"end": "done"})
@@ -519,7 +587,7 @@ class Ask(unittest.TestCase):
                 more = self.wait(key)[len(events) :]
                 self.assertEqual(more[-1].get("end"), "done", more)
                 self.assertEqual([e["text"] for e in more if "text" in e], ["café", "!"])
-                self.assertEqual([e["session"] for e in more if "session" in e], ["our-session"])
+                self.assertEqual(len({e["session"] for e in (*events, *more) if "session" in e}), 1)
                 self.assertEqual(self.chats.summaries()[0]["title"], "Named by " + agent)
                 self.assertEqual(self.chats.available()["default"], agent)
 
@@ -1046,6 +1114,41 @@ class Ask(unittest.TestCase):
             self.wait(self.send("opencode", "Hi", key, about=about))
             self.assertIn("It flows.", asked.call_args.args[1])
 
+    def saved(self, agent):
+        return {f.stem for f in (self.sessions / agent).glob("*.jsonl")}
+
+    def test_a_conversation_goes_on_when_the_agent_has_lost_its_session(self):
+        (self.data / "Notes.md").write_text("It flows.", encoding="utf-8")
+        about, turns, begin = [{"path": "Notes.md"}], [], self.chats.ask
+
+        def begun(*args):
+            turns.append(begin(*args))
+            return turns[-1]
+
+        for agent in agents.AGENTS:
+            with self.subTest(agent=agent):
+                key = self.send(agent, "What is heat?", about=about)
+                self.wait(key)
+                lost = self.chats.chats[key].session
+                (self.sessions / agent / f"{lost}.jsonl").unlink()
+                with mock.patch.object(self.chats, "ask", begun):
+                    self.send(agent, "And cold?", key, about=about)
+                    events = self.wait(key)
+                self.assertEqual(events[-1].get("end"), "done", events)
+                self.assertFalse(any("error" in e for e in events))
+                text = turns[-1].text
+                self.assertTrue("It flows." in text and "What is heat?" in text and "café!" in text, text)
+                self.assertTrue(text.endswith("And cold?"), text)
+                self.assertNotEqual(self.chats.chats[key].session, lost)
+                self.send(agent, "again", key, about=about)  # in the new session
+                self.assertEqual(self.wait(key)[-1].get("end"), "done")
+
+    def test_a_new_session_is_told_the_latest_part_of_a_long_conversation(self):
+        events = [{"ask": "First", "about": []}, {"text": "long " * ask.HISTORY}, {"ask": "Last", "about": []}]
+        told = ask.history(events)
+        self.assertTrue(told.startswith("The conversation so far, without its beginning"), told[:99])
+        self.assertTrue("Last" in told and "First" not in told and len(told) < ask.HISTORY + 200)
+
     def test_an_answer_offers_conversations(self):
         course = "Terms/01. Fall 2030/Chemistry, Part 1 [A]"
         (self.data / course).mkdir(parents=True)
@@ -1309,7 +1412,7 @@ class Ask(unittest.TestCase):
             self.chats.resume(self.lib.renderer)
             self.chats.resume(self.lib.renderer)
             self.assertEqual((self.chats.chats[first].state, self.chats.chats[second].state), ("running", "waiting"))
-            self.assertEqual(self.chats.chats[first].turn.session, "our-session")
+            self.assertEqual(self.chats.chats[first].turn.session, self.chats.chats[first].session)
             self.assertEqual(self.wait(first)[-1].get("end"), "done")
             self.chats.resume(self.lib.renderer)
             self.assertEqual(self.wait(second)[-1].get("end"), "done")

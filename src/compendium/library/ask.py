@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import SplitResult, quote, unquote, urlsplit
@@ -91,6 +92,7 @@ COPIES = (
     "Materials/Originals",
     "Work",
 )  # the folders of a course that coursework is copied to
+HISTORY = 100_000  # characters of a conversation that a new session is given: of a longer one, the latest
 REMARK = 200  # characters: what is longer is an answer
 STEP = 400  # characters: what is shorter and comes before a step, the panel puts among the steps (REMARK in ask.js)
 FIXES = 3  # how many times the agent is asked to fix what it made, before the student is told
@@ -590,7 +592,7 @@ class Conversation:
 
 
 def history(events: list[dict]) -> str:
-    """A conversation as text, for an agent that has no session with it."""
+    """A conversation as text, for an agent that has no session with it. Of a long one, only the latest part."""
     out: list[list[str]] = []
     replies = []  # where in out the agent's words since the last question are
     for event in events:
@@ -604,8 +606,10 @@ def history(events: list[dict]) -> str:
         elif "redrawn" in event:
             for n in replies:
                 out[n] = [redrawn("".join(out[n]), event)]
-    said = "".join(piece for part in out for piece in part)
-    return f"The conversation so far{said}\n\nThe student's next message\n" if out else ""
+    said, about = "".join(piece for part in out for piece in part), "The conversation so far"
+    if len(said) > HISTORY:
+        said, about = f"\n\n…{said[-HISTORY:]}", f"{about}, without its beginning, as it is long"
+    return f"{about}{said}\n\nThe student's next message\n" if out else ""
 
 
 def remarks(events: list[dict]) -> list[tuple[float, str]]:
@@ -848,16 +852,16 @@ class Conversations:
             return 409, {"error": "This conversation is still queued."}
         if chat.events and chat.events[0]["agent"] != sent.agent:
             return 409, {"error": "Start a new conversation to change agents."}
-        about, start, session, before = sent.about, sent.start, chat.session, ""
+        about, start, session = sent.about, sent.start, chat.session
         if sent.edit is not None:
             standing = chat.standing()
             if "ask" not in (old := standing.get(sent.edit, {})):
                 return 409, {"error": "This message is no longer in the conversation."}
             # No agent can go back within a session, so a new one starts with what was said before.
-            session, before = None, history([e for n, e in standing.items() if n < sent.edit])
+            session = None
             about = old["about"]
             start = {k: old[k] for k in ("title", "from") if k in old} | {"edit": sent.edit}
-        self.begin(chat, renderer, sent.text, sent.agent, sent.model, sent.effort, about, start, session, before)
+        self.begin(chat, renderer, sent.text, sent.agent, sent.model, sent.effort, about, start, session)
         return 200, {"c": chat.path.stem, "state": chat.state, "n": len(chat.events) - 1}
 
     def reply(self, chat: Conversation, req: dict, about: list[dict], renderer) -> tuple[int, dict]:
@@ -954,7 +958,7 @@ class Conversations:
             if not due or self.turns:
                 return
             chat = min(due, key=lambda c: c.resume)
-            last, session = chat.last_ask, chat.session
+            last = chat.last_ask
             self.begin(
                 chat,
                 renderer,
@@ -964,8 +968,7 @@ class Conversations:
                 last["effort"],
                 [],
                 {"resumed": True} | {k: last[k] for k in ("aside",) if k in last},
-                session,
-                "" if session else history(list(chat.standing().values())),
+                chat.session,
             )
 
     def busy(self) -> bool:
@@ -991,32 +994,44 @@ class Conversations:
         about: list[dict],
         start: dict,
         session: str | None = None,
-        before: str = "",
     ) -> None:
-        """Ask the agent in a conversation, after what was said before when it has no session with it. A job that waited has its
-        question already."""
+        """Ask the agent in a conversation, after what was said before when it has no session with it, or no longer. A job
+        that waited has its question already."""
         if not inside(self.data, self.scratch):
             raise OSError("The scratch folder is outside the compendium folder.")
         (self.scratch / chat.path.stem).mkdir(parents=True, exist_ok=True)
         (self.scratch / ".gitignore").write_text("*\n", encoding="utf-8")
-        known, given = context.given(
-            self.data,
-            about,
-            session is None,
-            agent in agents.READ_AGENTS_MD,
-            start.get("aside") == "answer",
-            chat.given(session),
-        )
+        queued = bool(chat.events) and chat.queued
+        until = start.get("edit", len(chat.events))
+        before = [] if queued else [e for n, e in chat.standing().items() if n < until]
+
+        def opening(session: str | None) -> tuple[str, dict]:
+            known, given = context.given(
+                self.data,
+                about,
+                session is None,
+                agent in agents.READ_AGENTS_MD,
+                start.get("aside") == "answer",
+                chat.given(session),
+            )
+            return known + ("" if session else history(before)) + question(text, about), given
+
+        def anew() -> str:
+            whole, given = opening(None)
+            self.record(chat, {"given": given})
+            return whole
+
+        whole, given = opening(session)
         chat.add(
             (
                 {"started": True}
-                if chat.events and chat.queued
+                if queued
                 else {"ask": text, "agent": agent, "model": model, "effort": effort, "about": about} | start
             )
             | ({"given": given} if given else {})
         )
         self.chats[chat.path.stem] = chat
-        chat.turn = self.ask(chat, known + before + question(text, about), agent, session, model, effort)
+        chat.turn = self.ask(chat, whole, agent, session, model, effort, anew)
         self.turns += 1
         threading.Thread(target=self.work, args=(chat, renderer), daemon=True).start()
         self.news.notify_all()
@@ -1108,7 +1123,14 @@ class Conversations:
             self.news.notify_all()
 
     def ask(
-        self, chat: Conversation, text: str, agent: str, session: str | None, model: str, effort: str
+        self,
+        chat: Conversation,
+        text: str,
+        agent: str,
+        session: str | None,
+        model: str,
+        effort: str,
+        anew: Callable[[], str] | None = None,
     ) -> agents.Turn:
         # Agents read only in the compendium folder, the pictures of pages they make included.
         scratch = (self.scratch / chat.path.stem).relative_to(self.data).as_posix()
@@ -1150,6 +1172,7 @@ class Conversations:
             questions=not aside,
             web=kind == "degree",
             reads=folders("\n".join(e["ask"] for e in chat.events if "ask" in e)) if kind == "coursework" else (),
+            anew=anew,
         )
 
     def answer(self, chat: Conversation, renderer) -> None:
