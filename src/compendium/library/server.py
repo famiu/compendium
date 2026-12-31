@@ -229,6 +229,8 @@ class Library:
         self.ask = ask.Conversations(data)
         self.readings = readings.Readings(data)
         self.calendar_fault = ""  # why the published calendar is behind (calendar_page.py)
+        self.calendar_again = 0.0  # when to try again after that
+        self.calendar_made = self.calendar_seen = None  # what it was last made from, and what follow() last found
         self.undo: dict[str, Undo] = {}  # by transcript, the last change that resolved marks
         self.active = 0
         self.last = time.monotonic()
@@ -1186,6 +1188,8 @@ def main(argv: list[str]) -> None:
     print(f"Compendium for {data} at {address}/", file=sys.stderr)
 
     idle = settings["idle_minutes"] * 60 if sockets else None
+    # Not on another port, as for testing: a copy of a compendium folder has the calendar of the student's own.
+    follows = port == settings["port"] or service.installed().get(port) == data
     try:
         while True:
             time.sleep(min(idle / 4, 15) if idle else 15)
@@ -1196,9 +1200,16 @@ def main(argv: list[str]) -> None:
                 lib.ask.end_unused()
             except OSError as e:
                 print(f"a conversation could not continue: {e}", file=sys.stderr)
+            publishing = False
+            if follows:
+                try:
+                    publishing = calendar_page.follow(lib)
+                except Exception as e:  # such as a file that went meanwhile
+                    print(f"the calendar could not be checked: {e}", file=sys.stderr)
             if idle:
                 with lib.state:
-                    quiet = lib.active == 0 and not lib.ask.busy() and time.monotonic() - lib.last > idle
+                    unused = lib.active == 0 and not lib.ask.busy() and time.monotonic() - lib.last > idle
+                quiet = unused and not publishing
                 if quiet:
                     print("idle; exiting", file=sys.stderr, flush=True)
                     # Leave at once: once V8 has started, an ordinary exit waits on it forever.

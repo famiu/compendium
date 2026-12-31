@@ -152,7 +152,7 @@ class Calendar(Forms):
         )
         self.assertEqual(config.read(self.data)[0]["calendar"]["reminders"], {"Exam": ["1d"]})
         self.assertEqual(self.ask(do="off")[0], 422)
-        self.assertIn("On</small>", self.get("/settings")[1])
+        self.assertIn("Not up to date</small>", self.get("/settings")[1])
         self.assertIn("GitHub could not be reached.", self.page())
 
     def test_the_last_day_brings_the_classes(self):
@@ -210,6 +210,52 @@ class Calendar(Forms):
             self.assertIn("not up to date", self.page())
             self.assertEqual(self.lib.calendar_fault, "")
             self.assertIn(f"SUMMARY:{name}", self.github.gists[gist])
+
+    def test_a_change_by_anyone_is_published(self):
+        gist = self.turn_on()
+        path, now = self.term / "Term.yaml", [1000.0]
+        with (
+            mock.patch.object(calendar_page.threading, "Thread", lambda target, daemon: mock.Mock(start=target)),
+            mock.patch.object(calendar_page, "monotonic", lambda: now[0]),
+        ):
+
+            def follow(times=3):
+                return [calendar_page.follow(self.lib) for _ in range(times)]
+
+            self.assertEqual(follow(), [True, True, False])  # as the server starts
+            calls = len(self.github.calls)
+            self.assertEqual(follow(), [False] * 3)
+            self.assertEqual(len(self.github.calls), calls)
+
+            path.write_text(TERM.replace("Problem sheet 3", "Essay"), encoding="utf-8")
+            self.assertTrue(calendar_page.follow(self.lib))
+            path.write_text(TERM.replace("Problem sheet 3", "Final essay"), encoding="utf-8")
+            self.assertTrue(calendar_page.follow(self.lib))
+            self.assertIn("Problem sheet 3", self.github.gists[gist])  # it is still being changed
+            self.assertEqual(follow(2), [True, False])
+            self.assertIn("Final essay", self.github.gists[gist])
+
+            path.write_text("courses: [", encoding="utf-8")
+            follow()
+            self.assertIn("Final essay", self.github.gists[gist])
+            self.assertEqual(calendar_page.summary(self.lib), "Not up to date")
+
+            self.github.down = "GitHub did not answer in time"
+            path.write_text(TERM.replace("Problem sheet 3", "Report"), encoding="utf-8")
+            follow()
+            self.github.down = ""
+            self.assertEqual(follow(), [False] * 3)
+            now[0] += calendar_page.AGAIN + 1
+            follow()
+            self.assertIn("Report", self.github.gists[gist])
+            self.assertEqual(self.lib.calendar_fault, "")
+            self.assertEqual(calendar_page.summary(self.lib), "On")
+
+    def test_nothing_is_published_while_it_is_off(self):
+        for _ in range(3):
+            calendar_page.follow(self.lib)
+        self.assertFalse(calendar_page.follow(self.lib))
+        self.assertEqual(self.github.calls, [])
 
     def test_two_presses_make_one_calendar(self):
         threads = [threading.Thread(target=self.ask, kwargs={"do": "on"}) for _ in range(4)]

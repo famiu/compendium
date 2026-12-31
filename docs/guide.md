@@ -294,8 +294,11 @@ decide your degree class. Put those in `AGENTS.md`.
 ## Calendar
 
 Open **Settings**, then **Calendar**, and turn it on. It shows what's missing, if anything, and then an
-address to subscribe to in your calendar app. The calendar updates whenever you or your agent change your
-courses, exams or deadlines. Anyone who has the address can see it, so keep it to yourself.
+address to subscribe to in your calendar app. Anyone who has the address can see it, so keep it to yourself.
+
+The calendar updates by itself after any change to your courses, exams or deadlines. A change your agent makes
+while Compendium is closed may only appear once you open it. If an update fails, **Settings** shows
+**Not up to date** beside Calendar, and the Calendar page says why.
 
 If you don't have a GitHub account, ask for a calendar file and import it into your app.
 You'll need to do that again after each change.

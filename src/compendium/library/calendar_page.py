@@ -8,8 +8,10 @@ from __future__ import annotations
 import re
 import threading
 from functools import lru_cache
+from pathlib import Path
+from time import monotonic
 
-from compendium import config, edits, ical, resolve, term_edit
+from compendium import config, edits, folders, ical, resolve, term_edit
 from compendium.dates import time
 from compendium.library.forms import Refused, copied
 from compendium.library.views import esc, listing, part
@@ -23,10 +25,13 @@ DAYS = ((), (1,), (2,), (3,), (7,), (3, 1), (7, 1))  # before an event, to choos
 TIMES = tuple(f"{hour:02}:00" for hour in range(6, 23))
 busy = threading.Lock()  # one change of the published calendar at a time
 BEHIND = "The calendar on your phone is not up to date."
+AGAIN = 600  # seconds until what could not be published is tried again
 
 
 def summary(lib) -> str:
-    return "On" if config.read(lib.data)[0].get("calendar", {}).get("gist") else "Off"
+    if not config.read(lib.data)[0].get("calendar", {}).get("gist"):
+        return "Off"
+    return "Not up to date" if lib.calendar_fault else "On"
 
 
 def script() -> str:
@@ -213,8 +218,30 @@ def save(lib, sent: dict) -> dict:
         )
 
 
+def made_from(data: Path) -> tuple:
+    """What the calendar is made from, as it is now: the files, by their times and sizes, and the day, which says which terms are in it."""
+    files = [data / config.CONFIG, data / "Degree.yaml", *(d / "Term.yaml" for _, d in folders.term_dirs(data))]
+    stats = [(f, f.stat()) for f in files if f.is_file()]
+    return resolve.today_in(data), *((f, s.st_mtime_ns, s.st_size) for f, s in stats)
+
+
+def follow(lib) -> bool:
+    """Publish the calendar in the background when what it is made from is no longer what it was, whoever changed it, or
+    when that failed a while ago. The server calls it every few seconds, and publishes once two calls in a row find
+    the same, as a change often comes in several steps. Returns whether there is more to do soon."""
+    now = made_from(lib.data)
+    if now == lib.calendar_made and not (lib.calendar_fault and monotonic() > lib.calendar_again):
+        return busy.locked()
+    if now == lib.calendar_seen:
+        lib.calendar_made = now  # also while the calendar is off
+        republish(lib)
+    lib.calendar_seen = now
+    return True
+
+
 def update(lib) -> None:
     """Publish the calendar if it is on and has changed. lib.calendar_fault is then what went wrong, "" for nothing."""
+    lib.calendar_made, lib.calendar_again = made_from(lib.data), monotonic() + AGAIN
     try:
         if ical.calendar_gist(lib.data):
             ical.publish(lib.data)
