@@ -325,9 +325,6 @@ else:
         sys.exit()
     reply(m, sessionId=session, **offered)
     m = read()
-    if m["method"] == "session/delete":
-        reply(m)
-        sys.exit()
     chose = m["method"] == "session/set_config_option"
     if chose:
         assert m["params"] == dict(sessionId=session, configId="model", value="p/big")
@@ -432,7 +429,7 @@ while True:
 class Replies(unittest.TestCase):
     """An agent that tries to use tools in a turn with a schema."""
 
-    def reply(self, tries):
+    def reply(self, tries, agent="opencode"):
         with tempfile.TemporaryDirectory() as tmp:
             data = Path(tmp).resolve()
             fake, photo = data / "agent.py", data / "photo.jpg"
@@ -440,17 +437,42 @@ class Replies(unittest.TestCase):
             photo.write_bytes(b"x")
             (data / "tries").write_text(str(tries))
             turn = agents.Turn(
-                "opencode", data, "Mnemonics", None, "Make lines.", None, schema={"type": "object"}, pictures=(photo,)
+                agent, data, "Mnemonics", None, "Make lines.", None, schema={"type": "object"}, pictures=(photo,)
             )
             with mock.patch.object(agents, "program", lambda agent: [sys.executable, str(fake)]):
                 try:
                     return agents.reply(turn), json.loads((data / "prompts").read_text())
                 except agents.Failed as e:
                     return str(e), json.loads((data / "prompts").read_text())
+                finally:
+                    self.forgotten = (data / "forgotten").read_text()
 
     def test_every_tool_is_refused_and_the_last_reply_counts(self):
         self.assertEqual(self.reply(0), ({"lines": ["kept"]}, [["image", "text"]]))
         self.assertEqual(self.reply(2), ({"lines": ["kept"]}, [["image", "text"], ["text"], ["text"]]))
+
+    def test_no_session_is_left(self):
+        for tries in (0, 9):  # one that failed, too
+            self.reply(tries)
+            self.assertEqual(self.forgotten, "ses_madeUp0123456789")
+        with mock.patch.object(agents, "status", lambda agent: {"reason": ""}):
+            self.reply(0, "antigravity")
+        self.assertEqual(self.forgotten, "conversations clean --yes ses_madeUp0123456789")
+        self.assertIn("--no-session-persistence", agents.claude_reply_args("", {}, "", ""))
+        started = {}
+
+        def call(rpc, method, **params):
+            started[method] = params
+            raise agents.Failed
+
+        turn = agents.Turn("codex", Path(), "", None, "", None, schema={"type": "object"})
+        with (
+            mock.patch.object(agents.Codex, "hello"),
+            mock.patch.object(agents.Codex, "call", call),
+            self.assertRaises(agents.Failed),
+        ):
+            agents.Codex(turn).answer()
+        self.assertTrue(started["thread/start"]["ephemeral"])
 
     def test_a_part_of_a_reply_is_not_the_reply(self):
         for said, found in (
@@ -1117,6 +1139,42 @@ class Ask(unittest.TestCase):
     def saved(self, agent):
         return {f.stem for f in (self.sessions / agent).glob("*.jsonl")}
 
+    def test_a_conversation_is_deleted_from_its_agent_too(self):
+        for agent in agents.AGENTS:
+            with self.subTest(agent=agent):
+                other = self.send(agent, "Mine")
+                self.wait(other)
+                before = self.saved(agent)
+                key = self.send(agent, "First")
+                self.wait(key)
+                self.send(agent, "Better", key, edit=0)  # which leaves the first session behind
+                self.wait(key)
+                made = self.saved(agent) - before
+                self.assertEqual(len(made), 2)
+                for session in made:
+                    (self.sessions / agent / session / "subagents").mkdir(parents=True)
+                self.assertEqual(self.post("delete", c=key), {})
+                self.assertEqual(self.saved(agent), before)
+                if agent == "claude":
+                    self.assertFalse([f for f in (self.sessions / agent).iterdir() if f.is_dir()])
+                self.assertFalse((self.chats.folder / f"{key}.jsonl").exists())
+                self.assertIn(other, self.chats.chats)
+
+    def test_what_an_agent_cannot_delete_is_told(self):
+        for agent, (name, _, _) in agents.AGENTS.items():
+            with self.subTest(agent=agent), mock.patch.dict(os.environ, stuck="yes"):
+                key = self.send(agent, "First")
+                self.wait(key)
+                for session in self.saved(agent):
+                    (self.sessions / agent / session).mkdir()
+                with mock.patch.object(agents.shutil, "rmtree", side_effect=PermissionError):
+                    self.assertEqual(self.post("delete", c=key), {"left": name})
+                self.assertNotIn(key, self.chats.chats)
+        with mock.patch.object(agents, "program", side_effect=AssertionError):  # nothing is run or removed
+            for agent in agents.AGENTS:
+                for session in ("", "*", "../x", "memory", "--all", "0f0e0d0c-0b0a-4908-8706-050403020100/.."):
+                    self.assertFalse(agents.forget(agent, session, self.data))
+
     def test_a_conversation_goes_on_when_the_agent_has_lost_its_session(self):
         (self.data / "Notes.md").write_text("It flows.", encoding="utf-8")
         about, turns, begin = [{"path": "Notes.md"}], [], self.chats.ask
@@ -1148,6 +1206,77 @@ class Ask(unittest.TestCase):
         told = ask.history(events)
         self.assertTrue(told.startswith("The conversation so far, without its beginning"), told[:99])
         self.assertTrue("Last" in told and "First" not in told and len(told) < ask.HISTORY + 200)
+
+    def test_a_check_ends_when_the_page_no_longer_needs_it(self):
+        check = self.send("codex", "Check my answer", aside="answer")
+        self.wait(check)
+        self.post("end", c=check)
+        self.assertNotIn(check, self.chats.chats)
+        self.assertFalse(self.saved("codex"))
+        self.post("end", 404, c=check)
+        running = self.send("claude", "Check it, wait", aside="answer")
+        self.wait(running, lambda c: c.session)
+        self.post("end", c=running)  # it is stopped first
+        with self.chats.news:
+            self.assertTrue(self.chats.news.wait_for(lambda: running not in self.chats.chats, 10))
+        for _ in range(100):
+            if not self.saved("claude"):
+                break
+            time.sleep(0.05)
+        self.assertFalse(self.saved("claude"))
+        running = self.send("claude", "Check it, wait", aside="answer")
+        self.wait(running, lambda c: c.session)
+        with self.chats.news:  # another tab continues it in Ask while it stops
+            self.post("end", c=running)
+            self.post("reopen", c=running, keep=True)
+        self.wait(running)
+        self.assertFalse(self.chats.chats[running].ending)
+        self.post("delete", c=running)
+        asked, went_on, kept = (self.send("claude", "hello", aside=a) for a in (None, "answer", "answer"))
+        for key in (asked, went_on, kept):
+            self.wait(key)
+        self.wait(self.send("claude", "Why?", went_on))
+        self.assertEqual(self.post("reopen", c=kept, keep=True), {"c": kept})
+        for key in (asked, went_on, kept):
+            self.post("end", c=key)
+            self.assertIn(key, self.chats.chats)
+        self.assertEqual(len(self.saved("claude")), 3)
+
+    def test_a_check_ends_once_it_has_gone_unused_for_long(self):
+        exam = {"attempt": "exam:1", "marks": 3}
+        asides = ({}, {"aside": "answer"}, {"aside": "answer"}, {"aside": "answer"} | exam, {"aside": "coursework"})
+        asked, check, kept, marked, job = (self.send("claude", "hello", **a) for a in asides)
+        for key in (asked, check, kept, marked, job):
+            self.wait(key)
+        self.post("reopen", c=kept, keep=True)
+        self.restart()
+
+        def after(days):
+            with mock.patch.object(ask.time, "time", return_value=time.time() + days * ask.DAY):
+                for _ in range(5):
+                    self.chats.end_unused()
+            return set(self.chats.chats)
+
+        self.assertEqual(after(6), {asked, check, kept, marked, job})
+        self.assertEqual(after(8), {asked, kept, marked, job})
+        self.assertEqual(after(31), {asked, kept, job})
+        self.assertEqual(after(9999), {asked, kept, job})
+        self.assertEqual(self.saved("claude"), {self.chats.chats[key].session for key in (asked, kept, job)})
+
+    def test_a_check_that_has_ended_goes_on_from_what_the_page_has(self):
+        params = {"text": "Check my answer.\n\n12", "said": "Show the units.", "agent": "claude", "aside": "answer"}
+        self.post("reopen", 400, c="0" * 32, **params | {"said": None})
+        check = self.post("reopen", c="0" * 32, **params)["c"]
+        self.assertFalse(self.chats.chats[check].summary()["listed"])
+        kept = self.post("reopen", c="0" * 32, keep=True, **params)["c"]
+        self.restart()
+        self.assertTrue(self.chats.chats[kept].summary()["listed"])
+        self.assertFalse(any("error" in e for e in self.chats.chats[kept].events))
+        with mock.patch.object(self.chats, "ask", side_effect=self.chats.ask) as asked:
+            self.send("claude", "Why?", kept)
+            self.assertEqual(self.wait(kept)[-1]["end"], "done")
+        text = asked.call_args.args[1]
+        self.assertTrue("12" in text and "Show the units." in text and text.endswith("Why?"), text)
 
     def test_an_answer_offers_conversations(self):
         course = "Terms/01. Fall 2030/Chemistry, Part 1 [A]"
@@ -1294,6 +1423,7 @@ class Ask(unittest.TestCase):
                 )
                 self.assertNotIn("error", self.wait(key)[-1])
                 self.assertEqual(self.chats.summaries()[0]["model"], big)
+                self.assertEqual(self.saved(agent), {self.chats.chats[key].session})  # none is left by listing them
         self.assertIn("no longer offers", self.wait(self.send("opencode", "Hi", model="gone"))[-1]["error"])
         self.post("send", 400, text="Hi", agent="claude", model="--settings")
         self.post("send", 400, text="Hi", agent="claude", effort="ultra")

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -29,6 +30,7 @@ AGENTS = {
     "antigravity": ("Antigravity", "agy", "agy login"),
 }
 EFFORTS = ("low", "medium", "high", "xhigh", "max")  # those that suit one question
+ACPS = ("opencode", "antigravity")  # the agents that use the Agent Client Protocol
 READ_AGENTS_MD = ("codex", "opencode")  # the agents that load the AGENTS.md of the folder they work in
 OFF_LIMITS = ("setup", "upgrade", "uninstall", "serve", "password")  # commands no agent the site starts may run
 LOGIN = ".compendium/login"  # holds the password of the site (library/login.py), which no agent may read or change
@@ -46,6 +48,8 @@ class Gone(Failed):
     """The agent no longer has the session."""
 
 
+# The ids the agents give their sessions. What deletes one goes by its id, in a path or a command.
+SESSION = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|ses_[0-9A-Za-z]{10,60}")
 NOT_FOUND = re.compile(r"session not found|no rollout found", re.I)  # what ACP agents and Codex say of one that is gone
 
 
@@ -283,7 +287,8 @@ def models(agent: str, folder: Path) -> dict:
     """The models the agent offers with the student's account, and the one it uses unless told
     otherwise, as the program itself lists them, each with the efforts it can be asked for and
     the one it has unless told otherwise. Nothing is asked of a model."""
-    turn = Turn(agent, folder, "", None, "", lambda event: None)
+    sessions = []
+    turn = Turn(agent, folder, "", None, "", lambda event: sessions.append(event["session"]))
     late = threading.Timer(20, turn.stop)
     late.start()
     try:
@@ -292,9 +297,59 @@ def models(agent: str, folder: Path) -> dict:
         found, current = [], ""
     finally:
         late.cancel()
+    for session in sessions:
+        forget(agent, session, folder)
     if current and current not in [m["id"] for m in found]:
         found.insert(0, offer(current, current))
     return {"models": found, "current": current}
+
+
+def forget(agent: str, session: str, folder: Path) -> bool:
+    """Delete a session that Compendium started and that is not running. Whether the agent has no copy of it left."""
+    if not SESSION.fullmatch(session):
+        return False
+    turn = Turn(agent, folder, "", session, "", lambda event: None)
+    late = threading.Timer(20, turn.stop)
+    late.start()
+    try:
+        if agent == "claude":
+            forget_claude(session)
+        elif agent == "antigravity":
+            forget_antigravity(session, folder)
+        else:
+            turn.start((Codex if agent == "codex" else ACP)(turn).forget)
+    except Gone:
+        pass
+    except (Failed, OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+    finally:
+        late.cancel()
+    return not turn.stopped
+
+
+def forget_claude(session: str) -> None:
+    """Claude Code has no command for this, so do as Anthropic's Agent SDK does. Of a session that it has removed by
+    itself there is nothing to find."""
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    for file in home.glob(f"projects/*/{session}.jsonl"):
+        file.unlink(missing_ok=True)
+    for kept in home.glob(f"projects/*/{session}"):
+        shutil.rmtree(kept)
+
+
+def forget_antigravity(session: str, folder: Path) -> None:
+    """Its ACP cannot delete a session, and its own command can. Without an id, that would match others."""
+    done = subprocess.run(
+        [*program("antigravity"), "conversations", "clean", "--yes", session],
+        cwd=folder,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=20,
+        creationflags=NO_WINDOW,
+    )
+    if done.returncode and b"not found" not in done.stdout:
+        raise Failed
 
 
 def kill_tree(pid: int) -> None:
@@ -712,19 +767,24 @@ def encoded(path: Path) -> str:
 def reply(turn: Turn) -> Any:
     """What the agent replies to a turn with a schema, or None when that is not JSON. It may use no tools, so it
     only knows what the question holds. It may write before and after it tries one, and the last JSON counts.
-    Raises Failed when it does not get to answer, and gives None when stopped."""
-    said, found, ended = [], [], {}
+    Raises Failed when it does not get to answer, and gives None when stopped. No session of it is kept."""
+    said, found, ended, sessions = [], [], {}, []
 
     def on(event: dict) -> None:
         if "text" in event:
             said.append(event["text"])
         elif "reply" in event:
             found.append(event["reply"])
+        elif "session" in event:
+            sessions.append(event["session"])
         elif "end" in event or "error" in event:
             ended.update(event)
 
     turn.on = on
     turn.run()
+    if turn.agent in ACPS:  # the others are told to keep none
+        for session in sessions:
+            forget(turn.agent, session, turn.folder)
     if "error" in ended:
         raise Failed(ended["error"])
     if turn.stopped or (found and found[0] is not None):
@@ -858,6 +918,10 @@ class Codex(RPC):
     def hello(self) -> None:
         self.call("initialize", clientInfo=self.info, capabilities={"experimentalApi": True})
         self.send(method="initialized")
+
+    def forget(self) -> None:
+        self.hello()
+        self.call("thread/delete", threadId=self.turn.session)
 
     def models(self) -> tuple[list[dict], str]:
         self.hello()
@@ -1128,12 +1192,16 @@ class ACP(RPC):
                 )
         return found, setting
 
+    def forget(self) -> None:
+        if "delete" not in self.hello().get("sessionCapabilities", {}):
+            raise Failed
+        self.call("session/delete", sessionId=self.turn.session)
+
     def models(self) -> tuple[list[dict], str]:
-        caps = self.hello()
+        self.hello()
         session = self.call("session/new", cwd=str(self.turn.folder), mcpServers=[])
+        self.turn.on({"session": session["sessionId"]})
         found, setting = self.offered(session)
-        if "delete" in caps.get("sessionCapabilities", {}):
-            self.call("session/delete", sessionId=session["sessionId"])
         return found, setting.get("currentValue", "")
 
     def answer(self) -> None:

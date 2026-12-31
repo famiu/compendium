@@ -93,6 +93,9 @@ COPIES = (
     "Work",
 )  # the folders of a course that coursework is copied to
 HISTORY = 100_000  # characters of a conversation that a new session is given: of a longer one, the latest
+DAY = 24 * 60 * 60
+UNUSED = 7 * DAY  # how long a check of an answer is kept after its last use
+UNUSED_EXAM = 30 * DAY
 REMARK = 200  # characters: what is longer is an answer
 STEP = 400  # characters: what is shorter and comes before a step, the panel puts among the steps (REMARK in ask.js)
 FIXES = 3  # how many times the agent is asked to fix what it made, before the student is told
@@ -443,6 +446,7 @@ class Conversation:
         self.path = path
         self.events = []
         self.turn: agents.Turn | None = None
+        self.ending = False  # whether it is deleted as soon as its turn is over
         if path.is_file():
             with path.open("rb+") as f:
                 for line in f:
@@ -454,7 +458,34 @@ class Conversation:
     @property
     def interrupted(self) -> bool:
         """Whether its answer was cut off, as when Compendium was closed."""
-        return not self.turn and not self.queued and not {"end", "error", "resume"} & self.events[-1].keys()
+        return not self.turn and not self.queued and not {"end", "error"} & self.last.keys()
+
+    @property
+    def last(self) -> dict:
+        """Its last event that is part of a question or its answer."""
+        return next(e for e in reversed(self.events) if not {"resume", "kept"} & e.keys())
+
+    @property
+    def listed(self) -> bool:
+        """Whether it is one of Ask's, which stay until the student deletes them: something was asked in the panel, or
+        the student continued it there."""
+        return any("kept" in e or ("ask" in e and not e.get("aside")) for e in self.events)
+
+    @property
+    def temporary(self) -> bool:
+        """Whether it only checks an answer, so that it ends once it is not needed or has gone unused for long."""
+        return self.events[0].get("aside") == "answer" and not self.listed
+
+    @property
+    def unused(self) -> bool:
+        """Whether it is temporary and its time is over."""
+        kept = UNUSED_EXAM if "attempt" in self.events[0] else UNUSED
+        return self.temporary and self.state == "idle" and self.last_ask["at"] + kept < time.time()
+
+    @property
+    def sessions(self) -> set[str]:
+        """Every session the agent has had for it, those that an edited question left behind included."""
+        return {e["session"] for e in self.events if "session" in e}
 
     @property
     def queued(self) -> bool:
@@ -557,14 +588,13 @@ class Conversation:
     def summary(self) -> dict:
         asked = [e for e in self.standing().values() if "ask" in e]
         first = asked[0]
-        last = self.last_ask
-        end = next(e for e in reversed(self.events) if "resume" not in e)
+        last, end = self.last_ask, self.last
         return {
             "id": self.path.stem,
             "title": self.title or " ".join(first["ask"].split())[:80],
             "from": first.get("from"),
             "aside": first.get("aside", ""),
-            "listed": not all(e.get("aside") for e in asked),
+            "listed": self.listed,
             "done": end.get("end") == "done",
             "at": last["at"],
             "agent": first["agent"],
@@ -730,10 +760,14 @@ class Conversations:
                 if not isinstance(req["id"], str):
                     raise ValueError
                 about = self.about(req)
-            elif action not in ("stop", "cancel", "delete", "resume"):
+            elif action == "reopen":
+                return self.reopen(req)
+            elif action not in ("stop", "cancel", "delete", "end", "resume"):
                 return 404, {"error": "No such address."}
         except (ValueError, TypeError, KeyError, AttributeError):
             return 400, UNREADABLE
+        if action in ("delete", "end"):
+            return self.delete(key, action == "end", renderer)
         with self.news:
             if action == "send" and not key:
                 return self.send_new(sent, renderer)
@@ -756,7 +790,7 @@ class Conversations:
             if action in ("stop", "cancel"):
                 if chat.job and not chat.turn:
                     if chat.queued:
-                        self.delete(chat)
+                        self.end(chat)
                     elif chat.resume:
                         chat.add({"end": "stopped"} | self.wrote(chat))
                     self.advance(renderer)
@@ -764,11 +798,8 @@ class Conversations:
                     chat.add({"resume": 0})
             elif chat.turn:
                 return 409, WORKING
-            elif action == "delete":
-                self.delete(chat)
-                self.advance(renderer)
             else:
-                resets = next(e for e in reversed(chat.events) if "resume" not in e).get("resetsAt")
+                resets = chat.last.get("resetsAt")
                 if not resets:
                     return 409, {"error": "This conversation is not waiting for a limit to reset."}
                 chat.add({"resume": resets + RESET})
@@ -915,10 +946,69 @@ class Conversations:
                 raise ValueError
         return about
 
-    def delete(self, chat: Conversation) -> None:
-        chat.path.unlink(missing_ok=True)
-        del self.chats[chat.path.stem]
-        self.forget({item["path"] for e in chat.events for item in e.get("about", [])})
+    def reopen(self, req: dict) -> tuple[int, dict]:
+        """The conversation that checked an answer, begun again from the answer and what was said of it when it has ended.
+        With keep, it becomes one of Ask's."""
+        with self.news:
+            chat = self.chats.get(req["c"])
+            if not chat:
+                sent, said = self.read(req), req["said"]
+                if sent.start != {"aside": "answer"} or not isinstance(said, str) or not inside(self.data, self.folder):
+                    raise ValueError
+                chat = self.new()
+                chat.add(
+                    {"ask": sent.text, "agent": sent.agent, "model": sent.model, "effort": sent.effort}
+                    | {"about": sent.about, "aside": "answer"}
+                )
+                chat.add({"text": said})
+                chat.add({"end": "done"})
+                self.chats[chat.path.stem] = chat
+            if req.get("keep") is True:
+                chat.ending = False
+                if not chat.listed:
+                    chat.add({"kept": True})
+            self.news.notify_all()
+            return 200, {"c": chat.path.stem}
+
+    def delete(self, key: str | None, temporary: bool, renderer) -> tuple[int, dict]:
+        """Delete a conversation for the student, or with temporary, end it only if it is that. The name of the agent comes
+        back when it still has a copy."""
+        with self.news:
+            chat = self.chats.get(key)
+            if chat is None:
+                return 404, {"error": "This conversation is gone."}
+            if chat.turn and not temporary:
+                return 409, WORKING
+        gone = self.end(chat, lambda: chat.temporary or not temporary)
+        self.advance(renderer)
+        return 200, {} if gone else {"left": agents.AGENTS[chat.events[0]["agent"]][0]}
+
+    def end(self, chat: Conversation, still: Callable[[], bool] = lambda: True) -> bool:
+        """Delete a conversation and the agent's sessions for it, if it still is to end. Whether the agent has no copy left
+        of what was deleted. One being answered is stopped first, and work() ends it. An agent can take seconds, so only
+        what has no session may end while holding news."""
+        with self.news:
+            if not still():
+                return True
+            if chat.turn:
+                chat.ending = True
+                chat.turn.stop()
+                return True
+            if chat.path.stem in self.chats:
+                chat.path.unlink(missing_ok=True)
+                del self.chats[chat.path.stem]
+                self.forget({item["path"] for e in chat.events for item in e.get("about", [])})
+                self.news.notify_all()
+        agent = chat.events[0]["agent"]
+        left = [session for session in chat.sessions if not agents.forget(agent, session, self.data)]
+        return not left
+
+    def end_unused(self) -> None:
+        """End the checks of answers whose time is over, one at each call as an agent can take seconds."""
+        with self.news:
+            chat = next((c for c in self.chats.values() if c.unused), None)
+        if chat:
+            self.end(chat, lambda: chat.unused)
 
     def sent(self) -> set[str]:
         """The files the conversations are about."""
@@ -1059,7 +1149,7 @@ class Conversations:
                     return
                 asked = chat.events[0]
                 if chat.job == "inbox" and not self.waiting(asked["about"]):
-                    self.delete(chat)
+                    self.end(chat)
                     continue
                 try:
                     self.begin(
@@ -1301,6 +1391,7 @@ class Conversations:
                 chat.add({"resume": resets + RESET})
             self.advance(renderer)
             self.news.notify_all()
+        self.end(chat, lambda: chat.ending)
 
     def events(self, key: str | None, after: int):
         """A conversation from event number after, or the whole list on each change."""
