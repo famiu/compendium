@@ -28,14 +28,12 @@ class Context(unittest.TestCase):
         }.items():
             (self.data / name).write_text(text, encoding="utf-8")
 
-    def given(self, name, heading="", new=True, own=False, checking=False):
-        return context.given(
-            self.data,
-            [{"path": f"Terms/01. Spring/Biology/{name}", "selection": "", "heading": heading}],
-            new,
-            own,
-            checking,
-        )
+    def given(self, name, heading="", new=True, own=False, checking=False, had=None):
+        about = [{"path": f"Terms/01. Spring/Biology/{name}", "selection": "", "heading": heading}]
+        text, digests = context.given(self.data, about, new, own, checking, had or {})
+        if had is not None:
+            had |= digests
+        return text
 
     def test_a_course_lists_its_files_with_their_topics(self):
         out = context.course(self.data, self.course)
@@ -55,8 +53,8 @@ class Context(unittest.TestCase):
         self.assertNotIn(
             "<section",
             context.given(
-                self.data, [{"path": "Terms/01. Spring/Biology/Guide.md", "selection": "Heap"}], True, False, False
-            ),
+                self.data, [{"path": "Terms/01. Spring/Biology/Guide.md", "selection": "Heap"}], True, False, False, {}
+            )[0],
         )
 
     def test_the_section_asked_about_is_found_however_its_heading_is_written(self):
@@ -104,7 +102,8 @@ class Context(unittest.TestCase):
             True,
             False,
             False,
-        )
+            {},
+        )[0]
         self.assertIn("13: ### Problem 2: #why (source Sheet #3)\n</outline>", out)
         self.assertTrue(
             out.split('lines="13-15">\n')[1].startswith(
@@ -120,12 +119,34 @@ class Context(unittest.TestCase):
         self.assertNotIn("Be kind.", self.given("Short.md", new=False))
         self.assertNotIn("Units matter.", self.given("Short.md"))
         self.assertIn("Units matter.", self.given("Short.md", checking=True))
-        self.assertEqual(context.given(self.data, [], False, False, False), "")
+        self.assertEqual(context.given(self.data, [], False, False, False, {}), ("", {}))
 
     def test_a_file_that_the_question_is_about_comes_once(self):
         self.assertEqual(self.given("Course.md", checking=True).count("Units matter."), 1)
         about = [{"path": "AGENTS.md", "selection": ""}]
-        self.assertEqual(context.given(self.data, about, True, False, False).count("Be kind."), 1)
+        self.assertEqual(context.given(self.data, about, True, False, False, {})[0].count("Be kind."), 1)
+
+    def test_a_page_comes_again_only_once_it_has_changed(self):
+        had, short = {}, self.course / "Short.md"
+        self.assertIn("All of it.", self.given("Short.md", had=had))
+        self.assertEqual(self.given("Short.md", "cells", new=False, had=had), "")
+        for text in ("Other.", "All of it."):  # what it was at first, too
+            short.write_text(text, encoding="utf-8")
+            self.assertIn(text, self.given("Short.md", new=False, had=had))
+            self.assertEqual(self.given("Short.md", new=False, had=had), "")
+        self.assertIn("All of it.", self.given("Short.md", had={}))
+
+    def test_a_long_page_comes_with_each_section_once(self):
+        had = {}
+        self.assertIn("<outline", self.given("Guide.md", "recap-2", had=had))
+        other = self.given("Guide.md", "graph", new=False, had=had)
+        self.assertIn("third", other)
+        self.assertNotIn("<outline", other)
+        self.assertEqual(self.given("Guide.md", "recap-2", new=False, had=had), "")
+        (self.course / "Guide.md").write_text(LONG + "\n## 4. Tree\n", encoding="utf-8")
+        changed = self.given("Guide.md", "recap-2", new=False, had=had)
+        self.assertIn("4. Tree", changed)
+        self.assertNotIn("<section", changed)
 
 
 if __name__ == "__main__":

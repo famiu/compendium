@@ -616,10 +616,11 @@ panel shows the text (`questions.in_answer`): quizzes, exams and what is marked 
 
 ### What comes with a question
 
-`context.given` supplies newly referenced pages. At the start of a session it
+`context.given` supplies the pages a question is about. At the start of a session it
 also supplies `AGENTS.md` unless the agent reads it itself, and course folders
 for the terms selected by `resolve.select`. A written answer check includes
-the course's `Course.md`.
+the course's `Course.md`. Each part of a page, such as its outline or a section, comes once in a session,
+and again only when it has changed since: the events keep a digest of each that was sent (`given`).
 
 Short documents include a problem list with line numbers, problem numbers,
 titles and IDs. For Markdown longer than `WHOLE`, the agent gets a numbered
@@ -745,7 +746,7 @@ Each event in a conversation has `at` and one of the following sets of fields.
 
 | Fields | Meaning |
 |---|---|
-| `ask`, `agent`, `about` | question text, agent id, paths and selections; with `title` and `from` when another conversation offered it; with `aside` when asked outside the panel; with `queued` when it waits for other jobs; with `edit`, the number of the question it replaces, and all after it |
+| `ask`, `agent`, `about` | question text, agent id, paths and selections; with `title` and `from` when another conversation offered it; with `aside` when asked outside the panel; with `queued` when it waits for other jobs; with `edit`, the number of the question it replaces, and all after it; with `given`, a digest of each part of a page that was sent with it (see "What comes with a question") |
 | `session` | id to resume with this agent |
 | `named` | the title its agent gave it |
 | `text` | append to the answer |

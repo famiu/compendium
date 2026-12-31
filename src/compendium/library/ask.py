@@ -469,6 +469,18 @@ class Conversation:
         """The agent's session that goes on in it. One that an edited question left behind does not."""
         return next((e["session"] for e in reversed(self.standing().values()) if "session" in e), None)
 
+    def given(self, session: str | None) -> dict[str, str]:
+        """What a session was given of the files asked about (context.given). A question reached it once it has begun
+        to answer."""
+        out, last, now = {}, {}, None
+        for event in self.events:
+            if "ask" in event or "given" in event:
+                last = event.get("given", {})
+            now = event.get("session", now)
+            if session and now == session and {"text", "step", "allow", "asked"} & event.keys():
+                out |= last
+        return out
+
     @property
     def job(self) -> str:
         """Which of the jobs its last question is, or "" for a question that is none."""
@@ -987,22 +999,21 @@ class Conversations:
             raise OSError("The scratch folder is outside the compendium folder.")
         (self.scratch / chat.path.stem).mkdir(parents=True, exist_ok=True)
         (self.scratch / ".gitignore").write_text("*\n", encoding="utf-8")
-
-        def place(item: dict) -> tuple:
-            return item["path"], item["selection"], item.get("heading")
-
-        asked = [] if session is None else [place(item) for e in chat.events for item in e.get("about", [])]
-        known = context.given(
+        known, given = context.given(
             self.data,
-            [item for item in about if place(item) not in asked],
+            about,
             session is None,
             agent in agents.READ_AGENTS_MD,
             start.get("aside") == "answer",
+            chat.given(session),
         )
         chat.add(
-            {"started": True}
-            if chat.events and chat.queued
-            else {"ask": text, "agent": agent, "model": model, "effort": effort, "about": about} | start
+            (
+                {"started": True}
+                if chat.events and chat.queued
+                else {"ask": text, "agent": agent, "model": model, "effort": effort, "about": about} | start
+            )
+            | ({"given": given} if given else {})
         )
         self.chats[chat.path.stem] = chat
         chat.turn = self.ask(chat, known + before + question(text, about), agent, session, model, effort)
