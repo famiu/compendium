@@ -1021,6 +1021,31 @@ class Ask(unittest.TestCase):
         self.assertEqual(self.chats.summaries()[0]["title"], "Start over")
         self.assertEqual([e["ask"] for e in self.chats.chats[key].standing().values() if "ask" in e], ["Start over"])
 
+    def test_a_file_is_sent_once_in_a_session(self):
+        notes = self.data / "Notes.md"
+        notes.write_text("## Heat\n\nIt flows.", encoding="utf-8")
+        with mock.patch.object(self.chats, "ask", side_effect=self.chats.ask) as asked:
+
+            def sent(text, key=None, **params):
+                about = [{"path": "Notes.md", "selection": text}]
+                key = self.send("claude", text, key, about=about, **params)
+                self.wait(key)
+                return key, "It flows." in asked.call_args.args[1]
+
+            key, first = sent("First")
+            self.assertTrue(first)
+            self.assertFalse(sent("Second", key)[1])
+            notes.write_text("## Heat\n\nIt flows. Always.", encoding="utf-8")
+            self.assertTrue(sent("Third", key)[1])
+            self.assertFalse(sent("Fourth", key)[1])
+            self.assertTrue(sent("Other", key, edit=0)[1])  # in a new session
+            self.assertTrue(sent("Elsewhere")[1])
+            about = [{"path": "Notes.md"}]
+            key = self.send("opencode", "Hi", about=about, model="gone")  # which fails before the agent is asked
+            self.assertIn("error", self.wait(key)[-1])
+            self.wait(self.send("opencode", "Hi", key, about=about))
+            self.assertIn("It flows.", asked.call_args.args[1])
+
     def test_an_answer_offers_conversations(self):
         course = "Terms/01. Fall 2030/Chemistry, Part 1 [A]"
         (self.data / course).mkdir(parents=True)

@@ -6,6 +6,7 @@ For each course folder, prints its Course.md, then every note, text version and 
 file in it, each with the topics its headings name. Paths are from the compendium folder.
 """
 
+import hashlib
 import re
 import sys
 from dataclasses import dataclass
@@ -96,43 +97,56 @@ def course(data: Path, folder: Path) -> str:
     )
 
 
-def page(data: Path, name: str, heading: str = "", problem: str = "") -> str:
+def page(data: Path, name: str, heading: str = "", problem: str = "") -> dict[str, str]:
     """A page as an agent is given it: whole, with a list of its problems, or when it is long, its outline and the
-    problem of that id or what is under the heading with that id on the page."""
+    problem of that id or what is under the heading with that id on the page. Each part comes under a name of its own."""
     path = data / name
     if path.suffix not in (".md", ".yaml") or not path.is_file():
-        return ""
+        return {}
     text = path.read_text(encoding="utf-8", errors="replace")
     found = parts(text, 3) if path.suffix == ".md" else []
     if len(text) <= WHOLE:
         problems = "\n".join(f"{p.line}: {p.title}" for p in found if p.problem is not None)
-        return f'<file path="{name}">\n{text}\n</file>' + (
-            f'\n<problems path="{name}" note="by the line each starts on">\n{problems}\n</problems>' if problems else ""
-        )
+        return {
+            name: f'<file path="{name}">\n{text}\n</file>'
+            + (
+                f'\n<problems path="{name}" note="by the line each starts on">\n{problems}\n</problems>'
+                if problems
+                else ""
+            )
+        }
     if path.suffix != ".md":
-        return ""
-    part, line = "", 0
+        return {}
+    sections, line = {}, 0
     if heading and not problem:
         from compendium import document
 
         line = next((h["line"] for h in document.headings_of(path, text) if h["id"] == heading), 0)
     for p in found:
         if p.problem == problem if problem else p.line == line:
-            part = "".join(
-                f'\n<section path="{name}" lines="{first}-{last}">\n'
+            asked = f"{name}#{problem or heading}"
+            sections = {
+                key: f'<section path="{name}" lines="{first}-{last}">\n'
                 + "\n".join(text.splitlines()[first - 1 : last])[:WHOLE]
                 + "\n</section>"
-                for first, last in ([p.shared] if p.shared else []) + [(p.line, p.end)]
-            )
+                for key, (first, last) in ([(f"{name}#lines {p.shared}", p.shared)] if p.shared else [])
+                + [(asked, (p.line, p.end))]
+            }
             break
     outline = "\n".join(f"{p.line}: {'#' * p.level} {p.title}" for p in found)
-    return f'<outline path="{name}" note="a long page: read what you need of it by these lines">\n{outline}\n</outline>{part}'
+    return {
+        name: f'<outline path="{name}" note="a long page: read what you need of it by these lines">\n{outline}\n</outline>'
+    } | sections
 
 
-def given(data: Path, about: list[dict], new: bool, own: bool, checking: bool) -> str:
+def given(
+    data: Path, about: list[dict], new: bool, own: bool, checking: bool, had: dict[str, str]
+) -> tuple[str, dict[str, str]]:
     """What an agent is given with a question, so that it need not look for it first: the pages the
-    question is about; for a new conversation, the terms' courses and, unless the agent reads it
-    on its own, AGENTS.md; and for an answer to check, what the course says of marking."""
+    question is about; for a new session, the terms' courses and, unless the agent reads it
+    on its own, AGENTS.md; and for an answer to check, what the course says of marking. had is what its
+    session was given already, as the digest of each part of a page by its name. Those that are the same still
+    are left out, and the digests of the others come back too."""
     names = [(item["path"], item.get("heading", ""), item.get("problem", {}).get("id", "")) for item in about]
     if new and not own:
         names.insert(0, ("AGENTS.md", "", ""))
@@ -141,7 +155,10 @@ def given(data: Path, about: list[dict], new: bool, own: bool, checking: bool) -
         names += [(facts.as_posix(), "", "") for p in first.parents if (data / (facts := p / "Course.md")).is_file()][
             :1
         ]
-    parts = [p for p in (page(data, *n) for n in dict.fromkeys(names)) if p]
+    pages = {key: part for n in dict.fromkeys(names) for key, part in page(data, *n).items()}
+    digests = {key: hashlib.sha256(part.encode(errors="replace")).hexdigest()[:16] for key, part in pages.items()}
+    digests = {key: digest for key, digest in digests.items() if had.get(key) != digest}
+    parts = [pages[key] for key in digests]
     if new:
         terms, _ = resolve.load_all(data)
         folders = [
@@ -151,7 +168,7 @@ def given(data: Path, about: list[dict], new: bool, own: bool, checking: bool) -
         ]
         if folders:
             parts.append("<courses>\n" + "\n".join(folders) + "\n</courses>")
-    return "These come with the question, read already:\n" + "\n".join(parts) + "\n\n" if parts else ""
+    return "These come with the question, read already:\n" + "\n".join(parts) + "\n\n" if parts else "", digests
 
 
 def main(argv: list[str]) -> None:
