@@ -29,7 +29,7 @@ When the user asks what is coming up, answer from `compendium term events` and `
   - Add a course during the term: give it its full entry in `courses` and append an `Added` change.
   - Drop a course: append a `Dropped` change; never remove its entry, folder or history. Its events and exceptions after that date stay too, and are left out wherever the term is shown.
   - A course's section changes: edit its `section`, and append any new teacher or slots as changes.
-  - A change to a course's `name`, `code` or `section`, or to `folders` in `.compendium/config.yaml`, can change folder names (`folders` in `<skill>/references/config.schema.json`): move each folder to its new name, with `git mv` when the compendium folder is a git repository, before running `check`.
+  - A change to a course's `name`, `code` or `section`, or to `folders` in `.compendium/config.yaml`, can change folder names (`folders` in `<skill>/references/config.schema.json`): move each folder to its new name, with `git mv` when the compendium folder is a git repository, before running `scaffold` on each term with a renamed folder. `scaffold` then gives the new name to the `source` of each transcript and text version in it.
 
 ## Calendar
 

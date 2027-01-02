@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from compendium import folders, ical, inbox, records, resolve
+from compendium import folders, ical, inbox, materials, records, resolve
 
 DEGREE = """university: Test University
 university_short: TU
@@ -144,6 +144,56 @@ class Scaffold(Terms):
         with contextlib.redirect_stdout(io.StringIO()):
             records.main(["scaffold", str(fall)])
         self.assertTrue((fall / "Calculus 2/Class Notes/Transcribed/.gitkeep").is_file())
+
+    def test_the_texts_in_a_folder_renamed_by_hand_follow_it(self):
+        self.record(FALL)
+        fall = self.folder("Fall 2030")
+        course = fall / "Calculus 2"
+        notes, slides = course / "Class Notes/Transcribed/2030-10-01.md", course / "Materials/Transcribed/Week 1/A.md"
+        slides.parent.mkdir(parents=True)
+        original = course / "Materials/Originals/Week 1/A.pdf"
+        original.parent.mkdir(parents=True)
+        original.write_bytes(b"A")
+        old = "Calculus 2/Class Notes/Originals/2030-10-01"
+        notes.write_text(f"---\ntitle: T\nsource:\n  - {old}.pdf  # mine\n  - '{old} (External).pdf'\n---\nText.\n")
+        slides.write_text("---\nsource: Calculus 2/Materials/Originals/Week 1/A.pdf\n---\nText.\n")
+        record = fall / "Term.yaml"
+        record.write_text(record.read_text(encoding="utf-8").replace("Calculus 2", "Analysis"), encoding="utf-8")
+        course.rename(fall / "Analysis")
+        self.assertEqual(records.check(fall)[1], [])
+        for _ in range(2):  # a second run changes nothing
+            with contextlib.redirect_stdout(io.StringIO()):
+                records.main(["scaffold", str(fall)])
+            new = old.replace("Calculus 2", "Analysis")
+            self.assertEqual(
+                (fall / "Analysis/Class Notes/Transcribed/2030-10-01.md").read_text(encoding="utf-8"),
+                f'---\ntitle: T\nsource:\n  - "{new}.pdf"  # mine\n  - "{new} (External).pdf"\n---\nText.\n',
+            )
+        term = resolve.load(fall)
+        found = materials.course_materials(term, next(iter(term.courses.values())))
+        self.assertEqual([m.state for m in found.items], ["stale"])  # it has no _sha256, and its source is right
+
+    def test_a_course_renamed_to_the_old_name_of_another_keeps_its_own_sources(self):
+        two = FALL[1].replace("courses:\n", "courses:\n  - {code: M200, name: Calculus 1}\n")
+        self.record(("Fall 2030", two))
+        fall = self.folder("Fall 2030")
+        for name in ("Calculus 1", "Calculus 2"):
+            for path in ("Originals/A.pdf", "Transcribed/A.md"):
+                file = fall / name / "Materials" / path
+                file.parent.mkdir(parents=True)
+                file.write_text(f"---\nsource: {name}/Materials/Originals/A.pdf\n---\n", encoding="utf-8")
+        (fall / "Calculus 2").rename(fall / "Calculus 3")
+        (fall / "Calculus 1").rename(fall / "Calculus 2")
+        record = fall / "Term.yaml"
+        text = (
+            record.read_text(encoding="utf-8").replace("Calculus 2", "Calculus 3").replace("Calculus 1", "Calculus 2")
+        )
+        record.write_text(text, encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            records.main(["scaffold", str(fall)])
+        term = resolve.load(fall)
+        for course in term.courses.values():
+            self.assertEqual([m.state for m in materials.course_materials(term, course).items], ["stale"])
 
 
 class Selecting(Terms):

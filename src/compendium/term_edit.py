@@ -579,31 +579,77 @@ def clear(folder: Path) -> None:
             path.rmdir()
 
 
-def resource(path: Path, old: str, new: str) -> None:
-    """Give the source in a text's front matter the new name of its course's folder."""
-    raw = path.read_bytes()
-    text = raw.decode("utf-8", errors="surrogateescape")
-    top = re.match(r"\ufeff?---\r?\n.*?\n---", text, re.S)
-    line = top and re.search(r"^source:[ \t]*(.+?)[ \t]*\r?$", top[0], re.M)
+def sources(text: str) -> list[tuple[str, int, int]]:
+    """Each source in a text's front matter, one or a list of them, with where it starts and ends in the text."""
+    front = re.match(r"\ufeff?---\r?\n(.*?\n)---", text, re.S)
+    if not front:
+        return []
     try:
-        source = line and yaml.safe_load(line[1])
+        top = yaml.compose(front[1], Loader=yaml.SafeLoader)
     except yaml.YAMLError:
-        return
-    if line and isinstance(source, str) and source.startswith(f"{old}/"):
-        text = (
-            text[: line.start(1)] + json.dumps(new + source.removeprefix(old), ensure_ascii=False) + text[line.end(1) :]
-        )
+        return []
+    out = []
+    for key, value in top.value if isinstance(top, yaml.MappingNode) else []:
+        if key.value != "source":
+            continue
+        for node in value.value if isinstance(value, yaml.SequenceNode) else [value]:
+            if isinstance(node, yaml.ScalarNode):
+                start, end = (front.start(1) + mark.index for mark in (node.start_mark, node.end_mark))
+                out.append((node.value, start, start + len(text[start:end].rstrip())))
+    return out
+
+
+def read_text(path: Path) -> tuple[bytes, str]:
+    raw = path.read_bytes()
+    return raw, raw.decode("utf-8", errors="surrogateescape")
+
+
+def resource(path: Path, old: str, new: str) -> None:
+    """Give the sources in a text's front matter the new name of its course's folder."""
+    raw, text = read_text(path)
+    named = [s for s in sources(text) if s[0].startswith(f"{old}/")]
+    for source, start, end in reversed(named):
+        text = text[:start] + json.dumps(new + source.removeprefix(old), ensure_ascii=False) + text[end:]
+    if named:
         edits.save((path, raw, text.encode("utf-8", errors="surrogateescape")))
+
+
+def texts(folder: Path) -> list[Path]:
+    """The transcripts and text versions in a course's folder."""
+    return [
+        *(folder / "Class Notes" / "Transcribed").glob("*.md"),
+        *(folder / "Materials" / "Transcribed").glob("**/*.md"),
+    ]
+
+
+def catch_up(term: resolve.Term) -> None:
+    """Follow the courses' folders that were renamed outside the site. The sources of the texts in them give the
+    old names: one that the term has no folder of, or one that another course has now, when the source is in the
+    text's own course."""
+    here, moves = {f.name for f in term.dir.iterdir()}, set()
+    for course in term.courses.values():
+        folder = term.dir / course.folder
+        for path in texts(folder):
+            try:
+                named = [source.partition("/") for source, _, _ in sources(read_text(path)[1])]
+            except OSError:  # a broken link
+                continue
+            moves |= {
+                (old, course.folder)
+                for old, _, rest in named
+                if old != course.folder
+                and rest.startswith(("Class Notes/", "Materials/"))
+                and (old not in here or (folder / rest).is_file())
+            }
+    if moves:
+        follow(term.dir.parent.parent, term.dir, term.dir, sorted(moves))
 
 
 def follow(data: Path, folder: Path, target: Path, moves: list[tuple[str, str]]) -> None:
     """Give the new names to what names a renamed folder: the source of each transcript and text version,
     and the reports of the Inbox."""
     for old, new in moves:
-        for path in [
-            *(target / new / "Class Notes" / "Transcribed").glob("*.md"),
-            *(target / new / "Materials" / "Transcribed").glob("**/*.md"),
-        ]:
+        for path in texts(target / new):
             try:
                 resource(path, old, new)
             except (OSError, edits.Changed) as e:  # the others still follow

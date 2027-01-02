@@ -9,7 +9,9 @@ Commands taking a term folder:
                  Degree.yaml and .compendium/config.yaml. Warns of filed notes
                  dated on a day with no class
   backlog        filed notes with no transcript, except those marked Admin only
-  scaffold       create each course's Class Notes/Originals and Class Notes/Transcribed/.gitkeep
+  scaffold       create each course's Class Notes/Originals and Class Notes/Transcribed/.gitkeep,
+                 and after a course's folder was renamed, give its new name to the source of
+                 each transcript and text version in it
   classes, schedule, events
                  classes, weekly schedules and events in a date range, with
                  options of their own (`compendium term classes --help`)
@@ -388,6 +390,8 @@ def cmd_new(term_dir: Path) -> None:
 
 
 def cmd_scaffold(term_dir: Path) -> None:
+    from compendium import term_edit  # which imports this module
+
     term = load(term_dir)
     for p in term.courses.values():
         notes = term_dir / p.folder / "Class Notes"
@@ -397,6 +401,7 @@ def cmd_scaffold(term_dir: Path) -> None:
         if not keep.exists():
             keep.touch()
             print(keep)
+    term_edit.catch_up(term)
 
 
 def main(argv: list[str]) -> None:
