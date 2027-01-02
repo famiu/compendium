@@ -464,6 +464,28 @@ class Lists(unittest.TestCase):
         self.assertEqual(self.lib.renderer.content(rel)["TITLE"], "Other")
         self.assertEqual(self.lib.renderer.listed(rel)["title"], "Other")
 
+    def test_a_quiz_replaced_by_an_older_file_is_read_again(self):
+        rel = "Terms/01. Test 2026-27/Test [A]/Practice/2026-11-09 Quiz.yaml"
+        path = self.data / rel
+        for title, time_ in (("Newer", 2_000_000_000), ("Older", 1_000_000_000)):
+            path.write_text(BANK.replace("Test bank", title), encoding="utf-8")
+            os.utime(path, (time_, time_))
+            self.assertIn(title, self.lib.renderer.bank(rel, "")[0] or "")
+        with mock.patch.object(bank, "page", side_effect=AssertionError):
+            self.assertIn("Older", self.lib.renderer.bank(rel, "")[0] or "")  # from the cache
+
+    def test_a_pdf_replaced_by_an_older_file_is_drawn_again(self):
+        rel, sizes = "Terms/01. Test 2026-27/Test [A]/Materials/Originals/One.pdf", []
+        path = self.data / rel
+        path.parent.mkdir(parents=True)
+        for width, time_ in ((200, 2_000_000_000), (400, 1_000_000_000)):
+            Image.new("RGB", (width, 200)).save(path, "PDF")
+            os.utime(path, (time_, time_))
+            sizes.append(Image.open(io.BytesIO(self.lib.renderer.thumb(rel) or b"")).size)
+        self.assertNotEqual(*sizes)
+        with mock.patch.object(rendering.pdf, "render", side_effect=AssertionError):
+            self.assertIsNotNone(self.lib.renderer.thumb(rel))  # from the cache
+
     def test_the_cache_is_cleaned_in_the_background(self):
         self.course()
         rel = next(rel for rel in self.guides if "Picks" in rel)
