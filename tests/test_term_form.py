@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
-from compendium import agents, inbox, records, resolve, term_edit
+from compendium import agents, inbox, materials, records, resolve, term_edit
 from compendium.library import addresses, photos, readings
 from tests.test_forms import Forms
 
@@ -224,6 +224,26 @@ class Terms(Forms):
         self.assertIn(
             'source: "Phys Chem/', self.text("Terms/02. Winter 2030/Phys Chem/Class Notes/Transcribed/2030-01-07.md")
         )
+
+    def test_a_list_of_sources_follows_a_rename(self):
+        old = "Physical Chemistry/Class Notes/Originals/2030-01-09"
+        for day, listed in (
+            ("09", f'["{old}.pdf", {old} (External).pdf]'),
+            ("10", f"[\n  {old}.pdf,\n  '{old} (External).pdf'\n]"),
+            ("11", f"\n- {old}.pdf\n\n# and\n- {old} (External).pdf"),
+            ("12", f"[\n{old}.pdf,\n{old} (External).pdf\n]"),
+        ):
+            self.write(
+                f"Physical Chemistry/Class Notes/Transcribed/2030-01-{day}.md",
+                f"---\nsource: {listed}\ntitle: T\n---\n",
+            )
+        self.save(self.renamed())
+        new = old.replace("Physical Chemistry", "Phys Chem")
+        for day in ("09", "10", "11", "12"):
+            path = self.data / f"Terms/02. Winter 2030/Phys Chem/Class Notes/Transcribed/2030-01-{day}.md"
+            self.assertEqual(
+                materials.text_version(path)[0], {"source": [f"{new}.pdf", f"{new} (External).pdf"], "title": "T"}
+            )
 
     def test_classes_stay_in_the_order_they_are_written(self):
         wed, mon = "      - Wed 09:00-10:30 @ S2.14  # bring the lab coat\n", "      - Mon 09:00-10:30 @ S2.14\n"
