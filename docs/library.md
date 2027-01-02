@@ -665,7 +665,9 @@ so an exported page has them too. `data-state` is where the exam is: `wait`, `pr
 
 The browser keeps the exam's stage, the end of its time and, after **Finish writing**, the seconds it `took` under `compendium.exam:`, with its document and id, and each answer
 under a key of its own, with the attempt, so that two tabs do not write over each other. Choices, numbers and answer boxes each
-give the exam an object, `exam`, with which it reads and restores them. Starting again removes the answers of the earlier
+give the exam an object, `exam`, with which it reads and restores them. A picked choice is saved as the `value` of its input,
+which `questions.py` makes from the choice's text, as the order of the choices can change with the document. When no choice has that value, the question says so
+and isn't marked. The marks of choices and numbers are saved as `marks` with the exam's stage when it is submitted, and stay as the document changes. Starting again removes the answers of the earlier
 attempt, with their photos and the conversations that did not go on in Ask.
 
 Submitting sends each written answer in a conversation of its own, with `marks`, what it is out of, and `attempt`, which makes sending it

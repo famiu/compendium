@@ -8,6 +8,7 @@ that says nothing of the right one. in_answer() leaves of them what an answer in
 
 import hashlib
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -263,6 +264,12 @@ def arrange(tokens: list, text: str) -> list:
                 if items
                 else before
             ).append(x)
+        seen = Counter()  # choices with the same text are told apart by the order they are written in
+        for x in items:
+            why = next((y.map[0] for y in x if blocks.name(y) == "why" and y.nesting == 1), x[0].map[1])
+            said = "\n".join(lines[x[0].map[0] : why]).partition("]")[2].strip()
+            x[0].meta["key"] = hashlib.sha256(f"{said}\n{seen[said]}".encode()).hexdigest()[:16]
+            seen[said] += 1
         if t.meta["attrs"].get("shuffle") != "false":
             items.sort(
                 key=lambda x: hashlib.sha256(
