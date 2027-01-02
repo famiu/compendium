@@ -251,7 +251,7 @@ class Renderer:
         entry = self.cache / (rel + ".html.gz")
         stamp = src.stat().st_mtime_ns
         try:
-            if entry.stat().st_mtime_ns > stamp:
+            if entry.stat().st_mtime_ns == stamp:
                 return with_nav(gzip.decompress(entry.read_bytes()).decode()), []
         except (OSError, ValueError):
             pass
@@ -270,7 +270,7 @@ class Renderer:
         entry = self.cache / f"{rel}.{name}.jpg"
         stamp = src.stat().st_mtime_ns
         try:
-            if entry.stat().st_mtime_ns > stamp:
+            if entry.stat().st_mtime_ns == stamp:
                 return entry.read_bytes()
         except OSError:
             pass
@@ -298,9 +298,9 @@ class Renderer:
         try:
             entry.parent.mkdir(parents=True, exist_ok=True)
             part.write_bytes(data)
-            # Newer than the source as it was read, so a change during rendering makes the entry stale.
+            # The source's own time, so that any other makes the entry stale: a change during rendering, or an older file.
             if stamp is not None:
-                os.utime(part, ns=(stamp + 1, stamp + 1))
+                os.utime(part, ns=(stamp, stamp))
             part.replace(entry)
         except OSError:
             pass  # the cache folder was deleted under the running server: serve uncached
