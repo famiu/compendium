@@ -128,6 +128,24 @@ class Folders(Terms):
         self.assertEqual(term.name, "Winter 2030/31")
 
 
+class Scaffold(Terms):
+    def test_a_course_without_folders_for_notes_is_no_error(self):
+        self.record(FALL)
+        fall = self.folder("Fall 2030")
+        for gone in (
+            fall / "Calculus 2/Class Notes/Transcribed/.gitkeep",
+            fall / "Calculus 2/Class Notes/Transcribed",
+            fall / "Calculus 2",
+        ):
+            shutil.rmtree(gone) if gone.is_dir() else gone.unlink()
+            self.assertEqual(records.check(fall)[1], [])
+            with self.on("2030-10-01"):
+                self.assertIn("SUMMARY:Calculus 2", ical.calendar(self.data))
+        with contextlib.redirect_stdout(io.StringIO()):
+            records.main(["scaffold", str(fall)])
+        self.assertTrue((fall / "Calculus 2/Class Notes/Transcribed/.gitkeep").is_file())
+
+
 class Selecting(Terms):
     def assertSelects(self, day: str, state: str, *names: str) -> None:
         loaded, unread = resolve.load_all(self.data)

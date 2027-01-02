@@ -48,9 +48,6 @@ from compendium import REFERENCES, config, folders, ical, loaders, resolve
 from compendium.grades import Scale
 from compendium.resolve import DAYS, NO_NOTES, Course, Term
 
-SCAFFOLD = " (run scaffold)"
-
-
 # ---- check ----------------------------------------------------------------
 
 
@@ -282,8 +279,6 @@ def check(term_dir: Path) -> tuple[Term | None, list[str]]:
         if folder in used:
             err(f"courses[{i}]: its folder '{folder}' is also {used[folder]}'s (folders.course in the config)")
         used[folder] = c["code"]
-        if not (term_dir / folder / "Class Notes" / "Transcribed" / ".gitkeep").is_file():
-            err(f"courses[{i}]: '{folder}' lacks Class Notes/Transcribed/.gitkeep{SCAFFOLD}")
         if "grade" in c and not scale.has(c["grade"]):
             err(f"courses[{i}].grade: {c['grade']!r} is not {scale.described()} in Degree.yaml")
     for c in sorted({c for c in codes if codes.count(c) > 1}):
@@ -301,10 +296,8 @@ def check(term_dir: Path) -> tuple[Term | None, list[str]]:
     return term, errors
 
 
-def load(term_dir: Path, ignore_scaffold: bool = False) -> Term:
+def load(term_dir: Path) -> Term:
     term, errors = check(term_dir)
-    if ignore_scaffold:
-        errors = [e for e in errors if not e.endswith(SCAFFOLD)]
     if errors or term is None:
         print("\n".join(errors), file=sys.stderr)
         sys.exit(1)
@@ -395,7 +388,7 @@ def cmd_new(term_dir: Path) -> None:
 
 
 def cmd_scaffold(term_dir: Path) -> None:
-    term = load(term_dir, ignore_scaffold=True)
+    term = load(term_dir)
     for p in term.courses.values():
         notes = term_dir / p.folder / "Class Notes"
         (notes / "Originals").mkdir(parents=True, exist_ok=True)
