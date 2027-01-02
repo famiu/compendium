@@ -169,3 +169,106 @@ class TakingAnExam(unittest.TestCase):
         self.do("press.start()")
         done = self.do("press.submit()")
         self.assertEqual((done["stage"], done["sent"]), ("done", []))
+
+
+# In place of the written problem, one with choices, {value, text} in the page's order.
+CHOICES = """
+const classes = () => ({toggle() {}});
+const choices = given.choices.map(c => {
+  const input = {value: c.value, checked: false, focus() {}};
+  return {text: c.text, input, classList: classes(), querySelector: query => query === 'input' ? input : {textContent: c.text}};
+});
+const button = {}, said = {}, foot = {querySelector: query => query === 'button' ? button : said};
+const item = {dataset: {id: 'why', marks: '2'}, contains: () => true, children: []};
+const form = {
+  dataset: {right: given.right}, classList: classes(), addEventListener: (name, run) => { form[name] = run; },
+  querySelector: () => foot, querySelectorAll: list({'.mcq-choice': choices}), reset: () => choices.forEach(c => { c.input.checked = false; }),
+  closest: query => query === '.exam' ? section : query === 'section.problem' ? item : null, dispatchEvent: () => heard['choice-change']({target: form}),
+};
+item.querySelector = () => null;
+item.querySelectorAll = list({'form.mcq, form.numeric': [form]});
+body.querySelectorAll = list({'section.problem': [item]});
+Object.assign(document, {getElementById: () => null, querySelectorAll: list({'section.exam': [section], 'form.mcq': [form]})});
+globalThis.pick = text => { form.reset(); choices.find(c => c.text === text).input.checked = true; form.change(); };
+globalThis.see = () => JSON.stringify({stage: section.dataset.state, picked: choices.find(c => c.input.checked)?.text ?? null, mark: shown.marks.get(item) ?? null, said: said.textContent});
+"""
+PICKS = """<problem id="why" marks="2">
+Which?
+<choices>
+- [ ] Alpha
+- [x] Beta
+- [ ] Gamma
+- [ ] Delta
+</choices>
+<solution>Because.</solution>
+</problem>
+"""
+
+
+class EditingAnExam(unittest.TestCase):
+    """What the browser saved of an attempt, opened again after the document changed."""
+
+    def setUp(self):
+        self.stored = "{}"
+
+    def open(self, text, *does):
+        body = document.render_text(HEAD + exam(text))["BODY"]
+        given = {
+            "right": re.search(r'data-right="(\d+)"', body)[1],
+            "choices": [
+                {"value": value, "text": words.strip()}
+                for value, words in re.findall(
+                    r'<input type="radio"[^>]* value="([^"]*)".*?class="mcq-text">(?:<p>)?([^<]*)', body, re.S
+                )
+            ],
+        }
+        scripts = [(document.ASSETS / name).read_text(encoding="utf-8") for name in ("questions.js", "exam.js")]
+        with v8() as js:
+            js.eval(f"globalThis.given = {json.dumps(given)};" + PAGE + CHOICES + f"stored = {self.stored};")
+            js.eval("\n".join(scripts) + "\nready();")
+            for code in does:
+                js.eval(code)
+            self.stored = js.eval("JSON.stringify(stored)")
+            return json.loads(js.eval("see()")), [c["text"] for c in given["choices"]]
+
+    def explained(self):
+        """The problem with a <why> in one choice, which puts the picked one in another place."""
+        place = self.open(PICKS)[1].index("Beta")
+        for n in range(20):
+            text = PICKS.replace("Beta\n", f"Beta\n  <why>Reason {n}.</why>\n")
+            if self.open(text)[1].index("Beta") != place:
+                return text
+        self.fail("no <why> moved the choice")
+
+    def test_an_answer_stays_on_the_choice_picked_when_the_order_changes(self):
+        edited = self.explained()
+        self.open(PICKS, "press.start()", "pick('Beta')")
+        now, _ = self.open(edited)
+        self.assertEqual((now["stage"], now["picked"]), ("on", "Beta"))
+        now, _ = self.open(edited, "press.submit()")
+        self.assertEqual((now["stage"], now["picked"], now["mark"]), ("done", "Beta", 2))
+        now, _ = self.open(PICKS)
+        self.assertEqual((now["stage"], now["picked"], now["mark"]), ("done", "Beta", 2))
+
+    def test_a_submitted_attempt_keeps_its_marks(self):
+        self.open(PICKS, "press.start()", "pick('Beta')", "press.submit()")
+        other = PICKS.replace("[x] Beta", "[ ] Beta").replace("[ ] Gamma", "[x] Gamma")
+        for text in (other, PICKS.replace("Beta", "Betta")):
+            self.assertEqual(self.open(text)[0]["mark"], 2)
+
+    def test_an_answer_that_is_not_among_the_choices_is_said_and_not_marked(self):
+        reworded = PICKS.replace("Beta", "Betta")
+        self.open(PICKS, "press.start()", "pick('Beta')")
+        now, _ = self.open(reworded)
+        self.assertIsNone(now["picked"])
+        self.assertIn("doesn’t match any of its choices", now["said"])
+        now, _ = self.open(reworded, "press.submit()")
+        self.assertEqual((now["stage"], now["mark"]), ("done", None))
+        self.assertIn("doesn’t match any of its choices", now["said"])
+
+    def test_choices_with_the_same_text_are_told_apart(self):
+        values = re.findall(
+            r'type="radio"[^>]* value="([^"]*)"',
+            document.render_text(HEAD + exam(PICKS.replace("Alpha", "Beta")))["BODY"],
+        )
+        self.assertEqual(len(set(values)), 4)

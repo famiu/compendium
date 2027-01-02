@@ -62,7 +62,7 @@
 }
 @media screen {
   html.js .exam[data-state="wait"] > .exam-body,
-  .exam:is([data-state="on"], [data-state="up"]) :is(.mcq-foot, .mcq-why, details.reveal, .check-actions, .section-ask),
+  .exam:is([data-state="on"], [data-state="up"]) :is(.mcq:not(.is-lost) .mcq-foot, .mcq-foot button, .mcq-why, details.reveal, .check-actions, .section-ask),
   .exam[data-state="done"] :is(.mcq-foot button, .check-actions button, .section-ask) { display: none !important; }
   .exam[data-state="done"] .an-photos { padding-bottom: .875rem; }
   .exam :is(.pm-marks, .part-marks)[data-grade] {

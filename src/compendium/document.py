@@ -1269,7 +1269,7 @@ def render_body(
         if n is None:
             return self.renderToken(toks, idx, options, env)
         return (
-            f'<li class="mcq-choice"><label><input type="radio" name="mcq_{state["choices"]}" value="{n}" disabled>'
+            f'<li class="mcq-choice"><label><input type="radio" name="mcq_{state["choices"]}" value="{toks[idx].meta["key"]}" disabled>'
             f'<span class="mcq-letter">{chr(65 + n)}.</span><span class="mcq-text">'
         )
 

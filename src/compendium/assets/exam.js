@@ -41,7 +41,7 @@
     const filled = a => {
       const v = value(a);
       return a.box ? !!(v.text.trim() || v.photos.length) :
-        v.some(x => Array.isArray(x) ? x.some(t => t.trim()) : x.picked >= 0);
+        v.some(x => Array.isArray(x) ? x.some(t => t.trim()) : x.picked != null);
     };
     const count = () => new Set(answers.filter(filled).map(a => a.problem)).size;
     function save(k, v) {
@@ -56,7 +56,7 @@
       const stage = current(), marks = new Map();
       let pending = false;
       if (stage === 'done') for (const a of answers) {
-        if (a.forms.length) marks.set(a.item, a.score);
+        if (a.forms.length) marks.set(a.item, state.marks[a.id]);
         else if (a.box) {
           const v = value(a);
           if (!state.choice) continue;
@@ -76,7 +76,7 @@
         a.box.exam.restore(v || { text: '', photos: [] });
       } else {
         const correct = a.forms.map((f, i) => f.exam.restore(v?.[i], stage));
-        a.score = correct.every(Boolean) ? a.max : 0;
+        a.score = correct.includes(null) ? null : correct.every(Boolean) ? a.max : 0;
       }
     }
 
@@ -91,6 +91,11 @@
         d.open = stage === 'done' && d.dataset.kind === 'solution';
       }
       for (const a of answers) restore(a, stage);
+      // The marks stay as they were when the exam was submitted, whatever changes in the document.
+      if (stage === 'done' && !state.marks) {
+        state.marks = Object.fromEntries(answers.filter(a => a.forms.length).map(a => [a.id, a.score]));
+        save(key, state);
+      }
       draw();
       document.dispatchEvent(new Event('exam-stage'));
       if (stage === 'on') tick();
@@ -125,8 +130,8 @@
           localStorage.removeItem(answerKey(a));
         }
         state = next;
+        show();  // first, so that the marks of a submitted attempt are saved with it
         save(key, state);
-        show();
         if (next.stage === 'done' || next.stage === 'wait') section.scrollIntoView({ block: 'start' });
       };
       if (navigator.locks) navigator.locks.request(key, commit);
